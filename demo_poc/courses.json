@@ -1,0 +1,106 @@
+[
+  {
+    "id": "NMLT",
+    "name": "Nhập môn lập trình",
+    "credits": 4,
+    "terms": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "type": "Bắt buộc"
+  },
+  {
+    "id": "KTLT",
+    "name": "Kỹ thuật lập trình",
+    "credits": 4,
+    "terms": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "type": "Bắt buộc"
+  },
+  {
+    "id": "CTDL",
+    "name": "Cấu trúc dữ liệu và GT",
+    "credits": 4,
+    "terms": [
+      1,
+      3
+    ],
+    "type": "Bắt buộc (CHỈ MỞ KỲ LẺ)"
+  },
+  {
+    "id": "CSDL",
+    "name": "Cơ sở dữ liệu",
+    "credits": 4,
+    "terms": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "type": "Bắt buộc"
+  },
+  {
+    "id": "MMT",
+    "name": "Mạng máy tính",
+    "credits": 3,
+    "terms": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "type": "Bắt buộc"
+  },
+  {
+    "id": "HDH",
+    "name": "Hệ điều hành",
+    "credits": 3,
+    "terms": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "type": "Bắt buộc"
+  },
+  {
+    "id": "TTNT",
+    "name": "Trí tuệ nhân tạo (AI)",
+    "credits": 4,
+    "terms": [
+      2,
+      4
+    ],
+    "type": "Tự chọn 1 (CHỈ MỞ KỲ CHẴN)"
+  },
+  {
+    "id": "KYNANG",
+    "name": "Kỹ năng mềm",
+    "credits": 2,
+    "terms": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "type": "Đại cương"
+  },
+  {
+    "id": "CNPM",
+    "name": "Công nghệ phần mềm",
+    "credits": 4,
+    "terms": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "type": "Tự chọn 2 (Mở quanh năm)"
+  }
+]
