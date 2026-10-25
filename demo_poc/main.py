@@ -33,11 +33,11 @@ def generate_explanation(cid, assigned_t, prereqs, courses, schedule):
     my_prereqs = [pre for pre, post in prereqs if post == cid]
     if not my_prereqs:
         return f"Môn độc lập, không cần môn trước -> Xếp Kỳ {assigned_t} để vừa khít tải."
-    
+
     latest_pre = max(my_prereqs, key=lambda p: schedule[p])
     t_pre = schedule[latest_pre]
     earliest_possible = t_pre + 1
-    
+
     if earliest_possible not in courses[cid]["terms"]:
         return f"Chờ [{latest_pre}] ở Kỳ {t_pre}, nhưng Kỳ {earliest_possible} trường đóng lớp -> Bắt buộc hoãn sang Kỳ {assigned_t}!"
     elif assigned_t > earliest_possible:
@@ -61,6 +61,11 @@ def run_system():
     TERMS   = list(range(1, regs_data["max_terms"] + 1))
     MAX_TC  = regs_data["max_credits_per_term"]
     all_cids = list(courses.keys())
+
+    # =========================================================================
+    # KHỞI TẠO DỮ LIỆU
+    # =========================================================================
+    input("\n>>> Đã nạp thành công dữ liệu JSON. Nhấn ENTER để thực thi BƯỚC 1 (Duyệt đồ thị)")
 
     # =========================================================================
     # BƯỚC 1: THUẬT TOÁN ĐỒ THỊ (GRAPH TRAVERSAL - PYTHON THUẦN)
@@ -126,7 +131,12 @@ def run_system():
     print("-" * 84)
 
     # =========================================================================
-    # BƯỚC 2: BỨC TRANH MACRO (TOÀN KHÓA 4 KỲ - CP-SAT)
+    # HOÀN THÀNH BƯỚC 1 (ĐỒ THỊ)
+    # =========================================================================
+    input("\n>>> Hoàn tất BƯỚC 1 (Đồ thị DAG). Nhấn ENTER để chuyển sang BƯỚC 2 (Solver Macro CP-SAT)")
+
+    # =========================================================================
+    # BƯỚC 2
     # =========================================================================
     print("\n" + "█" * 84)
     print(" [BƯỚC 2: MACRO] LẬP LỘ TRÌNH TOÀN KHÓA 4 HỌC KỲ BẰNG GOOGLE OR-TOOLS CP-SAT")
@@ -182,6 +192,11 @@ def run_system():
             print("-" * 84)
 
     # =========================================================================
+    # ĐIỂM TẠM DỪNG DEMO 3: HOÀN THÀNH BƯỚC 2 (MACRO)
+    # =========================================================================
+    input("\n>>> Hoàn tất BƯỚC 2 (Lộ trình Macro toàn khóa). Nhấn ENTER để chuyển sang BƯỚC 3 (Tác nghiệp Micro)")
+
+    # =========================================================================
     # BƯỚC 3: BỨC TRANH MICRO (TÁC NGHIỆP THỰC TẾ KHI ĐĂNG KÝ KỲ 3)
     # =========================================================================
     current_term = student_data["current_term"]
@@ -229,6 +244,11 @@ def run_system():
             if cur_tc + item[2] <= MAX_TC:
                 chosen_micro.append((item[0], item[1], item[2], "Học kèm để vừa vặn tải tín chỉ."))
                 deferred_micro.remove(item)
+
+    # =========================================================================
+    # ĐỀ XUẤT CUỐI CÙNG
+    # =========================================================================
+    input("\n>>> Đã phân tích portal xong. Nhấn ENTER để tổng hợp Đề xuất đăng ký môn...")
 
     print(f"\n3.2. KẾT QUẢ GỢI Ý ĐĂNG KÝ KỲ {current_term}:")
     total_micro_tc = sum(c[2] for c in chosen_micro)
