@@ -5,15 +5,15 @@ then scrape https://portal.ctdb.hcmus.edu.vn/sinh-vien/ket-qua-hoc-phan
 
 Setup:  pip install playwright     (no `playwright install` needed)
 """
-import json, os, re, shlex, shutil, socket, subprocess, sys, time
+import json, os, re, shlex, shutil, socket, subprocess, sys, time, tempfile
 import importlib
 from pathlib import Path
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
 TARGET = "https://portal.ctdb.hcmus.edu.vn/sinh-vien/ket-qua-hoc-phan"
 PORT = 9222
-# Dedicated profile: required by recent Chrome for the debug port.
-PROFILE = Path.home() / "ctdb-scraper-profile"
+# File to persist only the cookies
+COOKIES_FILE = Path("cookies.json")
 OUT_DIR = Path("ctdb_output")
 CHROMIUM_HINTS = ("chrome", "chromium", "msedge", "edge", "brave", "vivaldi", "opera")
 
@@ -23,7 +23,6 @@ def is_chromium(cmd):
 
 
 # ---------- Windows ----------
-
 def default_browser_windows():
     try:
         winreg = importlib.import_module("winreg")
@@ -33,8 +32,8 @@ def default_browser_windows():
         hkey_classes_root = getattr(winreg, "HKEY_CLASSES_ROOT")
 
         with open_key(
-            hkey_current_user,
-            r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice",
+                hkey_current_user,
+                r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice",
         ) as k:
             prog_id = query_value_ex(k, "ProgId")[0]
         with open_key(hkey_classes_root, prog_id + r"\shell\open\command") as k:
@@ -81,7 +80,6 @@ def default_browser_linux():
             for line in f.read_text(errors="ignore").splitlines():
                 if line.startswith("Exec="):
                     parts = shlex.split(line[5:])
-                    # drop desktop-entry field codes (%U, %u, @@u, @@ ...)
                     return [p for p in parts if not p.startswith("%") and not p.startswith("@@")]
     return None
 
@@ -125,12 +123,14 @@ def on_target(page):
 def main():
     cmd = find_browser()
     print("Using browser:", " ".join(cmd))
-    PROFILE.mkdir(exist_ok=True)
+
+    # Create an ephemeral temp directory for the browser profile
+    temp_profile_dir = tempfile.mkdtemp(prefix="ctdb-profile-")
 
     proc = subprocess.Popen(
         cmd + [
             f"--remote-debugging-port={PORT}",
-            f"--user-data-dir={PROFILE}",
+            f"--user-data-dir={temp_profile_dir}",
             "--no-first-run",
             "--no-default-browser-check",
         ],
@@ -143,6 +143,15 @@ def main():
             browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{PORT}")
             ctx = browser.contexts[0]
 
+            # Inject saved cookies into the temporary session
+            if COOKIES_FILE.exists():
+                try:
+                    saved_cookies = json.loads(COOKIES_FILE.read_text(encoding="utf-8"))
+                    ctx.add_cookies(saved_cookies)
+                    print(f"Loaded {len(saved_cookies)} cookies.")
+                except Exception as e:
+                    print("Could not load cookies:", e)
+
             page = next((page for page in ctx.pages if page.url.startswith(("http://", "https://"))), None)
             if page is None:
                 page = ctx.new_page()
@@ -152,12 +161,17 @@ def main():
             if not on_target(page):
                 input("Log in in the browser window (incl. email verification), "
                       "then press Enter here... ")
-                page.wait_for_timeout(2000) #Khắc phục race condition Edge và script va vào nhau
+                page.wait_for_timeout(2000)
                 page.wait_for_load_state("networkidle")
                 if not on_target(page):
                     sys.exit(f"Still not on the target page (at {page.url}). Login failed?")
 
             page.wait_for_load_state("networkidle")
+
+            # Save the session cookies back to the file before closing
+            COOKIES_FILE.write_text(json.dumps(ctx.cookies(), indent=2), encoding="utf-8")
+            print(f"Cookies persisted to {COOKIES_FILE.resolve()}")
+
             try:
                 page.wait_for_selector("table", timeout=15000)
             except PlaywrightTimeoutError:
@@ -174,9 +188,11 @@ def main():
                 json.dumps(tables, ensure_ascii=False, indent=2), encoding="utf-8")
 
             print(f"Saved {len(tables)} table(s) to {out_file.resolve()}")
-            browser.close()  # disconnects from the CDP session
+            browser.close()
     finally:
         proc.terminate()
+        proc.wait()  # Ensure process ends so temp files are released
+        shutil.rmtree(temp_profile_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":
