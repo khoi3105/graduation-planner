@@ -1,0 +1,1048 @@
+{
+  "Khóa_2023": {
+    "Học_kỳ_1": {
+      "total_courses": 22,
+      "total_credits": 86,
+      "courses": [
+        {
+          "course_id": "BAA00104",
+          "course_name": "Lịch sử Đảng Cộng sản Việt Nam",
+          "credits": 2,
+          "course_type": "TC",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "CSC11116",
+          "course_name": "DevOps nâng cao",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC11112",
+          "course_name": "Chuyên đề Hệ thống phân tán",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC11115",
+          "course_name": "An ninh mạng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC12005",
+          "course_name": "Phát triển ứng dụng hệ thống thông tin hiện đại",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC12107",
+          "course_name": "Hệ thống thông tin phục vụ trí tuệ kinh doanh",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC12110",
+          "course_name": "Phân tích dữ liệu ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC13007",
+          "course_name": "Phát triển game",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC13114",
+          "course_name": "Phát triển ứng dụng web nâng cao",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC14002",
+          "course_name": "Các hệ cơ sở tri thức",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC14112",
+          "course_name": "Sinh trắc học",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC14117",
+          "course_name": "Nhập môn lập trình kết nối vạn vật",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHDL"
+        },
+        {
+          "course_id": "CSC14120",
+          "course_name": "Lập trình song song",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC15010",
+          "course_name": "Blockchain và ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC15104",
+          "course_name": "An toàn và phục hồi dữ liệu",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC15106",
+          "course_name": "Seminar Công nghệ tri thức",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC16002",
+          "course_name": "Phương pháp toán trong phân tích dữ liệu thị giác",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC16102",
+          "course_name": "Kỹ thuật lập trình xử lý ảnh số và video số",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC16110",
+          "course_name": "Chuyên đề Đồ họa máy tính",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC16114",
+          "course_name": "Học sâu trong thị giác máy tính",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC17001",
+          "course_name": "Phân tích dữ liệu thông minh",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHDL"
+        },
+        {
+          "course_id": "CSC17106",
+          "course_name": "Xử lý phân tích dữ liệu trực tuyến",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        }
+      ]
+    },
+    "Học_kỳ_2": {
+      "total_courses": 17,
+      "total_credits": 70,
+      "courses": [
+        {
+          "course_id": "BAA00103",
+          "course_name": "Chủ nghĩa xã hội khoa học",
+          "credits": 2,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "CSC11106",
+          "course_name": "Truyền thông không dây",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC11119",
+          "course_name": "Chuyên đề phân tích mạng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC12102",
+          "course_name": "Chuyên đề chọn lọc trong Hệ thống thông tin",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC12111",
+          "course_name": "Quản trị cơ sở dữ liệu hiện đại",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC13101",
+          "course_name": "Các chủ đề nâng cao trong Công nghệ phần mềm",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC13116",
+          "course_name": "Đồ án Công nghệ phần mềm",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC13118",
+          "course_name": "Phát triển ứng dụng cho thiết bị di động nâng cao",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC14101",
+          "course_name": "Ẩn dữ liệu và chia sẻ thông tin",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC14114",
+          "course_name": "Ứng dụng dữ liệu lớn",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC14115",
+          "course_name": "Khoa học dữ liệu ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHDL"
+        },
+        {
+          "course_id": "CSC15201",
+          "course_name": "Đồ án Mã hóa ứng dụng và an ninh thông tin",
+          "credits": 6,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC15202",
+          "course_name": "Đồ án tốt nghiệp hướng ứng dụng xử lý ngôn ngữ tự nhiên",
+          "credits": 6,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC16111",
+          "course_name": "Chuyên đề Thị giác máy tính",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC16113",
+          "course_name": "Thị giác máy tính ba chiều",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC17103",
+          "course_name": "Khai thác dữ liệu đồ thị",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC17107",
+          "course_name": "Ứng dụng phân tích dữ liệu thông minh",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHDL"
+        }
+      ]
+    },
+    "Học_kỳ_3": {
+      "total_courses": 6,
+      "total_credits": 24,
+      "courses": [
+        {
+          "course_id": "CSC11111",
+          "course_name": "Chuyên đề tốt nghiệp Mạng máy tính",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC12108",
+          "course_name": "Ứng dụng phân tán",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC13115",
+          "course_name": "Các công nghệ mới trong phát triển phần mềm",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC14116",
+          "course_name": "Lập trình song song ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHDL"
+        },
+        {
+          "course_id": "CSC15010",
+          "course_name": "Blockchain và ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC16112",
+          "course_name": "Chuyên đề Xử lý ảnh số và video số",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        }
+      ]
+    }
+  },
+  "Khóa_2024": {
+    "Học_kỳ_1": {
+      "total_courses": 18,
+      "total_credits": 70,
+      "courses": [
+        {
+          "course_id": "BAA00103",
+          "course_name": "Chủ nghĩa xã hội khoa học",
+          "credits": 2,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "CSC13002",
+          "course_name": "Nhập môn công nghệ phần mềm",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "CSC11004",
+          "course_name": "Mạng máy tính nâng cao",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC12002",
+          "course_name": "Cơ sở dữ liệu nâng cao",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC12003",
+          "course_name": "Hệ quản trị cơ sở dữ liệu",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC12109",
+          "course_name": "Hệ thống thông tin doanh nghiệp",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC13008",
+          "course_name": "Phát triển ứng dụng web",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC13102",
+          "course_name": "Lập trình ứng dụng Java",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC14004",
+          "course_name": "Khai thác dữ liệu và ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC14005",
+          "course_name": "Nhập môn học máy",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC14008",
+          "course_name": "Phương pháp nghiên cứu khoa học",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC14119",
+          "course_name": "Nhập môn khoa học dữ liệu",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHDL"
+        },
+        {
+          "course_id": "CSC15005",
+          "course_name": "Nhập môn mã hóa – mật mã",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC15006",
+          "course_name": "Nhập môn xử lý ngôn ngữ tự nhiên",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC16001",
+          "course_name": "Đồ họa máy tính",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC16005",
+          "course_name": "Xử lý ảnh số và video số",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC17104",
+          "course_name": "Lập trình cho khoa học dữ liệu",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHDL"
+        },
+        {
+          "course_id": "PHY00007",
+          "course_name": "Vật lý cho Công nghệ thông tin",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "Đại cương"
+        }
+      ]
+    },
+    "Học_kỳ_2": {
+      "total_courses": 24,
+      "total_credits": 96,
+      "courses": [
+        {
+          "course_id": "CSC10108",
+          "course_name": "Trực quan hóa dữ liệu",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC11003",
+          "course_name": "Lập trình mạng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC11006",
+          "course_name": "Nhập môn điện toán đám mây",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC11007",
+          "course_name": "Nhập môn DevOps",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC12001",
+          "course_name": "An toàn và bảo mật dữ liệu trong hệ thống thông tin",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC12004",
+          "course_name": "Phân tích thiết kế hệ thống thông tin",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC12103",
+          "course_name": "Chuyên đề Hệ quản trị cơ sở dữ liệu nâng cao",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC13001",
+          "course_name": "Lập trình Windows",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC13005",
+          "course_name": "Phân tích và quản lý yêu cầu phần mềm",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC13009",
+          "course_name": "Phát triển phần mềm cho thiết bị di động",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC13010",
+          "course_name": "Thiết kế phần mềm",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC14004",
+          "course_name": "Khai thác dữ liệu và ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHDL"
+        },
+        {
+          "course_id": "CSC14005",
+          "course_name": "Nhập môn học máy",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHDL"
+        },
+        {
+          "course_id": "CSC14006",
+          "course_name": "Nhận dạng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC14118",
+          "course_name": "Nhập môn dữ liệu lớn",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC15002",
+          "course_name": "Bảo mật cơ sở dữ liệu",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC15003",
+          "course_name": "Mã hóa ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC15007",
+          "course_name": "Thống kê máy tính và ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC15011",
+          "course_name": "Nhập môn ngôn ngữ học thống kê và ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC15012",
+          "course_name": "Ứng dụng xử lý ngôn ngữ tự nhiên trong doanh nghiệp",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC16003",
+          "course_name": "Phân tích thống kê dữ liệu nhiều biến",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC16004",
+          "course_name": "Thị giác máy tính",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC16101",
+          "course_name": "Đồ họa ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC16109",
+          "course_name": "Ứng dụng xử lý ảnh số và video số",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        }
+      ]
+    },
+    "Học_kỳ_3": {
+      "total_courses": 20,
+      "total_credits": 79,
+      "courses": [
+        {
+          "course_id": "CSC15105",
+          "course_name": "Khai thác dữ liệu văn bản và ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC10103",
+          "course_name": "Khởi nghiệp",
+          "credits": 3,
+          "course_type": "TC",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "CSC10107",
+          "course_name": "Thực tập thực tế",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "CSC11002",
+          "course_name": "Hệ thống viễn thông",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC11117",
+          "course_name": "Hệ điều hành Linux và ứng dụng",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC11118",
+          "course_name": "Triển khai và vận hành điện toán đám mây",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC12105",
+          "course_name": "Thương mại điện tử",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC12106",
+          "course_name": "Tương tác người - máy",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "HTTT"
+        },
+        {
+          "course_id": "CSC13003",
+          "course_name": "Kiểm thử phần mềm",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC13006",
+          "course_name": "Quản lý dự án phần mềm",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC13106",
+          "course_name": "Kiến trúc phần mềm",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC13112",
+          "course_name": "Thiết kế giao diện",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KTPM"
+        },
+        {
+          "course_id": "CSC14001",
+          "course_name": "Automata và ngôn ngữ hình thức",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC14111",
+          "course_name": "Nhập môn thiết kế và phân tích giải thuật",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHMT hướng TTNT"
+        },
+        {
+          "course_id": "CSC14118",
+          "course_name": "Nhập môn dữ liệu lớn",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHDL"
+        },
+        {
+          "course_id": "CSC15001",
+          "course_name": "An ninh máy tính",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "MMT hướng ATTT"
+        },
+        {
+          "course_id": "CSC15004",
+          "course_name": "Học thống kê",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "CNTThuc"
+        },
+        {
+          "course_id": "CSC16105",
+          "course_name": "Truy vấn thông tin thị giác",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC16106",
+          "course_name": "Nhập môn lập trình điều khiển thiết bị thông minh",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "TGMT"
+        },
+        {
+          "course_id": "CSC17103",
+          "course_name": "Khai thác dữ liệu đồ thị",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "KHDL"
+        }
+      ]
+    }
+  },
+  "Khóa_2025": {
+    "Học_kỳ_1": {
+      "total_courses": 6,
+      "total_credits": 18,
+      "courses": [
+        {
+          "course_id": "BAA00021",
+          "course_name": "Thể dục 1",
+          "credits": 2,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "CSC10008",
+          "course_name": "Mạng máy tính",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "CSC10009",
+          "course_name": "Hệ thống máy tính",
+          "credits": 2,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "CSC10014",
+          "course_name": "Tư duy tính toán",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "MTH00006",
+          "course_name": "Vi tích phân 2",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "BAA00005",
+          "course_name": "Kinh tế đại cương",
+          "credits": 2,
+          "course_type": "TC",
+          "knowledge_block": "Đại cương"
+        }
+      ]
+    },
+    "Học_kỳ_2": {
+      "total_courses": 6,
+      "total_credits": 21,
+      "courses": [
+        {
+          "course_id": "BAA00022",
+          "course_name": "Thể dục 2",
+          "credits": 2,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "BAA00101",
+          "course_name": "Triết học Mác - Lênin",
+          "credits": 3,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "CSC10006",
+          "course_name": "Cơ sở dữ liệu",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "CSC10007",
+          "course_name": "Hệ điều hành",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "CSC14003",
+          "course_name": "Cơ sở trí tuệ nhân tạo",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "MTH00007",
+          "course_name": "Xác suất thống kê",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        }
+      ]
+    },
+    "Học_kỳ_3": {
+      "total_courses": 6,
+      "total_credits": 22,
+      "courses": [
+        {
+          "course_id": "BAA00102",
+          "course_name": "Kinh tế chính trị Mác - Lênin",
+          "credits": 2,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "CSC10006",
+          "course_name": "Cơ sở dữ liệu",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "CSC13002",
+          "course_name": "Nhập môn công nghệ phần mềm",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "CSC14003",
+          "course_name": "Cơ sở trí tuệ nhân tạo",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "MTH00057",
+          "course_name": "Toán ứng dụng và thống kê cho Công nghệ thông tin",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "PHY00007",
+          "course_name": "Vật lý cho Công nghệ thông tin",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "Đại cương"
+        }
+      ]
+    }
+  },
+  "Khóa_2026": {
+    "Học_kỳ_1": {
+      "total_courses": 4,
+      "total_credits": 15,
+      "courses": [
+        {
+          "course_id": "CSC00004",
+          "course_name": "Nhập môn Công nghệ thông tin",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ bản ngành"
+        },
+        {
+          "course_id": "CSC10012",
+          "course_name": "Cơ sở lập trình",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "MTH00009",
+          "course_name": "Toán rời rạc",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "CSC10121",
+          "course_name": "Kỹ năng mềm",
+          "credits": 3,
+          "course_type": "TC",
+          "knowledge_block": "Đại cương"
+        }
+      ]
+    },
+    "Học_kỳ_2": {
+      "total_courses": 4,
+      "total_credits": 15,
+      "courses": [
+        {
+          "course_id": "BAA00004",
+          "course_name": "Pháp luật đại cương",
+          "credits": 3,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "CSC10004",
+          "course_name": "Cấu trúc dữ liệu và giải thuật",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "MTH00058",
+          "course_name": "Toán học tổ hợp",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "PHY00005",
+          "course_name": "Vật lý đại cương 1",
+          "credits": 4,
+          "course_type": "TC",
+          "knowledge_block": "Đại cương"
+        }
+      ]
+    },
+    "Học_kỳ_3": {
+      "total_courses": 5,
+      "total_credits": 18,
+      "courses": [
+        {
+          "course_id": "CSC10003",
+          "course_name": "Phương pháp lập trình hướng đối tượng",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "CSC10008",
+          "course_name": "Mạng máy tính",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "CSC10009",
+          "course_name": "Hệ thống máy tính",
+          "credits": 2,
+          "course_type": "BB",
+          "knowledge_block": "Cơ sở ngành"
+        },
+        {
+          "course_id": "MTH00005",
+          "course_name": "Vi tích phân 1",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        },
+        {
+          "course_id": "MTH00008",
+          "course_name": "Đại số tuyến tính",
+          "credits": 4,
+          "course_type": "BB",
+          "knowledge_block": "Đại cương"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,2167 @@
+[
+  {
+    "id": "BAA00004",
+    "name": "Pháp luật đại cương",
+    "credits": 3,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2026
+    ]
+  },
+  {
+    "id": "BAA00005",
+    "name": "Kinh tế đại cương",
+    "credits": 2,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "BAA00021",
+    "name": "Thể dục 1",
+    "credits": 2,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "BAA00022",
+    "name": "Thể dục 2",
+    "credits": 2,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "BAA00101",
+    "name": "Triết học Mác - Lênin",
+    "credits": 3,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "BAA00102",
+    "name": "Kinh tế chính trị Mác - Lênin",
+    "credits": 2,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "BAA00103",
+    "name": "Chủ nghĩa xã hội khoa học",
+    "credits": 2,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      1,
+      2
+    ],
+    "cohorts": [
+      2023,
+      2024
+    ]
+  },
+  {
+    "id": "BAA00104",
+    "name": "Lịch sử Đảng Cộng sản Việt Nam",
+    "credits": 2,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC00004",
+    "name": "Nhập môn Công nghệ thông tin",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Cơ bản ngành",
+    "all_knowledge_blocks": [
+      "Cơ bản ngành"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2026
+    ]
+  },
+  {
+    "id": "CSC10003",
+    "name": "Phương pháp lập trình hướng đối tượng",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Cơ sở ngành",
+    "all_knowledge_blocks": [
+      "Cơ sở ngành"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2026
+    ]
+  },
+  {
+    "id": "CSC10004",
+    "name": "Cấu trúc dữ liệu và giải thuật",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Cơ sở ngành",
+    "all_knowledge_blocks": [
+      "Cơ sở ngành"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2026
+    ]
+  },
+  {
+    "id": "CSC10006",
+    "name": "Cơ sở dữ liệu",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Cơ sở ngành",
+    "all_knowledge_blocks": [
+      "Cơ sở ngành"
+    ],
+    "terms": [
+      2,
+      3
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "CSC10007",
+    "name": "Hệ điều hành",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Cơ sở ngành",
+    "all_knowledge_blocks": [
+      "Cơ sở ngành"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "CSC10008",
+    "name": "Mạng máy tính",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Cơ sở ngành",
+    "all_knowledge_blocks": [
+      "Cơ sở ngành"
+    ],
+    "terms": [
+      1,
+      3
+    ],
+    "cohorts": [
+      2025,
+      2026
+    ]
+  },
+  {
+    "id": "CSC10009",
+    "name": "Hệ thống máy tính",
+    "credits": 2,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Cơ sở ngành",
+    "all_knowledge_blocks": [
+      "Cơ sở ngành"
+    ],
+    "terms": [
+      1,
+      3
+    ],
+    "cohorts": [
+      2025,
+      2026
+    ]
+  },
+  {
+    "id": "CSC10012",
+    "name": "Cơ sở lập trình",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Cơ sở ngành",
+    "all_knowledge_blocks": [
+      "Cơ sở ngành"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2026
+    ]
+  },
+  {
+    "id": "CSC10014",
+    "name": "Tư duy tính toán",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Cơ sở ngành",
+    "all_knowledge_blocks": [
+      "Cơ sở ngành"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "CSC10103",
+    "name": "Khởi nghiệp",
+    "credits": 3,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC10107",
+    "name": "Thực tập thực tế",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC10108",
+    "name": "Trực quan hóa dữ liệu",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC10121",
+    "name": "Kỹ năng mềm",
+    "credits": 3,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2026
+    ]
+  },
+  {
+    "id": "CSC11002",
+    "name": "Hệ thống viễn thông",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC11003",
+    "name": "Lập trình mạng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC11004",
+    "name": "Mạng máy tính nâng cao",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC11006",
+    "name": "Nhập môn điện toán đám mây",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC11007",
+    "name": "Nhập môn DevOps",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC11106",
+    "name": "Truyền thông không dây",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC11111",
+    "name": "Chuyên đề tốt nghiệp Mạng máy tính",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC11112",
+    "name": "Chuyên đề Hệ thống phân tán",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC11115",
+    "name": "An ninh mạng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC11116",
+    "name": "DevOps nâng cao",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC11117",
+    "name": "Hệ điều hành Linux và ứng dụng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC11118",
+    "name": "Triển khai và vận hành điện toán đám mây",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC11119",
+    "name": "Chuyên đề phân tích mạng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC12001",
+    "name": "An toàn và bảo mật dữ liệu trong hệ thống thông tin",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC12002",
+    "name": "Cơ sở dữ liệu nâng cao",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC12003",
+    "name": "Hệ quản trị cơ sở dữ liệu",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC12004",
+    "name": "Phân tích thiết kế hệ thống thông tin",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC12005",
+    "name": "Phát triển ứng dụng hệ thống thông tin hiện đại",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC12102",
+    "name": "Chuyên đề chọn lọc trong Hệ thống thông tin",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC12103",
+    "name": "Chuyên đề Hệ quản trị cơ sở dữ liệu nâng cao",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC12105",
+    "name": "Thương mại điện tử",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC12106",
+    "name": "Tương tác người - máy",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC12107",
+    "name": "Hệ thống thông tin phục vụ trí tuệ kinh doanh",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC12108",
+    "name": "Ứng dụng phân tán",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC12109",
+    "name": "Hệ thống thông tin doanh nghiệp",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC12110",
+    "name": "Phân tích dữ liệu ứng dụng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC12111",
+    "name": "Quản trị cơ sở dữ liệu hiện đại",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC13001",
+    "name": "Lập trình Windows",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC13002",
+    "name": "Nhập môn công nghệ phần mềm",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Cơ sở ngành",
+    "all_knowledge_blocks": [
+      "Cơ sở ngành"
+    ],
+    "terms": [
+      1,
+      3
+    ],
+    "cohorts": [
+      2024,
+      2025
+    ]
+  },
+  {
+    "id": "CSC13003",
+    "name": "Kiểm thử phần mềm",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC13005",
+    "name": "Phân tích và quản lý yêu cầu phần mềm",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC13006",
+    "name": "Quản lý dự án phần mềm",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC13007",
+    "name": "Phát triển game",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC13008",
+    "name": "Phát triển ứng dụng web",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC13009",
+    "name": "Phát triển phần mềm cho thiết bị di động",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC13010",
+    "name": "Thiết kế phần mềm",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC13101",
+    "name": "Các chủ đề nâng cao trong Công nghệ phần mềm",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC13102",
+    "name": "Lập trình ứng dụng Java",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC13106",
+    "name": "Kiến trúc phần mềm",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC13112",
+    "name": "Thiết kế giao diện",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC13114",
+    "name": "Phát triển ứng dụng web nâng cao",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC13115",
+    "name": "Các công nghệ mới trong phát triển phần mềm",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC13116",
+    "name": "Đồ án Công nghệ phần mềm",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC13118",
+    "name": "Phát triển ứng dụng cho thiết bị di động nâng cao",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KTPM",
+    "all_knowledge_blocks": [
+      "KTPM"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC14001",
+    "name": "Automata và ngôn ngữ hình thức",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC14002",
+    "name": "Các hệ cơ sở tri thức",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC14003",
+    "name": "Cơ sở trí tuệ nhân tạo",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Cơ sở ngành",
+    "all_knowledge_blocks": [
+      "Cơ sở ngành"
+    ],
+    "terms": [
+      2,
+      3
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "CSC14004",
+    "name": "Khai thác dữ liệu và ứng dụng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT",
+      "KHDL"
+    ],
+    "terms": [
+      1,
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC14005",
+    "name": "Nhập môn học máy",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT",
+      "KHDL"
+    ],
+    "terms": [
+      1,
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC14006",
+    "name": "Nhận dạng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC14008",
+    "name": "Phương pháp nghiên cứu khoa học",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC14101",
+    "name": "Ẩn dữ liệu và chia sẻ thông tin",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC14111",
+    "name": "Nhập môn thiết kế và phân tích giải thuật",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC14112",
+    "name": "Sinh trắc học",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC14114",
+    "name": "Ứng dụng dữ liệu lớn",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC14115",
+    "name": "Khoa học dữ liệu ứng dụng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHDL",
+    "all_knowledge_blocks": [
+      "KHDL"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC14116",
+    "name": "Lập trình song song ứng dụng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHDL",
+    "all_knowledge_blocks": [
+      "KHDL"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC14117",
+    "name": "Nhập môn lập trình kết nối vạn vật",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHDL",
+    "all_knowledge_blocks": [
+      "KHDL"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC14118",
+    "name": "Nhập môn dữ liệu lớn",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT",
+      "KHDL"
+    ],
+    "terms": [
+      2,
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC14119",
+    "name": "Nhập môn khoa học dữ liệu",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHDL",
+    "all_knowledge_blocks": [
+      "KHDL"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC14120",
+    "name": "Lập trình song song",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC15001",
+    "name": "An ninh máy tính",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC15002",
+    "name": "Bảo mật cơ sở dữ liệu",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC15003",
+    "name": "Mã hóa ứng dụng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC15004",
+    "name": "Học thống kê",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC15005",
+    "name": "Nhập môn mã hóa – mật mã",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC15006",
+    "name": "Nhập môn xử lý ngôn ngữ tự nhiên",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC15007",
+    "name": "Thống kê máy tính và ứng dụng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC15010",
+    "name": "Blockchain và ứng dụng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "MMT hướng ATTT",
+    "all_knowledge_blocks": [
+      "MMT hướng ATTT",
+      "CNTThuc"
+    ],
+    "terms": [
+      1,
+      3
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC15011",
+    "name": "Nhập môn ngôn ngữ học thống kê và ứng dụng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC15012",
+    "name": "Ứng dụng xử lý ngôn ngữ tự nhiên trong doanh nghiệp",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC15104",
+    "name": "An toàn và phục hồi dữ liệu",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC15105",
+    "name": "Khai thác dữ liệu văn bản và ứng dụng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC15106",
+    "name": "Seminar Công nghệ tri thức",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC15201",
+    "name": "Đồ án Mã hóa ứng dụng và an ninh thông tin",
+    "credits": 6,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC15202",
+    "name": "Đồ án tốt nghiệp hướng ứng dụng xử lý ngôn ngữ tự nhiên",
+    "credits": 6,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "CNTThuc",
+    "all_knowledge_blocks": [
+      "CNTThuc"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC16001",
+    "name": "Đồ họa máy tính",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC16002",
+    "name": "Phương pháp toán trong phân tích dữ liệu thị giác",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC16003",
+    "name": "Phân tích thống kê dữ liệu nhiều biến",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC16004",
+    "name": "Thị giác máy tính",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC16005",
+    "name": "Xử lý ảnh số và video số",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC16101",
+    "name": "Đồ họa ứng dụng",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC16102",
+    "name": "Kỹ thuật lập trình xử lý ảnh số và video số",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC16105",
+    "name": "Truy vấn thông tin thị giác",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC16106",
+    "name": "Nhập môn lập trình điều khiển thiết bị thông minh",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC16109",
+    "name": "Ứng dụng xử lý ảnh số và video số",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC16110",
+    "name": "Chuyên đề Đồ họa máy tính",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC16111",
+    "name": "Chuyên đề Thị giác máy tính",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC16112",
+    "name": "Chuyên đề Xử lý ảnh số và video số",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC16113",
+    "name": "Thị giác máy tính ba chiều",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC16114",
+    "name": "Học sâu trong thị giác máy tính",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "TGMT",
+    "all_knowledge_blocks": [
+      "TGMT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC17001",
+    "name": "Phân tích dữ liệu thông minh",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHDL",
+    "all_knowledge_blocks": [
+      "KHDL"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC17103",
+    "name": "Khai thác dữ liệu đồ thị",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHMT hướng TTNT",
+    "all_knowledge_blocks": [
+      "KHMT hướng TTNT",
+      "KHDL"
+    ],
+    "terms": [
+      2,
+      3
+    ],
+    "cohorts": [
+      2023,
+      2024
+    ]
+  },
+  {
+    "id": "CSC17104",
+    "name": "Lập trình cho khoa học dữ liệu",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHDL",
+    "all_knowledge_blocks": [
+      "KHDL"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2024
+    ]
+  },
+  {
+    "id": "CSC17106",
+    "name": "Xử lý phân tích dữ liệu trực tuyến",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "HTTT",
+    "all_knowledge_blocks": [
+      "HTTT"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "CSC17107",
+    "name": "Ứng dụng phân tích dữ liệu thông minh",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "KHDL",
+    "all_knowledge_blocks": [
+      "KHDL"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2023
+    ]
+  },
+  {
+    "id": "MTH00005",
+    "name": "Vi tích phân 1",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2026
+    ]
+  },
+  {
+    "id": "MTH00006",
+    "name": "Vi tích phân 2",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "MTH00007",
+    "name": "Xác suất thống kê",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "MTH00008",
+    "name": "Đại số tuyến tính",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2026
+    ]
+  },
+  {
+    "id": "MTH00009",
+    "name": "Toán rời rạc",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      1
+    ],
+    "cohorts": [
+      2026
+    ]
+  },
+  {
+    "id": "MTH00057",
+    "name": "Toán ứng dụng và thống kê cho Công nghệ thông tin",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      3
+    ],
+    "cohorts": [
+      2025
+    ]
+  },
+  {
+    "id": "MTH00058",
+    "name": "Toán học tổ hợp",
+    "credits": 4,
+    "type": "Bắt buộc",
+    "type_code": "BB",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2026
+    ]
+  },
+  {
+    "id": "PHY00005",
+    "name": "Vật lý đại cương 1",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      2
+    ],
+    "cohorts": [
+      2026
+    ]
+  },
+  {
+    "id": "PHY00007",
+    "name": "Vật lý cho Công nghệ thông tin",
+    "credits": 4,
+    "type": "Tự chọn",
+    "type_code": "TC",
+    "knowledge_block": "Đại cương",
+    "all_knowledge_blocks": [
+      "Đại cương"
+    ],
+    "terms": [
+      1,
+      3
+    ],
+    "cohorts": [
+      2024,
+      2025
+    ]
+  }
+]
