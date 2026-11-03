@@ -1,0 +1,198 @@
+"""
+Module: convert_data.py
+Chuyển đổi dữ liệu CTĐT (ctdt_test_cn_cntt.json) và kế hoạch mở học phần (ke_hoach_mo_hp.json)
+thành các list object theo schema trong schema.py (Group, Course).
+"""
+
+import os
+import sys
+import json
+from pathlib import Path
+from collections import defaultdict
+from typing import List, Dict, Tuple, Optional
+
+# Đảm bảo import được schema.py trong cùng thư mục
+current_dir = Path(__file__).resolve().parent
+if str(current_dir) not in sys.path:
+    sys.path.insert(0, str(current_dir))
+
+from schema import Group, Course
+
+
+def load_curriculum_and_offerings(
+    ctdt_path: str | Path,
+    mo_hp_path: str | Path,
+    dependencies_path: Optional[str | Path] = None,
+    unique_by_id: bool = True,
+    type_code_style: str = "desc",   # "desc" -> "Bắt buộc"/"Tự chọn", "code" -> "BB"/"TC"
+    type_code_source: str = "smart", # "smart" (ưu tiên theo nhóm CTĐT), "offering" (theo file mở môn), "ctdt"
+    default_terms_offered: Optional[List[int]] = None,
+    default_start_cohort: int = 2025,
+) -> Tuple[List[Group], List[Course]]:
+    """
+    Đọc dữ liệu CTĐT và Kế hoạch mở học phần, chuyển thành List[Group] và List[Course].
+
+    Args:
+        ctdt_path: Đường dẫn file ctdt_test_cn_cntt.json
+        mo_hp_path: Đường dẫn file ke_hoach_mo_hp.json
+        dependencies_path: Đường dẫn file dependencies.json (tùy chọn, để nạp danh sách tiên quyết)
+        unique_by_id: True nếu chỉ tạo 1 Course object cho mỗi mã môn duy nhất (87 môn).
+                      False nếu tạo Course object cho mỗi lần môn xuất hiện trong nhóm (104 môn).
+        type_code_style: 'desc' ('Bắt buộc' / 'Tự chọn') hoặc 'code' ('BB' / 'TC')
+        type_code_source: 'smart' (chuẩn hóa theo nhóm CTĐT: _BB -> Bắt buộc, _TC -> Tự chọn),
+                          'offering' (lấy theo file kế hoạch mở môn), hoặc 'ctdt'
+        default_terms_offered: Danh sách học kỳ mặc định nếu môn không có trong kế hoạch mở (mặc định [])
+        default_start_cohort: Khóa bắt đầu mặc định nếu không có trong kế hoạch mở (mặc định 2025)
+
+    Returns:
+        Tuple[List[Group], List[Course]]
+    """
+    if default_terms_offered is None:
+        default_terms_offered = []
+
+    # 1. Đọc file CTĐT (ctdt_test_cn_cntt.json)
+    ctdt_file = Path(ctdt_path)
+    if not ctdt_file.exists():
+        raise FileNotFoundError(f"Không tìm thấy file CTĐT: {ctdt_file}")
+    with open(ctdt_file, "r", encoding="utf-8") as f:
+        ctdt_data = json.load(f)
+
+    # 2. Đọc file Kế hoạch mở học phần (ke_hoach_mo_hp.json)
+    mo_hp_file = Path(mo_hp_path)
+    if not mo_hp_file.exists():
+        raise FileNotFoundError(f"Không tìm thấy file Kế hoạch mở HP: {mo_hp_file}")
+    with open(mo_hp_file, "r", encoding="utf-8") as f:
+        mo_hp_data = json.load(f)
+
+    # Gom nhóm thông tin mở môn theo course_id
+    mo_map: Dict[str, list] = defaultdict(list)
+    for row in mo_hp_data:
+        mo_map[row["course_id"]].append(row)
+
+    # 3. Đọc quan hệ môn tiên quyết (nếu có dependencies_path)
+    prereqs_map: Dict[str, List[str]] = defaultdict(list)
+    if dependencies_path:
+        deps_file = Path(dependencies_path)
+        if deps_file.exists():
+            with open(deps_file, "r", encoding="utf-8") as f:
+                deps_data = json.load(f)
+            for d in deps_data:
+                # source là môn tiên quyết cần học trước của target
+                src = d.get("source")
+                tgt = d.get("target")
+                if src and tgt and src not in prereqs_map[tgt]:
+                    prereqs_map[tgt].append(src)
+
+    # 4. Tạo danh sách Group theo schema.Group
+    groups: List[Group] = []
+    group_by_id: Dict[str, Group] = {}
+
+    for g_dict in ctdt_data.get("nhom_hoc_phan", []):
+        gid = g_dict["ma_nhom"]
+        desc = g_dict.get("ten_nhom", "")
+        credits_target = g_dict.get("so_tin_chi_yeu_cau", 0)
+        course_ids = [hp["ma_hoc_phan"] for hp in g_dict.get("danh_sach_hoc_phan", [])]
+
+        # Xác định rule_type:
+        # Nếu tổng tín chỉ các môn trong nhóm <= tín chỉ yêu cầu -> REQUIRE_ALL (bắt buộc học hết)
+        # Ngược lại -> ELECTIVE_CREDITS (tự chọn tích lũy tín chỉ)
+        # total_cr = sum(hp.get("so_tin_chi", 0) for hp in g_dict.get("danh_sach_hoc_phan", []))
+        # if total_cr <= credits_target:
+        #     rule_type = RuleType.REQUIRE_ALL.value
+        # else:
+        #     rule_type = RuleType.ELECTIVE_CREDITS.value
+
+        grp = Group(
+            id=gid,
+            description=desc,
+            credits_target=credits_target,
+            courses=course_ids,
+            # rule_type=rule_type,
+        )
+        groups.append(grp)
+        group_by_id[gid] = grp
+
+    # 5. Tạo danh sách Course theo schema.Course
+    courses: List[Course] = []
+    seen_cids: set = set()
+
+    for g_dict in ctdt_data.get("nhom_hoc_phan", []):
+        grp = group_by_id[g_dict["ma_nhom"]]
+        for hp in g_dict.get("danh_sach_hoc_phan", []):
+            cid = hp["ma_hoc_phan"]
+
+            # Nếu unique_by_id=True, tránh tạo Course trùng lặp
+            if unique_by_id and cid in seen_cids:
+                continue
+            seen_cids.add(cid)
+
+            c_name = hp.get("ten_hoc_phan", "")
+            credits = hp.get("so_tin_chi", 0)
+            prereqs = list(prereqs_map.get(cid, []))
+
+            # Xác định thông tin mở môn (terms_offered, start_cohort, type_code)
+            if cid in mo_map:
+                rows = mo_map[cid]
+                terms_offered = sorted(list(set(r["term"] for r in rows if "term" in r)))
+                start_cohort = min(r["cohort"] for r in rows if "cohort" in r)
+                offering_type_code = rows[0].get("course_type", "BB")
+                offering_type_desc = rows[0].get("course_type_desc", "Bắt buộc")
+            else:
+                terms_offered = list(default_terms_offered)
+                start_cohort = default_start_cohort
+                offering_type_code = "BB" if "_BB" in grp.id else "TC"
+                offering_type_desc = "Bắt buộc" if "_BB" in grp.id else "Tự chọn"
+
+            # Xác định type_code ('Bắt buộc' / 'Tự chọn' hoặc 'BB' / 'TC')
+            is_bb = ("_BB" in grp.id) if type_code_source in ("smart", "ctdt") else (offering_type_code == "BB")
+            if type_code_style == "code":
+                type_code = "BB" if is_bb else "TC"
+            else:
+                type_code = "Bắt buộc" if is_bb else "Tự chọn"
+
+            course_obj = Course(
+                id=cid,
+                name=c_name,
+                credits=credits,
+                prerequisites=prereqs,
+                terms_offered=terms_offered,
+                start_cohort=start_cohort,
+                type_code=type_code,
+                group=grp,
+            )
+            courses.append(course_obj)
+
+    return groups, courses
+
+
+if __name__ == "__main__":
+    # Thiết lập UTF-8 output cho console trên Windows
+    if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
+
+    base_dir = Path(__file__).resolve().parent
+    ctdt_path = base_dir / "ComputationalThinking_Group3" / "ctdt_test_cn_cntt.json"
+    mo_hp_path = base_dir / "ke_hoach_mo_hp.json"
+    deps_path = base_dir / "ComputationalThinking_Group3" / "dependencies.json"
+
+    print("=== ĐANG CHUYỂN ĐỔI DỮ LIỆU SANG SCHEMA OBJECTS ===")
+    groups, courses = load_curriculum_and_offerings(
+        ctdt_path=ctdt_path,
+        mo_hp_path=mo_hp_path,
+        dependencies_path=deps_path if deps_path.exists() else None,
+        unique_by_id=True,
+        type_code_style="desc",
+        type_code_source="smart",
+    )
+
+    print(f"\n[1] DANH SÁCH NHÓM HỌC PHẦN (Tổng cộng: {len(groups)} Group):")
+    for g in groups:
+        print(f"  * [{g.id:15}] | Target: {g.credits_target:2} TC | {len(g.courses):2} môn | {g.description}")
+
+    print(f"\n[2] DANH SÁCH MÔN HỌC (Tổng cộng: {len(courses)} Course):")
+    print("--- 10 môn học đầu tiên ---")
+    for c in courses[:10]:
+        print(f"  * Mã: {c.id:<8} | Tên: {c.name:<35} | TC: {c.credits} | Tiên quyết: {str(c.prerequisites):<25} | Kỳ mở: {c.terms_offered} | Khóa: {c.start_cohort} | Loại: {c.type_code} | Nhóm: {c.group.id}")
