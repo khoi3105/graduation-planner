@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 # class RuleType(str, Enum):
 #   REQUIRE_ALL = "REQUIRE_ALL"
@@ -23,10 +23,23 @@ class Course:
     name: str
     credits: int
     prerequisites: List[str]  # Danh sách mã môn tiên quyết
-    terms_offered: List[int]  # Các học kỳ mở môn trong chu kỳ (vd: [1, 2, 3])
-    start_cohort: int
+    terms_offered: List[Tuple[int, int]]  # Danh sách các cặp (term, cohort) mở môn trong kế hoạch (vd: [(1, 2025), (3, 2026)])
     type_code: str # Bắt buộc, tự chọn...
     group: Group # Đại cương, cơ sở ngành...
+
+    @property
+    def start_cohort(self) -> Optional[int]:
+        """Khóa bắt đầu nhỏ nhất trong danh sách terms_offered (hỗ trợ tương thích ngược)."""
+        if not self.terms_offered:
+            return None
+        return min(max(p[0], p[1]) for p in self.terms_offered)
+
+    @property
+    def terms(self) -> List[int]:
+        """Danh sách các học kỳ mở môn duy nhất."""
+        if not self.terms_offered:
+            return []
+        return sorted(list(set(min(p[0], p[1]) for p in self.terms_offered)))
 
 
 @dataclass

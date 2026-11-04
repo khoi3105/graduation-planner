@@ -26,7 +26,7 @@ def load_curriculum_and_offerings(
     unique_by_id: bool = True,
     type_code_style: str = "desc",   # "desc" -> "Bắt buộc"/"Tự chọn", "code" -> "BB"/"TC"
     type_code_source: str = "smart", # "smart" (ưu tiên theo nhóm CTĐT), "offering" (theo file mở môn), "ctdt"
-    default_terms_offered: Optional[List[int]] = None,
+    default_terms_offered: Optional[List[Tuple[int, int]]] = None,
     default_start_cohort: int = 2025,
 ) -> Tuple[List[Group], List[Course]]:
     """
@@ -41,14 +41,20 @@ def load_curriculum_and_offerings(
         type_code_style: 'desc' ('Bắt buộc' / 'Tự chọn') hoặc 'code' ('BB' / 'TC')
         type_code_source: 'smart' (chuẩn hóa theo nhóm CTĐT: _BB -> Bắt buộc, _TC -> Tự chọn),
                           'offering' (lấy theo file kế hoạch mở môn), hoặc 'ctdt'
-        default_terms_offered: Danh sách học kỳ mặc định nếu môn không có trong kế hoạch mở (mặc định [])
+        default_terms_offered: Danh sách cặp (term, cohort) mặc định nếu môn không có trong kế hoạch mở (mặc định [])
         default_start_cohort: Khóa bắt đầu mặc định nếu không có trong kế hoạch mở (mặc định 2025)
 
     Returns:
         Tuple[List[Group], List[Course]]
     """
     if default_terms_offered is None:
-        default_terms_offered = []
+        default_offerings: List[Tuple[int, int]] = []
+    else:
+        # Hỗ trợ cả List[Tuple[int, int]] và List[int] cũ
+        default_offerings = [
+            t if isinstance(t, tuple) else (int(t), default_start_cohort)
+            for t in default_terms_offered
+        ]
 
     # 1. Đọc file CTĐT (ctdt_test_cn_cntt.json)
     ctdt_file = Path(ctdt_path)
@@ -130,16 +136,24 @@ def load_curriculum_and_offerings(
             credits = hp.get("so_tin_chi", 0)
             prereqs = list(prereqs_map.get(cid, []))
 
-            # Xác định thông tin mở môn (terms_offered, start_cohort, type_code)
+            # Xác định thông tin mở môn: danh sách cặp (term, cohort) và type_code
             if cid in mo_map:
                 rows = mo_map[cid]
-                terms_offered = sorted(list(set(r["term"] for r in rows if "term" in r)))
-                start_cohort = min(r["cohort"] for r in rows if "cohort" in r)
+                # Ghi cả terms_offered và start_cohort thành từng pair (term, cohort)
+                terms_offered = sorted(
+                    list(
+                        set(
+                            (int(r["term"]), int(r["cohort"]))
+                            for r in rows
+                            if "term" in r and "cohort" in r
+                        )
+                    ),
+                    key=lambda p: (p[0], p[1]),
+                )
                 offering_type_code = rows[0].get("course_type", "BB")
                 offering_type_desc = rows[0].get("course_type_desc", "Bắt buộc")
             else:
-                terms_offered = list(default_terms_offered)
-                start_cohort = default_start_cohort
+                terms_offered = list(default_offerings)
                 offering_type_code = "BB" if "_BB" in grp.id else "TC"
                 offering_type_desc = "Bắt buộc" if "_BB" in grp.id else "Tự chọn"
 
@@ -156,7 +170,6 @@ def load_curriculum_and_offerings(
                 credits=credits,
                 prerequisites=prereqs,
                 terms_offered=terms_offered,
-                start_cohort=start_cohort,
                 type_code=type_code,
                 group=grp,
             )
@@ -193,6 +206,6 @@ if __name__ == "__main__":
         print(f"  * [{g.id:15}] | Target: {g.credits_target:2} TC | {len(g.courses):2} môn | {g.description}")
 
     print(f"\n[2] DANH SÁCH MÔN HỌC (Tổng cộng: {len(courses)} Course):")
-    print("--- 10 môn học đầu tiên ---")
-    for c in courses[:10]:
-        print(f"  * Mã: {c.id:<8} | Tên: {c.name:<35} | TC: {c.credits} | Tiên quyết: {str(c.prerequisites):<25} | Kỳ mở: {c.terms_offered} | Khóa: {c.start_cohort} | Loại: {c.type_code} | Nhóm: {c.group.id}")
+    # print("--- 10 môn học đầu tiên ---")
+    for c in courses:
+        print(f"  * Mã: {c.id:<8} | Tên: {c.name:<35} | TC: {c.credits} | Tiên quyết: {str(c.prerequisites):<25} | Kỳ mở (Kỳ, Khóa): {c.terms_offered} | Loại: {c.type_code} | Nhóm: {c.group.id}")
