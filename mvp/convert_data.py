@@ -187,9 +187,9 @@ if __name__ == "__main__":
             pass
 
     base_dir = Path(__file__).resolve().parent
-    ctdt_path = base_dir / "ComputationalThinking_Group3" / "ctdt_test_cn_cntt.json"
+    ctdt_path = base_dir / "ctdt_test_cn_cntt.json"
     mo_hp_path = base_dir / "ke_hoach_mo_hp.json"
-    deps_path = base_dir / "ComputationalThinking_Group3" / "dependencies.json"
+    deps_path = base_dir / "dependencies.json"
 
     print("=== ĐANG CHUYỂN ĐỔI DỮ LIỆU SANG SCHEMA OBJECTS ===")
     groups, courses = load_curriculum_and_offerings(
