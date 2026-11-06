@@ -1,0 +1,496 @@
+#!/usr/bin/env python3
+"""
+MODULE TIỀN XỬ LÝ & BIỂU DIỄN DỮ LIỆU SIÊU ĐỒ THỊ (DATA PREPROCESSOR & HYPERGRAPH BUILDER)
+File: ComputationalThinking_Group3/constraints_engine/preprocessor.py
+Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
+
+Hiện thực hóa toàn diện cấu trúc toán học theo MATHEMATICAL_FORMULATION.md:
+  Siêu đồ thị Ràng buộc Thời gian:
+    H = (V, E_{prereq}, W, O, K, P, d)
+"""
+
+import os
+import sys
+from pathlib import Path
+from collections import defaultdict, deque
+from typing import List, Dict, Tuple, Optional, Any, Union
+import numpy as np
+import networkx as nx
+
+# Path MVP
+_engine_dir = Path(__file__).resolve().parent
+_group_root = _engine_dir.parent
+_mvp_dir = _group_root / "mvp"
+
+if str(_mvp_dir) not in sys.path:
+    sys.path.insert(0, str(_mvp_dir))
+
+try:
+    from schema import Group, Course, SolverConfig, ScheduledCourse, TermSchedule, SolverOutput
+    from convert_data import load_curriculum_and_offerings
+except ImportError:
+    Group = Any
+    Course = Any
+    SolverConfig = Any
+    load_curriculum_and_offerings = None
+
+
+# =============================================================================
+# 0. NẠP DỮ LIỆU THÔ TỪ FOLDER MVP (RAW DATA INGESTION)
+# =============================================================================
+def load_raw_mvp_data(
+    ctdt_path: Optional[Union[str, Path]] = None,
+    mo_hp_path: Optional[Union[str, Path]] = None,
+    dependencies_path: Optional[Union[str, Path]] = None,
+    default_terms_offered: Optional[List[Tuple[int, int]]] = None,
+) -> Tuple[List[Any], List[Any]]:
+    """
+    Nạp dữ liệu thô từ mvp/ctdt_test_cn_cntt.json, mvp/ke_hoach_mo_hp.json, mvp/dependencies.json
+    và chuyển đổi thành List[Group] và List[Course] theo đúng schema.py.
+    """
+    if ctdt_path is None:
+        ctdt_path = _mvp_dir / "ctdt_test_cn_cntt.json"
+    if mo_hp_path is None:
+        mo_hp_path = _mvp_dir / "ke_hoach_mo_hp.json"
+    if dependencies_path is None:
+        deps_file = _mvp_dir / "dependencies.json"
+        dependencies_path = deps_file if deps_file.exists() else None
+
+    # Mặc định mở ở các học kỳ 1, 2, 3 nếu môn không có trong kế hoạch mở
+    if default_terms_offered is None:
+        default_terms_offered = [(1, 2025), (2, 2025), (3, 2025)]
+
+    if load_curriculum_and_offerings is None:
+        raise ImportError("Không tìm thấy load_curriculum_and_offerings trong mvp/convert_data.py")
+
+    groups, courses = load_curriculum_and_offerings(
+        ctdt_path=ctdt_path,
+        mo_hp_path=mo_hp_path,
+        dependencies_path=dependencies_path,
+        unique_by_id=True,
+        type_code_style="desc",
+        type_code_source="smart",
+        default_terms_offered=default_terms_offered,
+    )
+    return groups, courses
+
+
+# =============================================================================
+# 1. HÀM ÁNH XẠ ĐỊNH DANH (BIJECTIVE INDEXING FUNCTIONS)
+# =============================================================================
+def build_index_mappings(raw_courses, semesters, groups):
+    """
+    Tạo các hàm song ánh phi_C, phi_S, phi_G giữa chuỗi định danh và chỉ số nguyên liên tục:
+      - phi_C: C -> V = {0, 1, ..., N_c - 1}
+      - phi_S: S -> T = {0, 1, ..., N_s - 1}
+      - phi_G: G -> {0, 1, ..., N_g - 1}
+    """
+    # 1. phi_C
+    c_keys = []
+    for c in raw_courses:
+        if hasattr(c, "id"):
+            c_keys.append(c.id)
+        elif isinstance(c, dict) and "id" in c:
+            c_keys.append(c["id"])
+        elif isinstance(c, dict) and "course_id" in c:
+            c_keys.append(c["course_id"])
+        else:
+            c_keys.append(str(c))
+
+    course_to_id = {c_code: i for i, c_code in enumerate(c_keys)}
+    id_to_course = {i: c_code for c_code, i in course_to_id.items()}
+
+    # 2. phi_S
+    s_keys = [str(s) for s in semesters]
+    sem_to_id = {s_code: t for t, s_code in enumerate(s_keys)}
+    id_to_sem = {t: s_code for s_code, t in sem_to_id.items()}
+
+    # 3. phi_G
+    g_keys = []
+    for g in groups:
+        if hasattr(g, "id"):
+            g_keys.append(g.id)
+        elif isinstance(g, dict) and "id" in g:
+            g_keys.append(g["id"])
+        elif isinstance(g, dict) and "group_id" in g:
+            g_keys.append(g["group_id"])
+        elif isinstance(g, dict) and "ma_nhom" in g:
+            g_keys.append(g["ma_nhom"])
+        else:
+            g_keys.append(str(g))
+
+    group_to_id = {g_code: g for g, g_code in enumerate(g_keys)}
+    id_to_group = {g: g_code for g_code, g in group_to_id.items()}
+
+    return (
+        (course_to_id, id_to_course),
+        (sem_to_id, id_to_sem),
+        (group_to_id, id_to_group),
+    )
+
+
+# =============================================================================
+# 2. VECTOR TẢI LƯỢNG MÔN HỌC (W)
+# =============================================================================
+def extract_course_attributes(courses_data, course_to_id):
+    """
+    Trích xuất vector tải lượng W in N^{N_c} (hoặc ma trận W in N^{N_c x 3}):
+      - W: Vector tín chỉ tích lũy W_i
+      - W_theory, W_lab: Tín chỉ lý thuyết và thực hành
+      - is_mandatory: 1 nếu là môn bắt buộc, 0 nếu tự chọn
+    """
+    Nc = len(course_to_id)
+    W = np.zeros(Nc, dtype=int)
+    W_theory = np.zeros(Nc, dtype=int)
+    W_lab = np.zeros(Nc, dtype=int)
+    is_mandatory = np.zeros(Nc, dtype=int)
+
+    for c in courses_data:
+        cid = getattr(c, "id", None) or (c.get("course_id") or c.get("id") if isinstance(c, dict) else str(c))
+        if cid not in course_to_id:
+            continue
+        idx = course_to_id[cid]
+
+        credits = getattr(c, "credits", None) or (c.get("credits", 0) if isinstance(c, dict) else 0)
+        W[idx] = int(credits)
+
+        th = getattr(c, "theory", None) or (c.get("theory", c.get("theory_credits", 0)) if isinstance(c, dict) else 0)
+        lb = getattr(c, "lab", None) or (c.get("lab", c.get("lab_credits", 0)) if isinstance(c, dict) else 0)
+        W_theory[idx] = int(th)
+        W_lab[idx] = int(lb)
+
+        type_code = getattr(c, "type_code", None) or (c.get("type_code", c.get("type", "")) if isinstance(c, dict) else "")
+        if str(type_code).lower() in ("bb", "bắt buộc", "bat buoc", "mandatory"):
+            is_mandatory[idx] = 1
+        elif hasattr(c, "group") and hasattr(c.group, "id") and "_bb" in c.group.id.lower():
+            is_mandatory[idx] = 1
+        else:
+            is_mandatory[idx] = 0
+
+    return W, W_theory, W_lab, is_mandatory
+
+
+# =============================================================================
+# 3. TOÁN TỬ KHẢ DỤNG MỞ MÔN (MA TRẬN O)
+# =============================================================================
+def build_availability_matrix(
+    courses_or_schedule,
+    course_to_id: Dict[str, int],
+    sem_to_id: Dict[str, int],
+    terms_per_year: int = 3,
+    fallback_open_all: bool = True
+) -> np.ndarray:
+    """
+    Xây dựng Ma trận nhị phân O in {0, 1}^{N_c x N_s}:
+      O_{i, t} = I( (phi_C^{-1}(i), phi_S^{-1}(t)) in SchedulePlan )
+    """
+    Nc = len(course_to_id)
+    Ns = len(sem_to_id)
+    O = np.zeros((Nc, Ns), dtype=int)
+
+    if courses_or_schedule and hasattr(courses_or_schedule[0], "id"):
+        for c in courses_or_schedule:
+            if c.id not in course_to_id:
+                continue
+            i = course_to_id[c.id]
+
+            allowed_terms = getattr(c, "terms", [])
+            if not allowed_terms and hasattr(c, "terms_offered"):
+                allowed_terms = [min(p[0], p[1]) for p in c.terms_offered]
+
+            if not allowed_terms and fallback_open_all:
+                allowed_terms = list(range(1, terms_per_year + 1))
+
+            for sem_name, t in sem_to_id.items():
+                term_type = (t % terms_per_year) + 1
+                if term_type in allowed_terms:
+                    O[i, t] = 1
+
+    elif courses_or_schedule and isinstance(courses_or_schedule[0], dict):
+        first = courses_or_schedule[0]
+        if "semester_id" in first:
+            for entry in courses_or_schedule:
+                c_idx = course_to_id.get(entry["course_id"])
+                t_idx = sem_to_id.get(entry["semester_id"])
+                if c_idx is not None and t_idx is not None:
+                    O[c_idx, t_idx] = 1
+        elif "terms" in first or "terms_offered" in first:
+            for c_dict in courses_or_schedule:
+                cid = c_dict.get("id") or c_dict.get("course_id")
+                if cid not in course_to_id:
+                    continue
+                i = course_to_id[cid]
+                allowed_terms = c_dict.get("terms", [])
+                if not allowed_terms and fallback_open_all:
+                    allowed_terms = list(range(1, terms_per_year + 1))
+                for sem_name, t in sem_to_id.items():
+                    term_type = (t % terms_per_year) + 1
+                    if term_type in allowed_terms:
+                        O[i, t] = 1
+    else:
+        O[:, :] = 1
+
+    if fallback_open_all:
+        for i in range(Nc):
+            if np.sum(O[i, :]) == 0:
+                O[i, :] = 1
+
+    return O
+
+
+# =============================================================================
+# 4. CẤU TRÚC KHUNG CTĐT (TENSOR K = <M_must, E_opt, REQ>)
+# =============================================================================
+def build_curriculum_matrices(groups_data, courses_data, course_to_id, group_to_id):
+    """
+    Gom nhóm toàn bộ quy chế tốt nghiệp vào bộ K = <M^{must}, E^{opt}, REQ>:
+      - M^{must} in {0, 1}^{N_g x N_c}: 1 nếu môn i bắt buộc trong nhóm g
+      - E^{opt}  in {0, 1}^{N_g x N_c}: 1 nếu môn i là tự chọn trong nhóm g
+      - REQ      in N^{N_g}            : Ngưỡng tín chỉ tối thiểu nhóm g
+    """
+    Ng = len(group_to_id)
+    Nc = len(course_to_id)
+
+    M_must = np.zeros((Ng, Nc), dtype=int)
+    E_opt = np.zeros((Ng, Nc), dtype=int)
+    REQ = np.zeros(Ng, dtype=int)
+
+    c_credits = {}
+    for c in courses_data:
+        cid = getattr(c, "id", None) or (c.get("id") or c.get("course_id") if isinstance(c, dict) else str(c))
+        cr = getattr(c, "credits", None) or (c.get("credits", 0) if isinstance(c, dict) else 0)
+        c_credits[cid] = int(cr)
+
+    for g_item in groups_data:
+        gid = getattr(g_item, "id", None) or (g_item.get("id") or g_item.get("ma_nhom") or g_item.get("group_id") if isinstance(g_item, dict) else str(g_item))
+        if gid not in group_to_id:
+            continue
+        g = group_to_id[gid]
+
+        target = getattr(g_item, "credits_target", None)
+        if target is None and isinstance(g_item, dict):
+            target = g_item.get("credits_target", g_item.get("min_credits", g_item.get("so_tin_chi_yeu_cau", 0)))
+        REQ[g] = int(target) if target else 0
+
+        # Lọc danh sách môn thuộc nhóm g (dùng c.group.id để chống đếm trùng)
+        g_cids = [
+            getattr(c, "id", None) or c.get("id")
+            for c in courses_data
+            if (hasattr(c, "group") and hasattr(c.group, "id") and c.group.id == gid)
+        ]
+        if not g_cids:
+            raw_cids = getattr(g_item, "courses", None) or (g_item.get("courses", g_item.get("danh_sach_hoc_phan", [])) if isinstance(g_item, dict) else [])
+            for item in raw_cids:
+                if isinstance(item, str):
+                    g_cids.append(item)
+                elif isinstance(item, dict):
+                    g_cids.append(item.get("ma_hoc_phan", item.get("course_id", item.get("id", ""))))
+
+        total_group_credits = sum(c_credits.get(cid, 0) for cid in g_cids)
+        is_strict_mandatory = (total_group_credits <= REQ[g]) or ("_bb" in gid.lower() and total_group_credits == REQ[g])
+
+        for cid in g_cids:
+            if cid in course_to_id:
+                c_idx = course_to_id[cid]
+                if is_strict_mandatory:
+                    M_must[g, c_idx] = 1
+                else:
+                    E_opt[g, c_idx] = 1
+
+    return M_must, E_opt, REQ
+
+
+# =============================================================================
+# 5. TRẠNG THÁI SINH VIÊN (P) & TÍN CHỈ CÒN THIẾU (DELTA REQ)
+# =============================================================================
+def build_student_status_and_delta(
+    completed_courses: List[str],
+    course_to_id: Dict[str, int],
+    W: np.ndarray,
+    M_must: np.ndarray,
+    E_opt: np.ndarray,
+    REQ: np.ndarray
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Trạng thái P in {0, 1}^{N_c} và hàm tính tín chỉ còn thiếu:
+      Delta REQ_g = max(0, REQ_g - sum_{i} W_i * P_i * E_{g, i}^{opt})
+    """
+    Nc = len(course_to_id)
+    Ng = len(REQ)
+    P = np.zeros(Nc, dtype=int)
+
+    for cid in completed_courses:
+        if cid in course_to_id:
+            P[course_to_id[cid]] = 1
+
+    delta_REQ = np.zeros(Ng, dtype=int)
+    for g in range(Ng):
+        earned_elective = sum(int(W[i]) * int(P[i]) * int(E_opt[g, i]) for i in range(Nc))
+        delta_REQ[g] = max(0, int(REQ[g]) - earned_elective)
+
+    return P, delta_REQ
+
+
+# =============================================================================
+# 6. ĐỒ THỊ TIÊN QUYẾT DAG (E_{prereq}) & VECTOR ĐỘ SÂU PHỤ THUỘC (d)
+# =============================================================================
+def parse_prerequisites_dag(courses_or_deps, course_to_id):
+    """
+    Trích xuất E_{prereq} và tính vector độ sâu phụ thuộc d_i = |Descendants(i)| + 1
+    thông qua thuật toán duyệt Tô-pô trên DAG.
+    """
+    dag_edges = []
+    G = nx.DiGraph()
+
+    for idx in course_to_id.values():
+        G.add_node(idx)
+
+    if courses_or_deps and hasattr(courses_or_deps[0], "id") and hasattr(courses_or_deps[0], "prerequisites"):
+        for c in courses_or_deps:
+            if c.id not in course_to_id:
+                continue
+            v = course_to_id[c.id]
+            for p_code in c.prerequisites:
+                if p_code in course_to_id:
+                    u = course_to_id[p_code]
+                    dag_edges.append((u, v))
+                    G.add_edge(u, v)
+
+    elif courses_or_deps and isinstance(courses_or_deps[0], (tuple, list)):
+        for u_code, v_code in courses_or_deps:
+            if u_code in course_to_id and v_code in course_to_id:
+                u, v = course_to_id[u_code], course_to_id[v_code]
+                dag_edges.append((u, v))
+                G.add_edge(u, v)
+
+    elif courses_or_deps and isinstance(courses_or_deps[0], dict):
+        for d in courses_or_deps:
+            u_code = d.get("source") or d.get("prereq")
+            v_code = d.get("target") or d.get("course")
+            if u_code in course_to_id and v_code in course_to_id:
+                u, v = course_to_id[u_code], course_to_id[v_code]
+                dag_edges.append((u, v))
+                G.add_edge(u, v)
+
+    if not nx.is_directed_acyclic_graph(G):
+        cycles = list(nx.simple_cycles(G))
+        raise ValueError(f"Lỗi: Danh mục môn học tồn tại chu trình tiên quyết kín: {cycles}")
+
+    # Tính vector độ sâu phụ thuộc d_i = |Descendants(i)| + 1
+    Nc = len(course_to_id)
+    d = np.zeros(Nc, dtype=int)
+    for i in range(Nc):
+        if i in G:
+            d[i] = len(nx.descendants(G, i)) + 1
+        else:
+            d[i] = 1
+
+    return dag_edges, G, d
+
+
+# =============================================================================
+# 7. TRÍCH XUẤT CỤM MÔN THAY THẾ (SOS1 MUTUAL EXCLUSION)
+# =============================================================================
+def extract_mutually_exclusive_groups(
+    groups_data,
+    courses_data,
+    course_to_id: Dict[str, int]
+) -> List[List[int]]:
+    """
+    Nhận diện các tập S_{alt} subset V chỉ được chọn tối đa 1 môn (Bộ 3 KHXH đại cương).
+    """
+    exclusive_groups = []
+
+    for g in groups_data:
+        gid = getattr(g, "id", None) or (g.get("id") or g.get("ma_nhom", "") if isinstance(g, dict) else str(g))
+        if "khxh" in gid.lower() or "dc_khxh_tc" in gid.lower():
+            cids = [
+                getattr(c, "id", None) or c.get("id")
+                for c in courses_data
+                if (hasattr(c, "group") and hasattr(c.group, "id") and c.group.id == gid)
+            ]
+            indices = [course_to_id[cid] for cid in cids if cid in course_to_id]
+            if len(indices) > 1:
+                exclusive_groups.append(indices)
+
+    return exclusive_groups
+
+
+# =============================================================================
+# 8. PIPELINE HỢP NHẤT TOÀN DIỆN (UNIFIED HYPERGRAPH PIPELINE)
+# =============================================================================
+def prepare_academic_data(
+    groups: Optional[List[Any]] = None,
+    courses: Optional[List[Any]] = None,
+    config: Optional[Any] = None,
+    num_terms: int = 12,
+    terms_per_year: int = 3,
+    **extra_data
+) -> Dict[str, Any]:
+    """
+    Xây dựng toàn bộ Siêu đồ thị H = (V, E_{prereq}, W, O, K, P, d)
+    và các cấu trúc toán học theo MATHEMATICAL_FORMULATION.md.
+    Mọi tham số mở rộng qua extra_data sẽ được tích hợp vào bundle.
+    """
+    if groups is None or courses is None:
+        groups, courses = load_raw_mvp_data()
+
+    if config is None:
+        if SolverConfig is not None:
+            config = SolverConfig()
+        else:
+            config = type("Config", (), {"completed_courses": [], "min_credits_per_term": 14, "max_credits_per_term": 20, "max_terms": 21})()
+
+    Ns = min(num_terms, getattr(config, "max_terms", num_terms))
+    semesters = [f"Term_{t+1}" for t in range(Ns)]
+
+    (course_to_id, id_to_course), (sem_to_id, id_to_sem), (group_to_id, id_to_group) = build_index_mappings(
+        raw_courses=courses,
+        semesters=semesters,
+        groups=groups
+    )
+
+    Nc = len(course_to_id)
+    Ng = len(group_to_id)
+
+    W, W_theory, W_lab, is_mandatory = extract_course_attributes(courses, course_to_id)
+    O = build_availability_matrix(courses, course_to_id, sem_to_id, terms_per_year=terms_per_year)
+    M_must, E_opt, REQ = build_curriculum_matrices(groups, courses, course_to_id, group_to_id)
+
+    completed = getattr(config, "completed_courses", [])
+    P, delta_REQ = build_student_status_and_delta(completed, course_to_id, W, M_must, E_opt, REQ)
+
+    dag_edges, G, d = parse_prerequisites_dag(courses, course_to_id)
+    exclusive_groups = extract_mutually_exclusive_groups(groups, courses, course_to_id)
+
+    bundle = {
+        "groups": groups,
+        "courses": courses,
+        "config": config,
+        "Nc": Nc,
+        "Ns": Ns,
+        "Ng": Ng,
+        "course_to_id": course_to_id,
+        "id_to_course": id_to_course,
+        "sem_to_id": sem_to_id,
+        "id_to_sem": id_to_sem,
+        "group_to_id": group_to_id,
+        "id_to_group": id_to_group,
+        "W": W,
+        "W_theory": W_theory,
+        "W_lab": W_lab,
+        "is_mandatory": is_mandatory,
+        "O": O,
+        "M_must": M_must,
+        "E_opt": E_opt,
+        "REQ": REQ,
+        "delta_REQ": delta_REQ,
+        "P": P,
+        "dag_edges": dag_edges,
+        "G": G,
+        "d": d,
+        "exclusive_groups": exclusive_groups,
+        "terms_per_year": terms_per_year,
+    }
+    bundle.update(extra_data)
+    return bundle
