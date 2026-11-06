@@ -25,7 +25,7 @@ jobs:
       - name: Run constraint-engine checks
         run: |
           mkdir -p test-results
-          uv run --with networkx --with numpy pytest tests/test_constraints_engine_integrity.py -v \
+          uv run pytest tests/constraint_engine -v \
             --junitxml=test-results/constraint-engine.xml
 
       - name: Publish test summary
@@ -35,7 +35,7 @@ jobs:
             echo "## Constraint-engine checks"
             echo
             echo '```text'
-            uv run --with networkx --with numpy pytest tests/test_constraints_engine_integrity.py -q
+            uv run pytest tests/constraint_engine -q
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
