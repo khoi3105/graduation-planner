@@ -1,3 +1,4 @@
+from __future__ import annotations
 """
 Module: convert_data.py
 Chuyển đổi dữ liệu CTĐT (ctdt_test_cn_cntt.json) và kế hoạch mở học phần (ke_hoach_mo_hp.json)
