@@ -1,11 +1,11 @@
 {
-  "so_hoc_ky": 8,
-  "tong_tin_chi": 118,
+  "so_hoc_ky": 12,
+  "tong_tin_chi": 133,
   "lo_trinh_theo_hoc_ky": [
     {
       "hoc_ky": 1,
-      "tong_tin_chi": 20,
-      "so_luong_mon": 5,
+      "tong_tin_chi": 15,
+      "so_luong_mon": 4,
       "danh_sach_mon": [
         {
           "ma_mon": "MTH00009",
@@ -26,27 +26,21 @@
           "nhom": "CSN_BB"
         },
         {
-          "ma_mon": "CSC10008",
-          "ten_mon": "Mạng máy tính",
-          "tin_chi": 4,
-          "nhom": "CSN_BB"
-        },
-        {
-          "ma_mon": "CSC10014",
-          "ten_mon": "Tư duy tính toán",
-          "tin_chi": 4,
-          "nhom": "CSN_BB"
+          "ma_mon": "CSC10121",
+          "ten_mon": "Kỹ năng mềm",
+          "tin_chi": 3,
+          "nhom": "NGOAI_CTDT"
         }
       ]
     },
     {
       "hoc_ky": 2,
-      "tong_tin_chi": 19,
-      "so_luong_mon": 5,
+      "tong_tin_chi": 15,
+      "so_luong_mon": 4,
       "danh_sach_mon": [
         {
-          "ma_mon": "BAA00101",
-          "ten_mon": "Triết học Mác – Lênin",
+          "ma_mon": "BAA00004",
+          "ten_mon": "Pháp luật đại cương",
           "tin_chi": 3,
           "nhom": "DC_LLCT_BB"
         },
@@ -57,36 +51,24 @@
           "nhom": "DC_TOANTIN_BB"
         },
         {
-          "ma_mon": "MTH00007",
-          "ten_mon": "Xác suất thống kê",
+          "ma_mon": "PHY00005",
+          "ten_mon": "Vật lý đại cương 1",
           "tin_chi": 4,
-          "nhom": "DC_TOANTIN_BB"
+          "nhom": "DC_TC_KHTN"
         },
         {
           "ma_mon": "CSC10004",
           "ten_mon": "Cấu trúc dữ liệu và giải thuật",
           "tin_chi": 4,
           "nhom": "CSN_BB"
-        },
-        {
-          "ma_mon": "CSC15003",
-          "ten_mon": "Mã hóa ứng dụng",
-          "tin_chi": 4,
-          "nhom": "CN_BB"
         }
       ]
     },
     {
       "hoc_ky": 3,
-      "tong_tin_chi": 20,
-      "so_luong_mon": 6,
+      "tong_tin_chi": 14,
+      "so_luong_mon": 4,
       "danh_sach_mon": [
-        {
-          "ma_mon": "BAA00102",
-          "ten_mon": "Kinh tế chính trị Mác – Lênin",
-          "tin_chi": 2,
-          "nhom": "DC_LLCT_BB"
-        },
         {
           "ma_mon": "MTH00005",
           "ten_mon": "Vi tích phân 1",
@@ -110,6 +92,56 @@
           "ten_mon": "Hệ thống máy tính",
           "tin_chi": 2,
           "nhom": "CSN_BB"
+        }
+      ]
+    },
+    {
+      "hoc_ky": 4,
+      "tong_tin_chi": 14,
+      "so_luong_mon": 4,
+      "danh_sach_mon": [
+        {
+          "ma_mon": "BAA00005",
+          "ten_mon": "Kinh tế đại cương",
+          "tin_chi": 2,
+          "nhom": "DC_KHXH_TC"
+        },
+        {
+          "ma_mon": "MTH00006",
+          "ten_mon": "Vi tích phân 2",
+          "tin_chi": 4,
+          "nhom": "DC_TOANTIN_BB"
+        },
+        {
+          "ma_mon": "CSC10008",
+          "ten_mon": "Mạng máy tính",
+          "tin_chi": 4,
+          "nhom": "CSN_BB"
+        },
+        {
+          "ma_mon": "CSC10014",
+          "ten_mon": "Tư duy tính toán",
+          "tin_chi": 4,
+          "nhom": "CSN_BB"
+        }
+      ]
+    },
+    {
+      "hoc_ky": 5,
+      "tong_tin_chi": 11,
+      "so_luong_mon": 3,
+      "danh_sach_mon": [
+        {
+          "ma_mon": "BAA00101",
+          "ten_mon": "Triết học Mác – Lênin",
+          "tin_chi": 3,
+          "nhom": "DC_LLCT_BB"
+        },
+        {
+          "ma_mon": "MTH00007",
+          "ten_mon": "Xác suất thống kê",
+          "tin_chi": 4,
+          "nhom": "DC_TOANTIN_BB"
         },
         {
           "ma_mon": "CSC10006",
@@ -120,21 +152,15 @@
       ]
     },
     {
-      "hoc_ky": 4,
-      "tong_tin_chi": 18,
-      "so_luong_mon": 5,
+      "hoc_ky": 6,
+      "tong_tin_chi": 10,
+      "so_luong_mon": 3,
       "danh_sach_mon": [
         {
-          "ma_mon": "BAA00103",
-          "ten_mon": "Chủ nghĩa xã hội khoa học",
+          "ma_mon": "BAA00102",
+          "ten_mon": "Kinh tế chính trị Mác – Lênin",
           "tin_chi": 2,
           "nhom": "DC_LLCT_BB"
-        },
-        {
-          "ma_mon": "MTH00006",
-          "ten_mon": "Vi tích phân 2",
-          "tin_chi": 4,
-          "nhom": "DC_TOANTIN_BB"
         },
         {
           "ma_mon": "CSC13002",
@@ -143,95 +169,33 @@
           "nhom": "CSN_BB"
         },
         {
+          "ma_mon": "CSC15001",
+          "ten_mon": "An ninh máy tính",
+          "tin_chi": 4,
+          "nhom": "CN_BB"
+        }
+      ]
+    },
+    {
+      "hoc_ky": 7,
+      "tong_tin_chi": 12,
+      "so_luong_mon": 3,
+      "danh_sach_mon": [
+        {
           "ma_mon": "CSC11004",
           "ten_mon": "Mạng máy tính nâng cao",
           "tin_chi": 4,
           "nhom": "CN_BB"
         },
         {
-          "ma_mon": "CSC14004",
-          "ten_mon": "Khai thác dữ liệu và ứng dụng",
+          "ma_mon": "CSC12002",
+          "ten_mon": "Cơ sở dữ liệu nâng cao",
           "tin_chi": 4,
           "nhom": "CN_BB"
-        }
-      ]
-    },
-    {
-      "hoc_ky": 5,
-      "tong_tin_chi": 11,
-      "so_luong_mon": 3,
-      "danh_sach_mon": [
-        {
-          "ma_mon": "BAA00004",
-          "ten_mon": "Pháp luật đại cương",
-          "tin_chi": 3,
-          "nhom": "DC_LLCT_BB"
         },
         {
-          "ma_mon": "CSC10007",
-          "ten_mon": "Hệ điều hành",
-          "tin_chi": 4,
-          "nhom": "CSN_BB"
-        },
-        {
-          "ma_mon": "CSC14003",
-          "ten_mon": "Cơ sở trí tuệ nhân tạo",
-          "tin_chi": 4,
-          "nhom": "CSN_BB"
-        }
-      ]
-    },
-    {
-      "hoc_ky": 6,
-      "tong_tin_chi": 10,
-      "so_luong_mon": 4,
-      "danh_sach_mon": [
-        {
-          "ma_mon": "BAA00006",
-          "ten_mon": "Tâm lý đại cương",
-          "tin_chi": 2,
-          "nhom": "DC_KHXH_TC"
-        },
-        {
-          "ma_mon": "CHE00001",
-          "ten_mon": "Hóa đại cương 1",
-          "tin_chi": 3,
-          "nhom": "DC_TC_KHTN"
-        },
-        {
-          "ma_mon": "CHE00002",
-          "ten_mon": "Hóa đại cương 2",
-          "tin_chi": 3,
-          "nhom": "DC_TC_KHTN"
-        },
-        {
-          "ma_mon": "CHE00081",
-          "ten_mon": "Thực hành Hóa đại cương 1",
-          "tin_chi": 2,
-          "nhom": "DC_TC_KHTN"
-        }
-      ]
-    },
-    {
-      "hoc_ky": 7,
-      "tong_tin_chi": 10,
-      "so_luong_mon": 3,
-      "danh_sach_mon": [
-        {
-          "ma_mon": "BAA00104",
-          "ten_mon": "Lịch sử Đảng Cộng sản Việt Nam",
-          "tin_chi": 2,
-          "nhom": "DC_LLCT_BB"
-        },
-        {
-          "ma_mon": "MTH00059",
-          "ten_mon": "Phương pháp tính",
-          "tin_chi": 4,
-          "nhom": "DC_TC_TOAN"
-        },
-        {
-          "ma_mon": "CSC14005",
-          "ten_mon": "Nhập môn học máy",
+          "ma_mon": "CSC14119",
+          "ten_mon": "Nhập môn khoa học dữ liệu",
           "tin_chi": 4,
           "nhom": "CN_BB"
         }
@@ -243,24 +207,105 @@
       "so_luong_mon": 3,
       "danh_sach_mon": [
         {
+          "ma_mon": "BAA00103",
+          "ten_mon": "Chủ nghĩa xã hội khoa học",
+          "tin_chi": 2,
+          "nhom": "DC_LLCT_BB"
+        },
+        {
+          "ma_mon": "CSC10007",
+          "ten_mon": "Hệ điều hành",
+          "tin_chi": 4,
+          "nhom": "CSN_BB"
+        },
+        {
+          "ma_mon": "CSC15007",
+          "ten_mon": "Thống kê máy tính và ứng dụng",
+          "tin_chi": 4,
+          "nhom": "CN_BB"
+        }
+      ]
+    },
+    {
+      "hoc_ky": 9,
+      "tong_tin_chi": 12,
+      "so_luong_mon": 3,
+      "danh_sach_mon": [
+        {
+          "ma_mon": "MTH00057",
+          "ten_mon": "Toán ứng dụng và thống kê cho Công nghệ thông tin",
+          "tin_chi": 4,
+          "nhom": "DC_TC_TOAN"
+        },
+        {
+          "ma_mon": "CSC14003",
+          "ten_mon": "Cơ sở trí tuệ nhân tạo",
+          "tin_chi": 4,
+          "nhom": "CSN_BB"
+        },
+        {
+          "ma_mon": "CSC14118",
+          "ten_mon": "Nhập môn dữ liệu lớn",
+          "tin_chi": 4,
+          "nhom": "CN_TC"
+        }
+      ]
+    },
+    {
+      "hoc_ky": 10,
+      "tong_tin_chi": 10,
+      "so_luong_mon": 3,
+      "danh_sach_mon": [
+        {
+          "ma_mon": "BAA00104",
+          "ten_mon": "Lịch sử Đảng Cộng sản Việt Nam",
+          "tin_chi": 2,
+          "nhom": "DC_LLCT_BB"
+        },
+        {
+          "ma_mon": "PHY00007",
+          "ten_mon": "Vật lý cho Công nghệ thông tin",
+          "tin_chi": 4,
+          "nhom": "DC_TC_KHTN"
+        },
+        {
+          "ma_mon": "CSC15010",
+          "ten_mon": "Blockchain và ứng dụng",
+          "tin_chi": 4,
+          "nhom": "CN_TC"
+        }
+      ]
+    },
+    {
+      "hoc_ky": 11,
+      "tong_tin_chi": 10,
+      "so_luong_mon": 3,
+      "danh_sach_mon": [
+        {
           "ma_mon": "BAA00003",
           "ten_mon": "Tư tưởng Hồ Chí Minh",
           "tin_chi": 2,
           "nhom": "DC_LLCT_BB"
         },
         {
-          "ma_mon": "CSC15107",
-          "ten_mon": "Phân tích dữ liệu bảo toàn tính riêng tư",
+          "ma_mon": "CSC14004",
+          "ten_mon": "Khai thác dữ liệu và ứng dụng",
           "tin_chi": 4,
-          "nhom": "CN_TC"
+          "nhom": "CN_BB"
         },
         {
-          "ma_mon": "CSC16107",
-          "ten_mon": "Ứng dụng thị giác máy tính",
+          "ma_mon": "CSC14005",
+          "ten_mon": "Nhập môn học máy",
           "tin_chi": 4,
-          "nhom": "CN_TC"
+          "nhom": "CN_BB"
         }
       ]
+    },
+    {
+      "hoc_ky": 12,
+      "tong_tin_chi": 0,
+      "so_luong_mon": 0,
+      "danh_sach_mon": []
     }
   ]
 }
