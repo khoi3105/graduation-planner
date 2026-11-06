@@ -5,7 +5,7 @@ import pytest
 from constraints_engine.flags import ConstraintBit
 from mvp.schema import Course, Group, SolverConfig
 
-from .support import sample_inputs, solve_sample
+from tests.constraint_engine.support import sample_inputs, solve_sample
 
 
 def test_solver_returns_ordered_plan_and_preserves_inputs():
