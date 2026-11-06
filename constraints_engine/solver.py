@@ -159,13 +159,12 @@ def solve_academic_plan(
                     term_courses.append(sc)
                     term_total_credits += c_cred
 
-            if term_courses or term_total_credits > 0:
-                ts = TermSchedule(
-                    term=t + 1,
-                    total_credits=term_total_credits,
-                    courses=term_courses
-                )
-                schedule_list.append(ts)
+            ts = TermSchedule(
+                term=t + 1,
+                total_credits=term_total_credits,
+                courses=term_courses
+            )
+            schedule_list.append(ts)
 
         unselected = []
         for i in range(Nc):
