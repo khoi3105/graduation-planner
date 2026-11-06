@@ -25,23 +25,35 @@ jobs:
       - name: Run constraint-engine checks
         run: |
           mkdir -p test-results
-          uv run pytest tests/constraint_engine -v \
-            --junitxml=test-results/constraint-engine.xml
+          set -o pipefail
+          {
+            echo "=== Environment ==="
+            uv --version
+            python --version
+            uv tree --depth 1
+            echo
+            echo "=== Test collection ==="
+            uv run pytest tests/constraint_engine --collect-only -vv
+            echo
+            echo "=== Test execution ==="
+            uv run pytest tests/constraint_engine -vv -ra \
+              --tb=long --full-trace --showlocals --show-capture=all \
+              --capture=tee-sys --durations=10 \
+              --junitxml=test-results/constraint-engine.xml
+          } 2>&1 | tee test-results/constraint-engine.log
 
       - name: Publish test summary
         if: always()
         run: |
-          {
-            echo "## Constraint-engine checks"
-            echo
-            echo '```text'
-            uv run pytest tests/constraint_engine -vv -ra --tb=short --durations=10
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "## Constraint-engine checks" >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          cat test-results/constraint-engine.log >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: constraint-engine-test-report
-          path: test-results/constraint-engine.xml
+          path: test-results/
