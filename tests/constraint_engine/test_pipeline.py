@@ -10,7 +10,7 @@ from constraints_engine.preprocessor import prepare_academic_data
 from constraints_engine.wrapper import ConstraintRegistry, apply_constraints_by_bitmask
 from mvp.convert_data import load_curriculum_and_offerings
 
-from .support import assert_bundle_equal, sample_inputs
+from tests.constraint_engine.support import assert_bundle_equal, sample_inputs
 
 
 def test_convert_data_does_not_modify_source_files(tmp_path):
