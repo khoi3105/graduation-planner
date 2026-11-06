@@ -107,17 +107,12 @@ def print_schedule(schedule, title="LỘ TRÌNH HỌC TẬP"):
         print()
 
 
-def print_group_credit_summary(schedule, completed_courses):
+def print_group_credit_summary(schedule, completed_courses, groups=None):
     """
     In Bảng tính tiến độ tích lũy tín chỉ chi tiết theo từng nhóm học phần trong CTĐT.
+    Sử dụng trực tiếp List[Group] đã được convert_data.py chiết xuất.
     """
-    try:
-        base_dir = CURRENT_DIR / "mvp"
-        groups, _ = load_curriculum_and_offerings(
-            ctdt_path=base_dir / "ctdt_test_cn_cntt.json",
-            mo_hp_path=base_dir / "ke_hoach_mo_hp.json"
-        )
-    except Exception:
+    if groups is None:
         groups = []
 
     current_term = max(completed_courses.values()) if completed_courses else 0
@@ -176,7 +171,7 @@ def print_group_credit_summary(schedule, completed_courses):
     print("=" * 108 + "\n")
 
 
-def run_fallback_demo():
+def run_fallback_demo(groups=None, courses=None):
     """
     Demo Module 4: Tự động chẩn đoán và nới lỏng ràng buộc khi Infeasible do trần tín chỉ thấp.
     """
@@ -191,6 +186,8 @@ def run_fallback_demo():
     )
 
     output_fallback = solve_academic_plan(
+        groups=groups,
+        courses=courses,
         config=config_tight,
         constraint_mask="11111111",
         num_terms=12,
@@ -210,9 +207,18 @@ def run_fallback_demo():
 def main():
     print_banner("HỆ THỐNG QUY HOẠCH LỘ TRÌNH TỐT NGHIỆP CÁ NHÂN HÓA (CP-SAT)")
 
+    # =========================================================================
+    # 1. NẠP DỮ LIỆU ĐỐI TƯỢNG TỪ MVP QUA CONVERT_DATA.PY (LIST[GROUP], LIST[COURSE])
+    # =========================================================================
+    base_dir = CURRENT_DIR / "mvp"
+    groups, courses = load_curriculum_and_offerings(
+        ctdt_path=base_dir / "ctdt_test_cn_cntt.json",
+        mo_hp_path=base_dir / "ke_hoach_mo_hp.json"
+    )
+
     # Kiểm tra cờ chạy fallback demo
     if "--demo" in sys.argv or "--fallback" in sys.argv:
-        run_fallback_demo()
+        run_fallback_demo(groups, courses)
         return
 
     # Lựa chọn Test Case (Mặc định: Test Case 2)
@@ -240,12 +246,14 @@ def main():
     print(f"[i] Đang giải bài toán quy hoạch toàn khóa (12 học kỳ) bằng CP-SAT...\n")
 
     # =========================================================================
-    # 2. GIẢI BÀI TOÁN BẰNG CONSTRAINTS_ENGINE
+    # 2. GIẢI BÀI TOÁN BẰNG CONSTRAINTS_ENGINE (DÙNG TRỰC TIẾP GROUPS & COURSES)
     # =========================================================================
     # Sử dụng mã nhị phân 9-bit ("111111111" = 511) để kích hoạt:
     # 8 luật cơ bản + Bit 8 (COHORT_SCHEDULE: phân định khóa & ghim môn quá khứ)
     start_time = time.time()
     output = solve_academic_plan(
+        groups=groups,
+        courses=courses,
         config=config,
         cohort=STUDENT_COHORT,
         completed_courses=COMPLETED_COURSES,
@@ -294,7 +302,7 @@ def main():
             print()
 
         # In Bảng tính tín chỉ chi tiết theo từng nhóm ngành trong CTĐT
-        print_group_credit_summary(output.schedule, COMPLETED_COURSES)
+        print_group_credit_summary(output.schedule, COMPLETED_COURSES, groups=groups)
 
         # Xuất lộ trình ra file JSON
         try:
