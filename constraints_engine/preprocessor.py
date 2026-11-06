@@ -71,6 +71,7 @@ def load_raw_mvp_data(
         type_code_style="desc",
         type_code_source="smart",
         default_terms_offered=default_terms_offered,
+        filter_no_offerings=True
     )
     return groups, courses
 
