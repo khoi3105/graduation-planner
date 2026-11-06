@@ -34,6 +34,15 @@ from .solver import (
     build_cpsat_academic_model,
     solve_academic_plan,
     diagnose_infeasibility,
+    diagnose_and_relax,
+    DiagnosticReport,
+    RelaxationStep,
+    RootCauseType,
+)
+from .exporter import (
+    export_schedule_to_json,
+    schedule_to_dict,
+    schedule_to_json_str,
 )
 
 __all__ = [
@@ -57,8 +66,16 @@ __all__ = [
     "RegisteredRule",
     # Objective
     "build_hierarchical_objective",
-    # Solver
+    # Solver (Module 4)
     "build_cpsat_academic_model",
     "solve_academic_plan",
     "diagnose_infeasibility",
+    "diagnose_and_relax",
+    "DiagnosticReport",
+    "RelaxationStep",
+    "RootCauseType",
+    # Exporter
+    "export_schedule_to_json",
+    "schedule_to_dict",
+    "schedule_to_json_str",
 ]
