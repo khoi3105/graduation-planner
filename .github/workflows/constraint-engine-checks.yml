@@ -35,7 +35,7 @@ jobs:
             echo "## Constraint-engine checks"
             echo
             echo '```text'
-            uv run pytest tests/constraint_engine -q
+            uv run pytest tests/constraint_engine -vv -ra --tb=short --durations=10
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
