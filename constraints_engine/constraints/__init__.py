@@ -12,6 +12,7 @@ from .constraints_curriculum import add_curriculum_group_constraints
 from .constraints_mutually_exclusive import add_mutually_exclusive_constraints
 from .constraints_milestones import add_milestone_credit_constraints
 from .constraints_continuity import add_contiguous_study_constraints
+from .constraints_cohort_schedule import add_cohort_schedule_constraints
 
 __all__ = [
     "add_passed_and_uniqueness_constraints",
@@ -22,4 +23,5 @@ __all__ = [
     "add_mutually_exclusive_constraints",
     "add_milestone_credit_constraints",
     "add_contiguous_study_constraints",
+    "add_cohort_schedule_constraints",
 ]

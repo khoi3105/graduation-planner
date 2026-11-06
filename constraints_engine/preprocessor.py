@@ -303,8 +303,95 @@ def build_curriculum_matrices(groups_data, courses_data, course_to_id, group_to_
 # =============================================================================
 # 5. TRẠNG THÁI SINH VIÊN (P) & TÍN CHỈ CÒN THIẾU (DELTA REQ)
 # =============================================================================
+def parse_completed_courses(
+    completed_input: Any,
+    course_to_id: Dict[str, int],
+    courses_list: List[Any],
+    cohort: int = 2025,
+    current_year: int = 2026,
+    terms_per_year: int = 3
+) -> Tuple[np.ndarray, Dict[int, int], int]:
+    """
+    Xử lý thông tin môn đã học và ánh xạ vào học kỳ quá khứ:
+      - Nhận completed_input (List[str], Dict[str, int], List[Tuple[str, int]], List[Dict])
+      - Trả về:
+          P: vector trạng thái đã hoàn thành {0, 1}^Nc
+          completed_term_map: dict {course_idx: term_idx (0-indexed)}
+          current_term: học kỳ hiện tại (0-indexed)
+    """
+    Nc = len(course_to_id)
+    P = np.zeros(Nc, dtype=int)
+    completed_term_map = {}
+
+    # Xây dựng bảng tra cứu course_obj
+    course_obj_map = {}
+    for c in courses_list:
+        cid = getattr(c, "id", None) or (c.get("id") if isinstance(c, dict) else None)
+        if cid:
+            course_obj_map[cid] = c
+
+    # Bảng tra cứu học kỳ khuyến nghị theo chu kỳ đào tạo
+    rec_term_map = {}
+    for cid, c in course_obj_map.items():
+        offerings = getattr(c, "terms_offered", [])
+        if offerings:
+            for t_val, c_val in offerings:
+                year_offset = max(0, (2026 - int(c_val)) * terms_per_year)
+                abs_term = year_offset + int(t_val) - 1  # 0-indexed
+                if cid not in rec_term_map or abs_term < rec_term_map[cid]:
+                    rec_term_map[cid] = abs_term
+
+    cohort_offset = max(0, (current_year - cohort) * terms_per_year)
+
+    if isinstance(completed_input, dict):
+        for cid, t_val in completed_input.items():
+            if cid in course_to_id:
+                idx = course_to_id[cid]
+                P[idx] = 1
+                t_idx = (int(t_val) - 1) if int(t_val) >= 1 else int(t_val)
+                completed_term_map[idx] = t_idx
+
+    elif isinstance(completed_input, list):
+        for item in completed_input:
+            if isinstance(item, str):
+                cid = item
+                if cid in course_to_id:
+                    idx = course_to_id[cid]
+                    P[idx] = 1
+                    t_idx = rec_term_map.get(cid, 0)
+                    if cohort_offset > 0:
+                        c_obj = course_obj_map.get(cid)
+                        open_terms = [min(p[0], p[1]) for p in getattr(c_obj, "terms_offered", [])] if c_obj else [1]
+                        target_mod = ((open_terms[0] if open_terms else 1) - 1) % terms_per_year
+                        candidates = [t for t in range(cohort_offset) if (t % terms_per_year) == target_mod]
+                        t_idx = candidates[0] if candidates else (cohort_offset - 1)
+                    completed_term_map[idx] = t_idx
+            elif isinstance(item, (tuple, list)) and len(item) >= 2:
+                cid, t_val = item[0], item[1]
+                if cid in course_to_id:
+                    idx = course_to_id[cid]
+                    P[idx] = 1
+                    t_idx = (int(t_val) - 1) if int(t_val) >= 1 else int(t_val)
+                    completed_term_map[idx] = t_idx
+            elif isinstance(item, dict):
+                cid = item.get("course_id") or item.get("id")
+                t_val = item.get("term", 1)
+                if cid and cid in course_to_id:
+                    idx = course_to_id[cid]
+                    P[idx] = 1
+                    t_idx = (int(t_val) - 1) if int(t_val) >= 1 else int(t_val)
+                    completed_term_map[idx] = t_idx
+
+    if completed_term_map:
+        current_term = max(cohort_offset, max(completed_term_map.values()) + 1)
+    else:
+        current_term = cohort_offset
+
+    return P, completed_term_map, current_term
+
+
 def build_student_status_and_delta(
-    completed_courses: List[str],
+    completed_courses: Any,
     course_to_id: Dict[str, int],
     W: np.ndarray,
     M_must: np.ndarray,
@@ -319,8 +406,15 @@ def build_student_status_and_delta(
     Ng = len(REQ)
     P = np.zeros(Nc, dtype=int)
 
-    for cid in completed_courses:
-        if cid in course_to_id:
+    if isinstance(completed_courses, dict):
+        keys = completed_courses.keys()
+    elif isinstance(completed_courses, list):
+        keys = [x if isinstance(x, str) else (x[0] if isinstance(x, (tuple, list)) else x.get("course_id")) for x in completed_courses]
+    else:
+        keys = []
+
+    for cid in keys:
+        if cid and cid in course_to_id:
             P[course_to_id[cid]] = 1
 
     delta_REQ = np.zeros(Ng, dtype=int)
@@ -441,6 +535,33 @@ def prepare_academic_data(
         else:
             config = type("Config", (), {"completed_courses": [], "min_credits_per_term": 14, "max_credits_per_term": 20, "max_terms": 21})()
 
+    cohort = extra_data.get("cohort", getattr(config, "cohort", 2025))
+    completed = extra_data.get("completed_courses") or getattr(config, "completed_courses", [])
+
+    # Tự động nạp các môn đã học nếu môn đó nằm trong ke_hoach_mo_hp nhưng chưa có trong CTĐT
+    known_cids = {getattr(c, "id", None) or (c.get("id") if isinstance(c, dict) else None) for c in courses}
+    completed_keys = list(completed.keys()) if isinstance(completed, dict) else [
+        x if isinstance(x, str) else (x[0] if isinstance(x, (tuple, list)) else x.get("course_id"))
+        for x in (completed or [])
+    ]
+    missing_cids = [cid for cid in completed_keys if cid and cid not in known_cids]
+    if missing_cids:
+        for mcid in missing_cids:
+            dummy_group = Group(id="NGOAI_CTDT", description="Môn ngoài CTĐT", credits_target=0, courses=[mcid]) if Group is not None else type("G", (), {"id": "NGOAI_CTDT"})()
+            # Môn ngoài CTĐT đã hoàn thành: nạp trực tiếp thành Course object của schema
+            c_name = "Kỹ năng mềm" if mcid == "CSC10121" else f"Học phần {mcid}"
+            c_credits = 3 if mcid == "CSC10121" else 3
+            extra_c = Course(
+                id=mcid,
+                name=c_name,
+                credits=c_credits,
+                prerequisites=[],
+                terms_offered=[(1, cohort)],
+                type_code="Tự chọn",
+                group=dummy_group
+            ) if Course is not None else {"id": mcid, "name": c_name, "credits": c_credits}
+            courses.append(extra_c)
+
     Ns = min(num_terms, getattr(config, "max_terms", num_terms))
     semesters = [f"Term_{t+1}" for t in range(Ns)]
 
@@ -457,8 +578,18 @@ def prepare_academic_data(
     O = build_availability_matrix(courses, course_to_id, sem_to_id, terms_per_year=terms_per_year)
     M_must, E_opt, REQ = build_curriculum_matrices(groups, courses, course_to_id, group_to_id)
 
-    completed = getattr(config, "completed_courses", [])
-    P, delta_REQ = build_student_status_and_delta(completed, course_to_id, W, M_must, E_opt, REQ)
+    cohort = extra_data.get("cohort", getattr(config, "cohort", 2025))
+    completed = extra_data.get("completed_courses") or getattr(config, "completed_courses", [])
+    P, completed_term_map, current_term = parse_completed_courses(
+        completed_input=completed,
+        course_to_id=course_to_id,
+        courses_list=courses,
+        cohort=cohort,
+        terms_per_year=terms_per_year
+    )
+    if extra_data.get("current_term") is not None:
+        current_term = extra_data["current_term"]
+    _, delta_REQ = build_student_status_and_delta(completed, course_to_id, W, M_must, E_opt, REQ)
 
     dag_edges, G, d = parse_prerequisites_dag(courses, course_to_id)
     exclusive_groups = extract_mutually_exclusive_groups(groups, courses, course_to_id)
@@ -467,6 +598,9 @@ def prepare_academic_data(
         "groups": groups,
         "courses": courses,
         "config": config,
+        "cohort": cohort,
+        "current_term": current_term,
+        "completed_term_map": completed_term_map,
         "Nc": Nc,
         "Ns": Ns,
         "Ng": Ng,

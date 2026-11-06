@@ -44,7 +44,11 @@ def add_course_offering_constraints(
     else:
         raise ValueError("add_course_offering_constraints: Không thể nhận diện tham số O/data")
 
+    P = data.get("P") if data is not None else None
     for i in range(Nc):
+        # Môn đã học trong quá khứ do constraints_uniqueness quản lý, không khử miền quá khứ
+        if P is not None and P[i] == 1:
+            continue
         for t in range(Ns):
             if O[i, t] == 0:
                 model.Add(x[i, t] == 0)

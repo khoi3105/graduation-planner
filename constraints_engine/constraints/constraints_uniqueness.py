@@ -27,10 +27,12 @@ def add_passed_and_uniqueness_constraints(
     Ràng buộc trạng thái đỗ và tính duy nhất của môn học.
     Hỗ trợ chữ ký chuẩn: (model, x, y, data) hoặc (model, x, y, P, Nc, Ns).
     """
+    completed_term_map = {}
     if isinstance(data_or_P, dict):
         P = data_or_P["P"]
         Nc = data_or_P["Nc"]
         Ns = data_or_P["Ns"]
+        completed_term_map = data_or_P.get("completed_term_map", {})
     else:
         P = data_or_P
         Nc = Nc if Nc is not None else len(P)
@@ -38,10 +40,18 @@ def add_passed_and_uniqueness_constraints(
 
     for i in range(Nc):
         if P[i] == 1:
-            # Môn đã hoàn thành trong quá khứ: y_i = 1, không xếp lại ở bất kỳ kỳ nào
             model.Add(y[i] == 1)
-            for t in range(Ns):
-                model.Add(x[i, t] == 0)
+            # Nếu môn đã hoàn thành có học kỳ cụ thể trong quá khứ -> Ghim đúng vào kỳ đó
+            if i in completed_term_map and 0 <= completed_term_map[i] < Ns:
+                t_past = completed_term_map[i]
+                model.Add(x[i, t_past] == 1)
+                for t in range(Ns):
+                    if t != t_past:
+                        model.Add(x[i, t] == 0)
+            else:
+                # Không ghim vào kỳ nào: x_{i, t} = 0 với mọi t
+                for t in range(Ns):
+                    model.Add(x[i, t] == 0)
         else:
             # Môn chưa hoàn thành: y_i bằng tổng số lần xuất hiện (tối đa 1 lần)
             model.Add(sum(x[i, t] for t in range(Ns)) == y[i])
