@@ -28,6 +28,7 @@ def load_curriculum_and_offerings(
     type_code_source: str = "smart", # "smart" (ưu tiên theo nhóm CTĐT), "offering" (theo file mở môn), "ctdt"
     default_terms_offered: Optional[List[Tuple[int, int]]] = None,
     default_start_cohort: int = 2025,
+    filter_no_offerings: bool = False,
 ) -> Tuple[List[Group], List[Course]]:
     """
     Đọc dữ liệu CTĐT và Kế hoạch mở học phần, chuyển thành List[Group] và List[Course].
@@ -43,6 +44,7 @@ def load_curriculum_and_offerings(
                           'offering' (lấy theo file kế hoạch mở môn), hoặc 'ctdt'
         default_terms_offered: Danh sách cặp (term, cohort) mặc định nếu môn không có trong kế hoạch mở (mặc định [])
         default_start_cohort: Khóa bắt đầu mặc định nếu không có trong kế hoạch mở (mặc định 2025)
+        filter_no_offerings: True nếu muốn lọc bỏ các môn không có kỳ mở (terms_offered rỗng). Mặc định False.
 
     Returns:
         Tuple[List[Group], List[Course]]
@@ -99,21 +101,11 @@ def load_curriculum_and_offerings(
         credits_target = g_dict.get("so_tin_chi_yeu_cau", 0)
         course_ids = [hp["ma_hoc_phan"] for hp in g_dict.get("danh_sach_hoc_phan", [])]
 
-        # Xác định rule_type:
-        # Nếu tổng tín chỉ các môn trong nhóm <= tín chỉ yêu cầu -> REQUIRE_ALL (bắt buộc học hết)
-        # Ngược lại -> ELECTIVE_CREDITS (tự chọn tích lũy tín chỉ)
-        # total_cr = sum(hp.get("so_tin_chi", 0) for hp in g_dict.get("danh_sach_hoc_phan", []))
-        # if total_cr <= credits_target:
-        #     rule_type = RuleType.REQUIRE_ALL.value
-        # else:
-        #     rule_type = RuleType.ELECTIVE_CREDITS.value
-
         grp = Group(
             id=gid,
             description=desc,
             credits_target=credits_target,
             courses=course_ids,
-            # rule_type=rule_type,
         )
         groups.append(grp)
         group_by_id[gid] = grp
@@ -175,6 +167,13 @@ def load_curriculum_and_offerings(
             )
             courses.append(course_obj)
 
+    # 6. Lọc bỏ các môn không có kỳ mở nếu filter_no_offerings=True
+    if filter_no_offerings:
+        valid_cids = {c.id for c in courses if c.terms_offered}
+        courses = [c for c in courses if c.id in valid_cids]
+        for grp in groups:
+            grp.courses = [cid for cid in grp.courses if cid in valid_cids]
+
     return groups, courses
 
 
@@ -192,20 +191,28 @@ if __name__ == "__main__":
     deps_path = base_dir / "dependencies.json"
 
     print("=== ĐANG CHUYỂN ĐỔI DỮ LIỆU SANG SCHEMA OBJECTS ===")
-    groups, courses = load_curriculum_and_offerings(
+    groups, all_courses = load_curriculum_and_offerings(
         ctdt_path=ctdt_path,
         mo_hp_path=mo_hp_path,
         dependencies_path=deps_path if deps_path.exists() else None,
         unique_by_id=True,
         type_code_style="desc",
         type_code_source="smart",
+        filter_no_offerings=False,
     )
+
+    # Lọc các môn không có kỳ mở (terms_offered rỗng)
+    unoffered = [c for c in all_courses if not c.terms_offered]
+    courses = [c for c in all_courses if c.terms_offered]
+
+    print(f"\n[!] DANH SÁCH {len(unoffered)} MÔN HỌC KHÔNG CÓ KỲ MỞ (terms_offered = []):")
+    for u in unoffered:
+        print(f"  * [KHÔNG CÓ KỲ MỞ] Mã: {u.id:<8} | Tên: {u.name:<40} | TC: {u.credits} | Loại: {u.type_code} | Nhóm: {u.group.id}")
 
     print(f"\n[1] DANH SÁCH NHÓM HỌC PHẦN (Tổng cộng: {len(groups)} Group):")
     for g in groups:
         print(f"  * [{g.id:15}] | Target: {g.credits_target:2} TC | {len(g.courses):2} môn | {g.description}")
 
-    print(f"\n[2] DANH SÁCH MÔN HỌC (Tổng cộng: {len(courses)} Course):")
-    # print("--- 10 môn học đầu tiên ---")
+    print(f"\n[2] DANH SÁCH MÔN HỌC ĐÃ LỌC (Tổng cộng: {len(courses)} Course có kế hoạch mở):")
     for c in courses:
         print(f"  * Mã: {c.id:<8} | Tên: {c.name:<35} | TC: {c.credits} | Tiên quyết: {str(c.prerequisites):<25} | Kỳ mở (Kỳ, Khóa): {c.terms_offered} | Loại: {c.type_code} | Nhóm: {c.group.id}")
