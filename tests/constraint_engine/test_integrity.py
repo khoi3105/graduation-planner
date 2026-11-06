@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from constraints_engine.objective import build_hierarchical_objective
 from constraints_engine.flags import parse_mask
+from constraints_engine.flags import ConstraintBit
 from constraints_engine.preprocessor import load_raw_mvp_data, prepare_academic_data
 from constraints_engine.solver import solve_academic_plan
 from constraints_engine.wrapper import ConstraintRegistry, apply_constraints_by_bitmask
@@ -292,3 +293,116 @@ def test_mvp_solution_respects_term_credit_ceiling(mvp_solution):
     _, _, output = mvp_solution
 
     assert all(term.total_credits <= 24 for term in output.schedule)
+
+
+def _solve_sample(groups, courses, config, mask=ConstraintBit.ALL_STRICT, **options):
+    return solve_academic_plan(
+        groups=groups,
+        courses=courses,
+        config=config,
+        num_terms=config.max_terms,
+        constraint_mask=mask,
+        time_limit_seconds=5,
+        num_workers=1,
+        **options,
+    )
+
+
+def test_credit_load_constraint_rejects_below_minimum():
+    groups, courses, _ = _sample_inputs()
+    config = SolverConfig(min_credits_per_term=6, max_credits_per_term=6,
+                          max_terms=1)
+
+    constrained = _solve_sample(groups, courses[:1], config,
+                                mask=21)  # uniqueness + load + curriculum
+    relaxed = _solve_sample(groups, courses[:1], config, mask=17)
+
+    assert constrained.status == "INFEASIBLE"
+    assert relaxed.status in {"OPTIMAL", "FEASIBLE"}
+
+
+def test_passed_course_is_not_scheduled_again():
+    groups, courses, _ = _sample_inputs()
+    config = SolverConfig(min_credits_per_term=0, max_credits_per_term=6,
+                          max_terms=2, completed_courses=["A0000001"])
+
+    output = _solve_sample(groups, courses, config, mask=25)
+    scheduled_ids = {
+        course.course_id
+        for term in output.schedule
+        for course in term.courses
+    }
+
+    assert output.status in {"OPTIMAL", "FEASIBLE"}
+    assert scheduled_ids == {"A0000002"}
+
+
+def test_mutually_exclusive_group_cannot_satisfy_both_choices():
+    group = Group("DC_KHXH_TC", "Elective alternatives", 4,
+                  ["A0000001", "A0000002"])
+    courses = [
+        Course("A0000001", "Choice 1", 2, [], [(1, 2025)], "Tự chọn", group),
+        Course("A0000002", "Choice 2", 2, [], [(1, 2025)], "Tự chọn", group),
+    ]
+    config = SolverConfig(min_credits_per_term=0, max_credits_per_term=4,
+                          max_terms=1)
+
+    strict = _solve_sample(groups=[group], courses=courses, config=config)
+    without_exclusion = _solve_sample(
+        groups=[group],
+        courses=courses,
+        config=config,
+        mask=ConstraintBit.ALL_STRICT & ~ConstraintBit.MUTUALLY_EXCLUSIVE,
+    )
+
+    assert strict.status == "INFEASIBLE"
+    assert without_exclusion.status in {"OPTIMAL", "FEASIBLE"}
+
+
+def test_milestone_constraint_blocks_course_before_required_credits():
+    group = Group("G_BB", "Required", 9,
+                  ["A0000001", "A0000002", "A0000003"])
+    courses = [
+        Course("A0000001", "First", 3, [], [(1, 2025)], "Bắt buộc", group),
+        Course("A0000002", "Second", 3, [], [(1, 2025)], "Bắt buộc", group),
+        Course("A0000003", "Milestone course", 3,
+               ["A0000001", "A0000002"], [(1, 2025)], "Bắt buộc", group),
+    ]
+    config = SolverConfig(min_credits_per_term=0, max_credits_per_term=9,
+                          max_terms=3)
+
+    output = _solve_sample(
+        [group],
+        courses,
+        config,
+        milestones=[(2, 7)],
+    )
+
+    assert output.status == "INFEASIBLE"
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="is_active is not currently linked to nonzero term load",
+)
+def test_continuity_constraint_rejects_an_intermediate_empty_term():
+    group = Group("G_BB", "Required", 6, ["A0000001", "A0000002"])
+    courses = [
+        Course("A0000001", "Term one", 3, [], [(1, 2025)],
+               "Bắt buộc", group),
+        Course("A0000002", "Term three", 3, [], [(3, 2025)],
+               "Bắt buộc", group),
+    ]
+    config = SolverConfig(min_credits_per_term=0, max_credits_per_term=3,
+                          max_terms=3)
+
+    strict = _solve_sample([group], courses, config)
+    without_continuity = _solve_sample(
+        [group],
+        courses,
+        config,
+        mask=ConstraintBit.ALL_STRICT & ~ConstraintBit.CONTIGUOUS_STUDY,
+    )
+
+    assert strict.status == "INFEASIBLE"
+    assert without_continuity.status in {"OPTIMAL", "FEASIBLE"}
