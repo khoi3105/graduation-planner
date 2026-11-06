@@ -39,6 +39,11 @@ from .solver import (
     RelaxationStep,
     RootCauseType,
 )
+from .exporter import (
+    export_schedule_to_json,
+    schedule_to_dict,
+    schedule_to_json_str,
+)
 
 __all__ = [
     # Flags
@@ -69,4 +74,8 @@ __all__ = [
     "DiagnosticReport",
     "RelaxationStep",
     "RootCauseType",
+    # Exporter
+    "export_schedule_to_json",
+    "schedule_to_dict",
+    "schedule_to_json_str",
 ]
