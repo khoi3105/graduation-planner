@@ -34,6 +34,10 @@ from .solver import (
     build_cpsat_academic_model,
     solve_academic_plan,
     diagnose_infeasibility,
+    diagnose_and_relax,
+    DiagnosticReport,
+    RelaxationStep,
+    RootCauseType,
 )
 
 __all__ = [
@@ -57,8 +61,12 @@ __all__ = [
     "RegisteredRule",
     # Objective
     "build_hierarchical_objective",
-    # Solver
+    # Solver (Module 4)
     "build_cpsat_academic_model",
     "solve_academic_plan",
     "diagnose_infeasibility",
+    "diagnose_and_relax",
+    "DiagnosticReport",
+    "RelaxationStep",
+    "RootCauseType",
 ]
