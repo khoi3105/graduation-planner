@@ -6,13 +6,16 @@ from pathlib import Path
 import sys
 
 import numpy as np
+import pytest
+from hypothesis import given, settings, strategies as st
 from ortools.sat.python import cp_model
 
 # Keep the test runnable from both the repository root and CI test runners.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from constraints_engine.objective import build_hierarchical_objective
-from constraints_engine.preprocessor import prepare_academic_data
+from constraints_engine.flags import parse_mask
+from constraints_engine.preprocessor import load_raw_mvp_data, prepare_academic_data
 from constraints_engine.solver import solve_academic_plan
 from constraints_engine.wrapper import ConstraintRegistry, apply_constraints_by_bitmask
 from mvp.convert_data import load_curriculum_and_offerings
@@ -93,29 +96,86 @@ def test_prepare_academic_data_preserves_course_inputs_and_builds_sane_bundle():
     assert bundle["O"].shape == (2, 2)
 
 
-def test_wrapper_selects_only_enabled_rules_without_mutating_inputs():
+def test_wrapper_runs_only_enabled_rule_with_original_arguments():
     calls = []
+    model = cp_model.CpModel()
+    x = {(0, 0): model.new_bool_var("x")}
+    y = {0: model.new_bool_var("y")}
+    data = {"value": ["unchanged"]}
 
-    def rule_zero(model, x, y, data):
-        calls.append("zero")
+    def disabled_rule(received_model, received_x, received_y, received_data):
+        calls.append((
+            "disabled",
+            received_model is model,
+            received_x is x,
+            received_y is y,
+            received_data is data,
+        ))
 
-    def rule_one(model, x, y, data):
-        calls.append("one")
+    def enabled_rule(received_model, received_x, received_y, received_data):
+        calls.append((
+            "enabled",
+            received_model is model,
+            received_x is x,
+            received_y is y,
+            received_data is data,
+        ))
 
     registry = ConstraintRegistry()
-    registry.append(rule_zero, name="ZERO", bit=1)
-    registry.append(rule_one, name="ONE", bit=2)
-    data = {"value": ["unchanged"]}
+    registry.append(disabled_rule, name="DISABLED", bit=1)
+    registry.append(enabled_rule, name="ENABLED", bit=2)
     before = deepcopy(data)
-    model = cp_model.CpModel()
 
     applied = apply_constraints_by_bitmask(
-        model, {}, {}, data, mask=2, registry=registry
+        model, x, y, data, mask=2, registry=registry
     )
 
-    assert calls == ["one"]
-    assert applied == ["BIT_1: ONE"]
+    assert calls == [("enabled", True, True, True, True)]
+    assert applied == ["BIT_1: ENABLED"]
     assert data == before
+
+
+@given(st.integers(min_value=0, max_value=255))
+def test_parse_mask_accepts_equivalent_integer_binary_and_hex_forms(mask):
+    assert parse_mask(mask) == mask
+    assert parse_mask(format(mask, "08b")) == mask
+    assert parse_mask(hex(mask)) == mask
+
+
+@given(st.integers(min_value=1, max_value=8))
+@settings(max_examples=20, deadline=None)
+def test_preprocessor_builds_a_dag_for_generated_prerequisite_chain(length):
+    group = Group(
+        "G_BB",
+        "Generated required group",
+        length,
+        [f"C{i:07d}" for i in range(length)],
+    )
+    courses = [
+        Course(
+            f"C{i:07d}",
+            f"Course {i}",
+            1,
+            [f"C{i - 1:07d}"] if i else [],
+            [(1, 2025)],
+            "Bắt buộc",
+            group,
+        )
+        for i in range(length)
+    ]
+
+    bundle = prepare_academic_data(
+        [group],
+        courses,
+        SolverConfig(min_credits_per_term=0, max_credits_per_term=8,
+                     max_terms=length),
+        num_terms=length,
+    )
+
+    assert bundle["Nc"] == length
+    assert bundle["dag_edges"] == [(i, i + 1) for i in range(length - 1)]
+    assert len(bundle["G"].nodes) == length
+    assert len(bundle["G"].edges) == length - 1
 
 
 def test_objective_builds_without_mutating_bundle():
@@ -153,3 +213,82 @@ def test_solver_returns_ordered_plan_and_preserves_inputs():
     ]
     assert scheduled == [(1, ["A0000001"]), (2, ["A0000002"])]
     assert (groups, courses, config) == before
+
+
+@pytest.fixture(scope="module")
+def mvp_solution():
+    groups, courses = load_raw_mvp_data()
+    config = SolverConfig(
+        min_credits_per_term=0,
+        max_credits_per_term=24,
+        max_terms=12,
+    )
+    output = solve_academic_plan(groups=groups, courses=courses, config=config, constraint_mask="11111111",
+                                 time_limit_seconds=15, num_workers=1)
+    return groups, courses, output
+
+
+def test_mvp_curriculum_has_valid_group_membership():
+    groups, courses = load_raw_mvp_data()
+    course_ids = {course.id for course in courses}
+
+    assert len(groups) == 8
+    assert len(course_ids) == len(courses)
+    assert all(group.credits_target > 0 for group in groups)
+    assert all(set(group.courses) <= course_ids for group in groups)
+
+
+def test_mvp_solution_covers_every_group_credit_target(mvp_solution):
+    groups, courses, output = mvp_solution
+
+    assert output.status in {"OPTIMAL", "FEASIBLE"}
+    course_by_id = {course.id: course for course in courses}
+    scheduled = [course for term in output.schedule for course in term.courses]
+    scheduled_ids = [course.course_id for course in scheduled]
+    scheduled_set = set(scheduled_ids)
+
+    assert len(scheduled_ids) == len(scheduled_set)
+    assert scheduled_set <= set(course_by_id)
+    assert all(
+        course.credits == course_by_id[course.course_id].credits
+        for course in scheduled
+    )
+    assert sum(course.credits for course in scheduled) >= sum(
+        group.credits_target for group in groups
+    )
+
+    credits_by_group = {
+        group.id: sum(
+            course_by_id[course_id].credits
+            for course_id in set(group.courses) & scheduled_set
+        )
+        for group in groups
+    }
+    assert all(
+        credits_by_group[group.id] >= group.credits_target
+        for group in groups
+    )
+
+
+def test_mvp_solution_respects_prerequisites_and_offerings(mvp_solution):
+    _, courses, output = mvp_solution
+    course_by_id = {course.id: course for course in courses}
+    term_by_course = {
+        course.course_id: term.term
+        for term in output.schedule
+        for course in term.courses
+    }
+
+    for course_id, term in term_by_course.items():
+        course = course_by_id[course_id]
+        for prerequisite in course.prerequisites:
+            if prerequisite in term_by_course:
+                assert term_by_course[prerequisite] < term
+        term_type = (term - 1) % 3 + 1
+        assert term_type in course.terms
+
+
+def test_mvp_solution_respects_term_credit_ceiling(mvp_solution):
+    _, _, output = mvp_solution
+
+    assert all(term.total_credits <= 24 for term in output.schedule)
