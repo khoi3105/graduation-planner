@@ -2,9 +2,10 @@
 TỆP THỰC THI CHÍNH: QUY HOẠCH LỘ TRÌNH TỐT NGHIỆP CÁ NHÂN HÓA (12 HỌC KỲ)
 File: ComputationalThinking_Group3/run_planner.py
 Chạy lệnh:
-    python run_planner.py          # Chạy Test Case 2 (Mặc định)
-    python run_planner.py --case 1 # Chạy Test Case 1
-    python run_planner.py --case 2 # Chạy Test Case 2
+    python run_planner.py          # Chạy Test Case 2 (Mặc định: SV K2025 đã học 4 kỳ)
+    python run_planner.py --case 1 # Chạy Test Case 1 (SV K2025 đã học Năm 1)
+    python run_planner.py --case 2 # Chạy Test Case 2 (SV K2025 đã học 4 kỳ)
+    python run_planner.py --demo   # Chạy Kịch bản Demo Module 4 (Fallback Relaxation khi Infeasible)
 
 Tính năng:
   - Tiếp nhận Khóa sinh viên (cohort: 2023, 2024, 2025, 2026,...).
@@ -13,6 +14,8 @@ Tính năng:
       + Học kỳ quá khứ: Ghim chính xác các môn đã học vào kỳ tương ứng.
       + Học kỳ tương lai: CP-SAT tự động tối ưu hóa lộ trình cho các môn còn lại.
   - Xuất toàn diện lộ trình 12 học kỳ (từ Kỳ 1 đến Kỳ 12).
+  - Bảng tổng hợp tiến độ tích lũy tín chỉ theo từng nhóm học phần CTĐT.
+  - Tự động xuất file kết quả lo_trinh_tot_nghiep.json.
 """
 
 import sys
@@ -32,6 +35,7 @@ from constraints_engine import (
     solve_academic_plan,
     ConstraintBit,
     diagnose_infeasibility,
+    export_schedule_to_json,
 )
 from mvp.schema import SolverConfig
 from mvp.convert_data import load_curriculum_and_offerings
@@ -88,6 +92,19 @@ def print_banner(title: str):
     print("\n" + "=" * 78)
     print(f"  {title}")
     print("=" * 78)
+
+
+def print_schedule(schedule, title="LỘ TRÌNH HỌC TẬP"):
+    total_credits = sum(term.total_credits for term in schedule)
+    print(f"\n[+] {title}")
+    print(f"[+] Số học kỳ cần học: {len(schedule)} kỳ")
+    print(f"[+] Tổng số tín chỉ tích lũy: {total_credits} TC\n")
+
+    for term in schedule:
+        print(f"--- HỌC KỲ {term.term} (Tổng: {term.total_credits} TC) ---")
+        for c in term.courses:
+            print(f"   [{c.course_id:<10}] {c.name:<40} ({c.credits} TC) [Nhóm: {c.group_id}]")
+        print()
 
 
 def print_group_credit_summary(schedule, completed_courses):
@@ -159,8 +176,44 @@ def print_group_credit_summary(schedule, completed_courses):
     print("=" * 108 + "\n")
 
 
+def run_fallback_demo():
+    """
+    Demo Module 4: Tự động chẩn đoán và nới lỏng ràng buộc khi Infeasible do trần tín chỉ thấp.
+    """
+    print_banner("KỊCH BẢN DEMO MODULE 4: TỰ ĐỘNG CHẨN ĐOÁN & FALLBACK KHI INFEASIBLE")
+    print("Mô phỏng: Sinh viên đăng ký tối đa 8 TC/kỳ (không đủ tải cho CTĐT 118 TC trong 12 kỳ)")
+
+    config_tight = SolverConfig(
+        min_credits_per_term=4,
+        max_credits_per_term=8,
+        max_terms=12,
+        completed_courses=[]
+    )
+
+    output_fallback = solve_academic_plan(
+        config=config_tight,
+        constraint_mask="11111111",
+        num_terms=12,
+        terms_per_year=3,
+        time_limit_seconds=5.0,
+        auto_fallback=True
+    )
+
+    print(f"\n[-] Trạng thái giải ban đầu: {output_fallback.status}")
+    if output_fallback.error_message:
+        print(output_fallback.error_message)
+
+    if output_fallback.schedule:
+        print_schedule(output_fallback.schedule, "LỘ TRÌNH CỨU NGUY (FALLBACK SCHEDULE) ĐÃ ĐƯỢC NỚI LỎNG")
+
+
 def main():
     print_banner("HỆ THỐNG QUY HOẠCH LỘ TRÌNH TỐT NGHIỆP CÁ NHÂN HÓA (CP-SAT)")
+
+    # Kiểm tra cờ chạy fallback demo
+    if "--demo" in sys.argv or "--fallback" in sys.argv:
+        run_fallback_demo()
+        return
 
     # Lựa chọn Test Case (Mặc định: Test Case 2)
     selected_case = "2"
@@ -242,6 +295,13 @@ def main():
 
         # In Bảng tính tín chỉ chi tiết theo từng nhóm ngành trong CTĐT
         print_group_credit_summary(output.schedule, COMPLETED_COURSES)
+
+        # Xuất lộ trình ra file JSON
+        try:
+            json_path = export_schedule_to_json(output, file_path="lo_trinh_tot_nghiep.json")
+            print(f"[+] Đã lưu lộ trình ra file JSON thành công: {json_path}\n")
+        except Exception as e:
+            print(f"[-] Không thể xuất JSON: {e}\n")
 
     else:
         print("\n[-] Bài toán vô nghiệm! Đang chẩn đoán nguyên nhân xung đột...")
