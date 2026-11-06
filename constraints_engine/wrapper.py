@@ -25,6 +25,7 @@ from .constraints import (
     add_mutually_exclusive_constraints,
     add_milestone_credit_constraints,
     add_contiguous_study_constraints,
+    add_cohort_schedule_constraints,
 )
 
 
@@ -169,6 +170,13 @@ REGISTRY.append(
     name="CONTIGUOUS_STUDY",
     bit=int(ConstraintBit.CONTIGUOUS_STUDY),
     description="Lộ trình học liên tục, không ngắt quãng giữa chừng"
+)
+
+REGISTRY.append(
+    add_cohort_schedule_constraints,
+    name="COHORT_SCHEDULE",
+    bit=int(ConstraintBit.COHORT_SCHEDULE),
+    description="Phân định khóa sinh viên & ghim môn đã học vào đúng học kỳ quá khứ"
 )
 
 
