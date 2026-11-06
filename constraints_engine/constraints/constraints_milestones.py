@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""
+RÀNG BUỘC 7 (BIT 6): MỐC TÍN CHỈ TÍCH LŨY TỐI THIỂU (CREDIT MILESTONES)
+Áp dụng cho các học phần chốt chặn (Khóa luận tốt nghiệp >= 80 TC, Thực tập >= 65 TC):
+  earned_before_t = passed_credits + sum_{i} sum_{k < t} W_i * x_{i, k}
+  earned_before_t >= min_accumulated_credits (Chỉ kích hoạt nếu x_{v, t} == 1)
+"""
+
+from typing import Dict, List, Tuple, Optional, Any
+import numpy as np
+from ortools.sat.python import cp_model
+
+
+def add_milestone_credit_constraints(
+    model: cp_model.CpModel,
+    x: Dict[Tuple[int, int], cp_model.IntVar],
+    y: Dict[int, cp_model.IntVar],
+    *args,
+    **kwargs
+):
+    """
+    Ràng buộc mốc tín chỉ tích lũy trước khi học một môn cụ thể.
+    Hỗ trợ chữ ký chuẩn: (model, x, y, data) hoặc (model, x, y, W, P, milestones, Nc, Ns).
+    """
+    if len(args) >= 1 and isinstance(args[0], dict):
+        data = args[0]
+        W = data["W"]
+        P = data["P"]
+        Nc = data["Nc"]
+        Ns = data["Ns"]
+        milestones = data.get("milestones", [])
+    else:
+        W = args[0]
+        P = args[1]
+        milestones = args[2] if len(args) > 2 else kwargs.get("milestones", [])
+        Nc = args[3] if len(args) > 3 else len(W)
+        Ns = args[4] if len(args) > 4 else (len(x) // Nc if Nc > 0 else 0)
+
+    if not milestones:
+        return
+
+    passed_credits = sum(int(W[i]) for i in range(Nc) if P[i] == 1)
+
+    for v, min_acc in milestones:
+        for t in range(Ns):
+            earned_before_t = passed_credits + sum(
+                int(W[i]) * x[i, k] for i in range(Nc) for k in range(t)
+            )
+            model.Add(earned_before_t >= int(min_acc)).OnlyEnforceIf(x[v, t])
