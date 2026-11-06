@@ -21,6 +21,7 @@ from constraints_engine import (
     solve_academic_plan,
     ConstraintBit,
     diagnose_infeasibility,
+    export_schedule_to_json,
 )
 from mvp.schema import SolverConfig
 
@@ -104,6 +105,22 @@ def main():
 
     if output_fallback.schedule:
         print_schedule(output_fallback.schedule, "LỘ TRÌNH CỨU NGUY (FALLBACK SCHEDULE) ĐÃ ĐƯỢC NỚI LỎNG")
+    # 3. Hiển thị lộ trình nếu tìm thấy nghiệm
+    if output_std.status in ("OPTIMAL", "FEASIBLE"):
+        total_credits = sum(term.total_credits for term in output_std.schedule)
+        print(f"[+] Số học kỳ cần học: {len(output_std.schedule)} kỳ")
+        print(f"[+] Tổng số tín chỉ tích lũy: {total_credits} TC\n")
+        json_path = export_schedule_to_json(output_std, file_path="lo_trinh_tot_nghiep.json")
+        for term in output_std.schedule:
+            print(f"--- HỌC KỲ {term.term} (Tổng: {term.total_credits} TC) ---")
+            for c in term.courses:
+                print(f"   [{c.course_id:<10}] {c.name:<40} ({c.credits} TC) [Nhóm: {c.group_id}]")
+            print()
+        print(f"[+] Đã lưu lộ trình ra file JSON thành công: {json_path}\n")
+    else:
+        print("\n[-] Bài toán vô nghiệm! Đang tiến hành tự động chẩn đoán nguyên nhân...")
+        report = diagnose_infeasibility(config=config_std, num_terms=12)
+        print(report)
 
 
 if __name__ == "__main__":
