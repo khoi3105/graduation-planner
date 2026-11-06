@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""
+RÀNG BUỘC 3 (BIT 2): GIỚI HẠN TẢI LƯỢNG HỌC KỲ (SEMESTER WORKLOAD BOUNDED INNER PRODUCT)
+Theo Mục 5 trong MATHEMATICAL_FORMULATION.md:
+  C_{min}^{sem} <= sum_{i=0}^{N_c - 1} W_i * x_{i, t} <= C_{max}^{sem}, forall t in {0, ..., N_s - 1}
+"""
+
+from typing import Dict, Tuple, Any, Optional
+import numpy as np
+from ortools.sat.python import cp_model
+
+
+def add_credit_load_constraints(
+    model: cp_model.CpModel,
+    x: Dict[Tuple[int, int], cp_model.IntVar],
+    *args,
+    **kwargs
+) -> Dict[int, cp_model.IntVar]:
+    """
+    Ràng buộc sàn và trần tín chỉ cho từng học kỳ.
+    Hỗ trợ chữ ký chuẩn: (model, x, y, data) hoặc (model, x, W, Nc, Ns, C_min, C_max, ...).
+    Trả về dict is_active[t] và tự động lưu vào data["is_active"].
+    """
+    data = None
+    if len(args) >= 2 and isinstance(args[1], dict):
+        # (model, x, y, data)
+        data = args[1]
+    elif len(args) >= 1 and isinstance(args[0], dict):
+        # (model, x, data)
+        data = args[0]
+    elif "data" in kwargs:
+        data = kwargs["data"]
+
+    if data is not None:
+        W = data["W"]
+        Nc = data["Nc"]
+        Ns = data["Ns"]
+        cfg = data.get("config")
+        C_min = data.get("C_min", getattr(cfg, "min_credits_per_term", 10))
+        C_max = data.get("C_max", getattr(cfg, "max_credits_per_term", 20))
+        term_credit_limits = data.get("term_credit_limits")
+        allow_zero_load_after_grad = data.get("allow_zero_load_after_grad", True)
+    else:
+        # Legacy positional: (model, x, W, Nc, Ns, C_min, C_max, ...)
+        W = args[0]
+        Nc = args[1]
+        Ns = args[2]
+        C_min = args[3] if len(args) > 3 else kwargs.get("C_min", 14)
+        C_max = args[4] if len(args) > 4 else kwargs.get("C_max", 20)
+        term_credit_limits = args[5] if len(args) > 5 else kwargs.get("term_credit_limits")
+        allow_zero_load_after_grad = args[6] if len(args) > 6 else kwargs.get("allow_zero_load_after_grad", True)
+
+    is_active = {}
+    for t in range(Ns):
+        is_active[t] = model.NewBoolVar(f"is_active_{t}")
+        sem_load = sum(int(W[i]) * x[i, t] for i in range(Nc))
+
+        if term_credit_limits and t in term_credit_limits:
+            min_c, max_c = term_credit_limits[t]
+        else:
+            min_c, max_c = C_min, C_max
+
+        # Trần tín chỉ luôn áp dụng
+        model.Add(sem_load <= int(max_c))
+
+        if allow_zero_load_after_grad:
+            # Kỳ active: sem_load >= min_c
+            if min_c > 0:
+                model.Add(sem_load >= int(min_c)).OnlyEnforceIf(is_active[t])
+            # Kỳ inactive: sem_load == 0
+            model.Add(sem_load == 0).OnlyEnforceIf(is_active[t].Not())
+        else:
+            if min_c > 0:
+                model.Add(sem_load >= int(min_c))
+
+    if data is not None:
+        data["is_active"] = is_active
+
+    return is_active
