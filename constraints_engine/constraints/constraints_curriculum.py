@@ -58,13 +58,13 @@ def add_curriculum_group_constraints(
     groups_to_check = [target_group] if target_group is not None else range(Ng)
 
     for g in groups_to_check:
-        # 1. Môn bắt buộc: y_i >= M_{g, i}^{must}
+        # 1. Môn bắt buộc của nhóm: y_i >= M_{g, i}^{must}
         for i in range(Nc):
             if M_must[g, i] == 1:
                 model.Add(y[i] >= 1)
 
-        # 2. Tín chỉ tự chọn: sum W_i * E_{g, i}^{opt} * y_i >= REQ_g
-        elective_indices = [i for i in range(Nc) if E_opt[g, i] == 1]
-        if elective_indices and REQ[g] > 0:
-            elective_credits = sum(int(W[i]) * y[i] for i in elective_indices)
-            model.Add(elective_credits >= int(REQ[g]))
+        # 2. Tín chỉ của từng nhóm phải đủ (>= REQ_g) thì mới tốt nghiệp được
+        group_indices = [i for i in range(Nc) if (M_must[g, i] == 1 or E_opt[g, i] == 1)]
+        if group_indices and REQ[g] > 0:
+            total_group_credits = sum(int(W[i]) * y[i] for i in group_indices)
+            model.Add(total_group_credits >= int(REQ[g]))

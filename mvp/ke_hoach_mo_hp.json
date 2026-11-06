@@ -1378,5 +1378,25 @@
     "credits": 4,
     "course_type": "TC",
     "course_type_desc": "Tự chọn"
+  },
+  {
+    "cohort": 2023,
+    "term": 2,
+    "knowledge_block": "Đại cương",
+    "course_id": "BAA00003",
+    "course_name": "Tư tưởng Hồ Chí Minh",
+    "credits": 2,
+    "course_type": "BB",
+    "course_type_desc": "Bắt buộc"
+  },
+  {
+    "cohort": 2024,
+    "term": 2,
+    "knowledge_block": "Đại cương",
+    "course_id": "BAA00003",
+    "course_name": "Tư tưởng Hồ Chí Minh",
+    "credits": 2,
+    "course_type": "BB",
+    "course_type_desc": "Bắt buộc"
   }
 ]

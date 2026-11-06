@@ -56,9 +56,9 @@ def load_raw_mvp_data(
         deps_file = _mvp_dir / "dependencies.json"
         dependencies_path = deps_file if deps_file.exists() else None
 
-    # Mặc định mở ở các học kỳ 1, 2, 3 nếu môn không có trong kế hoạch mở
+    # Mặc định không mở nếu môn không có trong kế hoạch mở
     if default_terms_offered is None:
-        default_terms_offered = [(1, 2025), (2, 2025), (3, 2025)]
+        default_terms_offered = []
 
     if load_curriculum_and_offerings is None:
         raise ImportError("Không tìm thấy load_curriculum_and_offerings trong mvp/convert_data.py")
@@ -386,7 +386,7 @@ def parse_completed_courses(
     if completed_term_map:
         current_term = max(cohort_offset, max(completed_term_map.values()) + 1)
     else:
-        current_term = cohort_offset
+        current_term = 0
 
     return P, completed_term_map, current_term
 
