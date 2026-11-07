@@ -7,11 +7,20 @@ from constraints_engine.preprocessor import prepare_academic_data
 from mvp.schema import Course, Group, SolverConfig
 
 
-@given(st.integers(min_value=0, max_value=255))
-def test_parse_mask_accepts_equivalent_integer_binary_and_hex_forms(mask):
-    assert parse_mask(mask) == mask
-    assert parse_mask(format(mask, "08b")) == mask
-    assert parse_mask(hex(mask)) == mask
+def test_parse_mask_accepts_equivalent_integer_binary_and_hex_forms():
+    """Exhaustive over the full 9-bit mask space (0..511), no sampling."""
+    mismatches = [
+        (mask, form, parse_mask(value))
+        for mask in range(512)
+        for form, value in (
+            ("int", mask),
+            ("bin", format(mask, "09b")),
+            ("hex", hex(mask)),
+        )
+        if parse_mask(value) != mask
+    ]
+
+    assert mismatches == []
 
 
 @given(st.integers(min_value=1, max_value=8))
