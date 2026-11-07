@@ -1,8 +1,11 @@
 """Focused behavior checks for individual solver constraints."""
 
 import pytest
+from ortools.sat.python import cp_model
 
 from constraints_engine.flags import ConstraintBit
+from constraints_engine.preprocessor import prepare_academic_data
+from constraints_engine.solver import build_cpsat_academic_model
 from mvp.schema import Course, Group, SolverConfig
 
 from tests.constraint_engine.support import sample_inputs, solve_sample
@@ -74,27 +77,57 @@ def test_mutually_exclusive_group_cannot_satisfy_both_choices():
     assert without_exclusion.status in {"OPTIMAL", "FEASIBLE"}
 
 
-def test_milestone_constraint_blocks_course_before_required_credits():
+def _milestone_inputs():
+    """Three 3-credit courses; the third needs both others first.
+
+    Everything is offered in terms 1-3 (A0000003 from term 2), so offerings,
+    prerequisites and credit ceilings alone are satisfiable: A1+A2 in term 1,
+    A3 in term 2. Only the milestone can make this infeasible, because at most
+    6 credits can be earned before A3 can start.
+    """
     group = Group("G_BB", "Required", 9,
                   ["A0000001", "A0000002", "A0000003"])
+    all_terms = [(1, 2025), (2, 2025), (3, 2025)]
     courses = [
-        Course("A0000001", "First", 3, [], [(1, 2025)], "Bắt buộc", group),
-        Course("A0000002", "Second", 3, [], [(1, 2025)], "Bắt buộc", group),
+        Course("A0000001", "First", 3, [], all_terms, "Bắt buộc", group),
+        Course("A0000002", "Second", 3, [], all_terms, "Bắt buộc", group),
         Course("A0000003", "Milestone course", 3,
-               ["A0000001", "A0000002"], [(1, 2025)], "Bắt buộc", group),
+               ["A0000001", "A0000002"], all_terms[1:], "Bắt buộc", group),
     ]
     config = SolverConfig(min_credits_per_term=0, max_credits_per_term=9,
                           max_terms=3)
-
-    output = solve_sample([group], courses, config, milestones=[(2, 7)])
-
-    assert output.status == "INFEASIBLE"
+    return group, courses, config
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="is_active is not currently linked to nonzero term load",
-)
+def test_milestone_constraint_blocks_course_before_required_credits():
+    group, courses, config = _milestone_inputs()
+
+    strict = solve_sample([group], courses, config, milestones=[(2, 7)])
+    without_milestone = solve_sample(
+        [group], courses, config, milestones=[(2, 7)],
+        mask=ConstraintBit.ALL_STRICT & ~ConstraintBit.CREDIT_MILESTONES,
+    )
+
+    assert strict.status == "INFEASIBLE"
+    assert without_milestone.status in {"OPTIMAL", "FEASIBLE"}
+
+
+def test_milestone_constraint_allows_course_once_credits_are_reachable():
+    group, courses, config = _milestone_inputs()
+
+    output = solve_sample([group], courses, config, milestones=[(2, 6)])
+
+    assert output.status in {"OPTIMAL", "FEASIBLE"}
+    term_by_course = {
+        course.course_id: term.term
+        for term in output.schedule
+        for course in term.courses
+    }
+    assert term_by_course["A0000003"] > max(
+        term_by_course["A0000001"], term_by_course["A0000002"]
+    )
+
+
 def test_continuity_constraint_rejects_an_intermediate_empty_term():
     group = Group("G_BB", "Required", 6, ["A0000001", "A0000002"])
     courses = [
@@ -114,3 +147,50 @@ def test_continuity_constraint_rejects_an_intermediate_empty_term():
 
     assert strict.status == "INFEASIBLE"
     assert without_continuity.status in {"OPTIMAL", "FEASIBLE"}
+
+
+def _empty_last_term_inputs():
+    """A1 only in term type 1, A2 only in type 2; nobody is offered in type 3.
+
+    With three terms, term index 2 can never hold a course, so its load is 0.
+    """
+    group = Group("G_BB", "Required", 6, ["A0000001", "A0000002"])
+    courses = [
+        Course("A0000001", "Term one", 3, [], [(1, 2025)],
+               "Bắt buộc", group),
+        Course("A0000002", "Term two", 3, [], [(2, 2025)],
+               "Bắt buộc", group),
+    ]
+    config = SolverConfig(min_credits_per_term=0, max_credits_per_term=3,
+                          max_terms=3)
+    return [group], courses, config
+
+
+@pytest.mark.parametrize(
+    ("term", "active", "feasible"),
+    [
+        (0, 1, True),    # non-empty term may be active
+        (1, 1, True),
+        (2, 0, True),    # empty term may be inactive
+        (0, 0, False),   # non-empty term cannot be inactive
+        (1, 0, False),
+        (2, 1, False),   # empty term cannot be active
+    ],
+)
+def test_is_active_holds_exactly_when_term_has_load(term, active, feasible):
+    groups, courses, config = _empty_last_term_inputs()
+    bundle = prepare_academic_data(groups, courses, config, num_terms=3)
+    model, _, _, _ = build_cpsat_academic_model(
+        bundle, constraint_mask=ConstraintBit.ALL_STRICT
+    )
+    model.Add(bundle["is_active"][term] == active)
+
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = 5
+    solver.parameters.num_workers = 1
+    status = solver.StatusName(solver.Solve(model))
+
+    if feasible:
+        assert status in {"OPTIMAL", "FEASIBLE"}
+    else:
+        assert status == "INFEASIBLE"

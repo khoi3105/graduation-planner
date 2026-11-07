@@ -67,3 +67,13 @@ def test_mvp_solution_respects_term_credit_ceiling(mvp_solution):
     _, _, output = mvp_solution
 
     assert all(term.total_credits <= 24 for term in output.schedule)
+
+
+def test_mvp_solution_has_no_empty_term_before_a_loaded_term(mvp_solution):
+    _, _, output = mvp_solution
+    loads = [term.total_credits for term in output.schedule]
+    last_loaded = max(
+        (index for index, load in enumerate(loads) if load > 0), default=-1
+    )
+
+    assert all(load > 0 for load in loads[: last_loaded + 1])
