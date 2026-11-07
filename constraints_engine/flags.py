@@ -49,11 +49,17 @@ class ConstraintBit(IntFlag):
 def parse_mask(mask: Union[int, str, ConstraintBit]) -> int:
     """
     Chuẩn hóa đầu vào bitmask (chuỗi nhị phân '11111111', int, hex, hoặc ConstraintBit)
-    về dạng số nguyên 8-bit hợp lệ.
+    về dạng số nguyên hợp lệ.
     """
+    if isinstance(mask, (int, ConstraintBit)):
+        return int(mask)
     if isinstance(mask, str):
-        cleaned = mask.replace("0b", "").replace(" ", "").strip()
-        if cleaned.startswith("0x"):
+        cleaned = mask.strip().replace(" ", "")
+        if cleaned.startswith(("0x", "0X")):
             return int(cleaned, 16)
-        return int(cleaned, 2)
+        if cleaned.startswith(("0b", "0B")):
+            return int(cleaned, 2)
+        if all(c in "01" for c in cleaned):
+            return int(cleaned, 2)
+        return int(cleaned, 10)
     return int(mask)
