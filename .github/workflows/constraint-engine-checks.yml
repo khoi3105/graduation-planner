@@ -3,6 +3,12 @@ name: Constraint engine checks
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      verbose:
+        description: "Full tracebacks with locals (very large output)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,33 +29,27 @@ jobs:
         uses: astral-sh/setup-uv@v5
 
       - name: Run constraint-engine checks
+        env:
+          # Lean by default; opt in to the heavy diagnostics from the Actions UI.
+          PYTEST_FLAGS: ${{ inputs.verbose && '-vv --tb=long --showlocals --show-capture=all' || '-q --tb=short --show-capture=no' }}
         run: |
           mkdir -p test-results
           set -o pipefail
-          {
-            echo "=== Environment ==="
-            uv --version
-            python --version
-            uv tree --depth 1
-            echo
-            echo "=== Test collection ==="
-            uv run pytest tests/constraint_engine --collect-only -vv
-            echo
-            echo "=== Test execution ==="
-            uv run pytest tests/constraint_engine -vv -ra \
-              --tb=long --full-trace --showlocals --show-capture=all \
-              --capture=tee-sys --durations=10 \
-              --junitxml=test-results/constraint-engine.xml
-          } 2>&1 | tee test-results/constraint-engine.log
+          uv run pytest tests/constraint_engine $PYTEST_FLAGS -ra --durations=5 \
+            --junitxml=test-results/constraint-engine.xml \
+            2>&1 | tee test-results/constraint-engine.log
 
       - name: Publish test summary
         if: always()
         run: |
-          echo "## Constraint-engine checks" >> "$GITHUB_STEP_SUMMARY"
-          echo >> "$GITHUB_STEP_SUMMARY"
-          echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          cat test-results/constraint-engine.log >> "$GITHUB_STEP_SUMMARY" || true
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Constraint-engine checks"
+            echo
+            echo '```text'
+            # Job summaries are capped at 1 MiB; the full log is in the artifact.
+            tail -n 60 test-results/constraint-engine.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test report
         if: always()
