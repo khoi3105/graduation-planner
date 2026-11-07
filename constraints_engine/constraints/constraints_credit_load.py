@@ -71,15 +71,15 @@ def add_credit_load_constraints(
         # Trần tín chỉ cho học kỳ tương lai
         model.Add(sem_load <= int(max_c))
 
+        active_min = max(1, int(min_c))
         if allow_zero_load_after_grad:
-            # Kỳ active: sem_load >= min_c
-            if min_c > 0:
-                model.Add(sem_load >= int(min_c)).OnlyEnforceIf(is_active[t])
+            # Kỳ active: sem_load >= active_min (đảm bảo is_active == 1 <=> sem_load >= 1)
+            model.Add(sem_load >= active_min).OnlyEnforceIf(is_active[t])
             # Kỳ inactive: sem_load == 0
             model.Add(sem_load == 0).OnlyEnforceIf(is_active[t].Not())
         else:
-            if min_c > 0:
-                model.Add(sem_load >= int(min_c))
+            model.Add(sem_load >= active_min)
+            model.Add(is_active[t] == 1)
 
     if data is not None:
         data["is_active"] = is_active
