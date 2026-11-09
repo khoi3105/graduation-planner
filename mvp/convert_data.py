@@ -19,6 +19,11 @@ if str(current_dir) not in sys.path:
 
 from schema import Group, Course
 
+project_root = Path(__file__).resolve().parent.parent
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
+from prechecks import validate_input
 
 def load_curriculum_and_offerings(
     ctdt_path: str | Path,
@@ -85,12 +90,26 @@ def load_curriculum_and_offerings(
         if deps_file.exists():
             with open(deps_file, "r", encoding="utf-8") as f:
                 deps_data = json.load(f)
+
+            report = validate_input(ctdt_data, deps_data)
+
+            if not report["valid"]:
+                details = "\n".join(report["errors"])
+                raise ValueError(
+                    "Dữ liệu tiên quyết không hợp lệ:\n" + details
+                )
+
+            for warning in report["warnings"]:
+                print(f"[PRECHECK WARNING] {warning}")
+
             for d in deps_data:
                 # source là môn tiên quyết cần học trước của target
                 src = d.get("source")
                 tgt = d.get("target")
                 if src and tgt and src not in prereqs_map[tgt]:
                     prereqs_map[tgt].append(src)
+
+
 
     # 4. Tạo danh sách Group theo schema.Group
     groups: List[Group] = []
