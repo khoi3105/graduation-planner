@@ -179,15 +179,38 @@ def build_availability_matrix(
     course_to_id: Dict[str, int],
     sem_to_id: Dict[str, int],
     terms_per_year: int = 3,
-    fallback_open_all: bool = True
+    fallback_open_all: bool = True,
+    cohort: Optional[int] = None,
+    allow_fast_track: bool = True
 ) -> np.ndarray:
     """
     Xây dựng Ma trận nhị phân O in {0, 1}^{N_c x N_s}:
       O_{i, t} = I( (phi_C^{-1}(i), phi_S^{-1}(t)) in SchedulePlan )
+    Quy tắc phân định khóa (Cohort) & Chu kỳ mở lại hàng năm (t = terms_per_year):
+      - Khi allow_fast_track=True (Mặc định): Cho phép học vượt linh hoạt. Môn học mở định kỳ
+        tại mọi học kỳ trong năm có (t % terms_per_year) + 1 trùng với kỳ mở môn. Sinh viên
+        được phép học vượt môn ở các năm sau miễn thỏa mãn môn tiên quyết (DAG). Điều này giúp
+        tối đa hóa tải tín chỉ từng kỳ (lên sát trần C_max, ví dụ 17-20 TC) và tốt nghiệp sớm.
+      - Khi allow_fast_track=False: Khóa chặt theo niên chế từng năm (Năm 1 chỉ học môn Năm 1...).
+        Môn của Năm k mở lần đầu tại Kỳ cơ sở: base_term = (Year - 1) * t + (term_in_year - 1).
     """
     Nc = len(course_to_id)
     Ns = len(sem_to_id)
     O = np.zeros((Nc, Ns), dtype=int)
+
+    # Tìm max_cohort từ dữ liệu mở môn để xác định mốc Năm 1 (ví dụ 2026 là Năm 1)
+    cohorts_found = []
+    if courses_or_schedule:
+        for c in courses_or_schedule:
+            t_off = getattr(c, "terms_offered", None) or (c.get("terms_offered") if isinstance(c, dict) else None)
+            if t_off:
+                for item in t_off:
+                    if isinstance(item, (tuple, list)) and len(item) >= 2:
+                        try:
+                            cohorts_found.append(int(item[1]))
+                        except (ValueError, TypeError):
+                            pass
+    max_cohort = max(cohorts_found) if cohorts_found else (cohort or 2026)
 
     if courses_or_schedule and hasattr(courses_or_schedule[0], "id"):
         for c in courses_or_schedule:
@@ -195,17 +218,32 @@ def build_availability_matrix(
                 continue
             i = course_to_id[c.id]
 
+            terms_offered = getattr(c, "terms_offered", [])
             allowed_terms = getattr(c, "terms", [])
-            if not allowed_terms and hasattr(c, "terms_offered"):
-                allowed_terms = [min(p[0], p[1]) for p in c.terms_offered]
 
-            if not allowed_terms and fallback_open_all:
-                allowed_terms = list(range(1, terms_per_year + 1))
-
-            for sem_name, t in sem_to_id.items():
-                term_type = (t % terms_per_year) + 1
-                if term_type in allowed_terms:
-                    O[i, t] = 1
+            if terms_offered:
+                for item in terms_offered:
+                    if isinstance(item, (tuple, list)) and len(item) >= 2:
+                        term_num, c_val = item[0], item[1]
+                        t_in_year = (int(term_num) - 1) % terms_per_year
+                        if allow_fast_track:
+                            base_term = t_in_year
+                        else:
+                            year_idx = max(0, max_cohort - int(c_val))
+                            base_term = year_idx * terms_per_year + t_in_year
+                        for rep in range(base_term, Ns, terms_per_year):
+                            O[i, rep] = 1
+                    elif isinstance(item, int):
+                        t_in_year = (int(item) - 1) % terms_per_year
+                        for rep in range(t_in_year, Ns, terms_per_year):
+                            O[i, rep] = 1
+            elif allowed_terms:
+                for term_num in allowed_terms:
+                    t_in_year = (int(term_num) - 1) % terms_per_year
+                    for rep in range(t_in_year, Ns, terms_per_year):
+                        O[i, rep] = 1
+            elif fallback_open_all:
+                O[i, :] = 1
 
     elif courses_or_schedule and isinstance(courses_or_schedule[0], dict):
         first = courses_or_schedule[0]
@@ -215,19 +253,37 @@ def build_availability_matrix(
                 t_idx = sem_to_id.get(entry["semester_id"])
                 if c_idx is not None and t_idx is not None:
                     O[c_idx, t_idx] = 1
-        elif "terms" in first or "terms_offered" in first:
+        else:
             for c_dict in courses_or_schedule:
                 cid = c_dict.get("id") or c_dict.get("course_id")
                 if cid not in course_to_id:
                     continue
                 i = course_to_id[cid]
+                terms_offered = c_dict.get("terms_offered", [])
                 allowed_terms = c_dict.get("terms", [])
-                if not allowed_terms and fallback_open_all:
-                    allowed_terms = list(range(1, terms_per_year + 1))
-                for sem_name, t in sem_to_id.items():
-                    term_type = (t % terms_per_year) + 1
-                    if term_type in allowed_terms:
-                        O[i, t] = 1
+                if terms_offered:
+                    for item in terms_offered:
+                        if isinstance(item, (tuple, list)) and len(item) >= 2:
+                            term_num, c_val = item[0], item[1]
+                            t_in_year = (int(term_num) - 1) % terms_per_year
+                            if allow_fast_track:
+                                base_term = t_in_year
+                            else:
+                                year_idx = max(0, max_cohort - int(c_val))
+                                base_term = year_idx * terms_per_year + t_in_year
+                            for rep in range(base_term, Ns, terms_per_year):
+                                O[i, rep] = 1
+                        elif isinstance(item, int):
+                            t_in_year = (int(item) - 1) % terms_per_year
+                            for rep in range(t_in_year, Ns, terms_per_year):
+                                O[i, rep] = 1
+                elif allowed_terms:
+                    for term_num in allowed_terms:
+                        t_in_year = (int(term_num) - 1) % terms_per_year
+                        for rep in range(t_in_year, Ns, terms_per_year):
+                            O[i, rep] = 1
+                elif fallback_open_all:
+                    O[i, :] = 1
     else:
         O[:, :] = 1
 
@@ -427,6 +483,89 @@ def build_student_status_and_delta(
 
 
 # =============================================================================
+# 5.B. PHÁT HIỆN MÔN NỢ TỪ CÁC KỲ QUÁ KHỨ & LỊCH HỌC LẠI VỚI KHÓA ĐÀN EM
+# =============================================================================
+def detect_past_debt_courses(
+    courses: List[Any],
+    completed_courses: Any,
+    course_to_id: Dict[str, int],
+    current_term: int,
+    terms_per_year: int = 3,
+    cohort: int = 2025,
+) -> Tuple[Dict[int, int], List[Dict[str, Any]]]:
+    """
+    Phát hiện các môn học trong CTĐT đáng lẽ đã mở ở các kỳ quá khứ (t < current_term)
+    nhưng sinh viên chưa học (môn nợ).
+    Xác định kỳ tương lai đầu tiên khi khóa đàn em (khóa nhỏ tuổi hơn) học môn đó
+    để bắt buộc ưu tiên học lại vào kỳ đó:
+      target_term = current_term + ((earliest_term_in_year - (current_term % terms_per_year)) % terms_per_year)
+    """
+    debt_schedule: Dict[int, int] = {}
+    debt_info_list: List[Dict[str, Any]] = []
+
+    if current_term <= 0 or not completed_courses:
+        return debt_schedule, debt_info_list
+
+    if isinstance(completed_courses, dict):
+        completed_cids = set(completed_courses.keys())
+    elif isinstance(completed_courses, list):
+        completed_cids = {x if isinstance(x, str) else (x[0] if isinstance(x, (tuple, list)) else x.get("course_id")) for x in completed_courses}
+    else:
+        completed_cids = set()
+
+    cohorts_found = []
+    for c in courses:
+        t_off = getattr(c, "terms_offered", None) or (c.get("terms_offered") if isinstance(c, dict) else None)
+        if t_off:
+            for item in t_off:
+                if isinstance(item, (tuple, list)) and len(item) >= 2:
+                    try:
+                        cohorts_found.append(int(item[1]))
+                    except (ValueError, TypeError):
+                        pass
+    max_cohort = max(cohorts_found) if cohorts_found else 2026
+
+    for c in courses:
+        cid = getattr(c, "id", None) or (c.get("course_id") or c.get("id") if isinstance(c, dict) else str(c))
+        if cid in completed_cids or cid not in course_to_id:
+            continue
+        c_idx = course_to_id[cid]
+
+        terms_offered = getattr(c, "terms_offered", []) or (c.get("terms_offered", []) if isinstance(c, dict) else [])
+        if not terms_offered:
+            continue
+
+        earliest_base_term = None
+        earliest_term_in_year = None
+        for item in terms_offered:
+            if isinstance(item, (tuple, list)) and len(item) >= 2:
+                term_num, c_val = item[0], item[1]
+                year_idx = max(0, max_cohort - int(c_val))
+                t_in_year = (int(term_num) - 1) % terms_per_year
+                base_term = year_idx * terms_per_year + t_in_year
+                if earliest_base_term is None or base_term < earliest_base_term:
+                    earliest_base_term = base_term
+                    earliest_term_in_year = t_in_year
+
+        if earliest_base_term is not None and earliest_base_term < current_term:
+            offset = (earliest_term_in_year - (current_term % terms_per_year)) % terms_per_year
+            target_term = current_term + offset
+            debt_schedule[c_idx] = target_term
+            c_name = getattr(c, "name", None) or (c.get("name", "") if isinstance(c, dict) else "")
+            c_credits = getattr(c, "credits", 0) or (c.get("credits", 0) if isinstance(c, dict) else 0)
+            debt_info_list.append({
+                "course_id": cid,
+                "course_name": c_name,
+                "credits": c_credits,
+                "origin_term": earliest_base_term + 1,
+                "target_term": target_term + 1,
+                "term_in_year": earliest_term_in_year + 1,
+            })
+
+    return debt_schedule, debt_info_list
+
+
+# =============================================================================
 # 6. ĐỒ THỊ TIÊN QUYẾT DAG (E_{prereq}) & VECTOR ĐỘ SÂU PHỤ THUỘC (d)
 # =============================================================================
 def parse_prerequisites_dag(courses_or_deps, course_to_id):
@@ -575,8 +714,16 @@ def prepare_academic_data(
     Nc = len(course_to_id)
     Ng = len(group_to_id)
 
+    allow_fast_track = extra_data.get("allow_fast_track", True)
     W, W_theory, W_lab, is_mandatory = extract_course_attributes(courses, course_to_id)
-    O = build_availability_matrix(courses, course_to_id, sem_to_id, terms_per_year=terms_per_year)
+    O = build_availability_matrix(
+        courses,
+        course_to_id,
+        sem_to_id,
+        terms_per_year=terms_per_year,
+        cohort=cohort,
+        allow_fast_track=allow_fast_track
+    )
     M_must, E_opt, REQ = build_curriculum_matrices(groups, courses, course_to_id, group_to_id)
 
     cohort = extra_data.get("cohort", getattr(config, "cohort", 2025))
@@ -590,10 +737,28 @@ def prepare_academic_data(
     )
     if extra_data.get("current_term") is not None:
         current_term = extra_data["current_term"]
+
+    # Đảm bảo các môn đã hoàn thành trong quá khứ luôn có bit khả dụng tại học kỳ đã học
+    for cid_idx, t_idx in completed_term_map.items():
+        if 0 <= t_idx < Ns:
+            O[cid_idx, t_idx] = 1
+
     _, delta_REQ = build_student_status_and_delta(completed, course_to_id, W, M_must, E_opt, REQ)
 
     dag_edges, G, d = parse_prerequisites_dag(courses, course_to_id)
     exclusive_groups = extract_mutually_exclusive_groups(groups, courses, course_to_id)
+
+    debt_schedule, debt_info_list = detect_past_debt_courses(
+        courses=courses,
+        completed_courses=completed,
+        course_to_id=course_to_id,
+        current_term=current_term,
+        terms_per_year=terms_per_year,
+        cohort=cohort
+    )
+
+    C_min = getattr(config, "min_credits_per_term", 10)
+    C_max = getattr(config, "max_credits_per_term", 20)
 
     bundle = {
         "groups": groups,
@@ -602,6 +767,10 @@ def prepare_academic_data(
         "cohort": cohort,
         "current_term": current_term,
         "completed_term_map": completed_term_map,
+        "debt_schedule": debt_schedule,
+        "debt_info_list": debt_info_list,
+        "C_min": C_min,
+        "C_max": C_max,
         "Nc": Nc,
         "Ns": Ns,
         "Ng": Ng,

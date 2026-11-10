@@ -589,6 +589,11 @@
           "ma_hoc_phan": "CSC16005",
           "ten_hoc_phan": "Xử lý ảnh số và video số",
           "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10121",
+          "ten_hoc_phan": "Kỹ năng mềm",
+          "so_tin_chi": 3
         }
       ]
     }

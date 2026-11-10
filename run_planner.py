@@ -18,6 +18,7 @@ import sys
 import time
 import argparse
 from pathlib import Path
+from typing import Optional, List, Dict, Any
 
 # Đảm bảo nhận diện gói constraints_engine và mvp
 CURRENT_DIR = Path(__file__).resolve().parent
@@ -175,7 +176,18 @@ def print_group_credit_summary(schedule, completed_courses, groups=None):
     print("=" * 108 + "\n")
 
 
-def run_scenario_1(groups, courses, case_num="2", cohort_override=None):
+def run_scenario_1(
+    groups,
+    courses,
+    case_num: str = "2",
+    cohort_override: Optional[int] = None,
+    num_terms: int = 12,
+    terms_per_year: int = 3,
+    min_credits: int = 10,
+    max_credits: int = 20,
+    program_name: str = "Chương trình Chất lượng cao (CLC)",
+    allow_fast_track: bool = True,
+):
     """
     KỊCH BẢN 1: QUY HOẠCH TOÀN KHÓA VỚI 100% RÀNG BUỘC NGHIÊM NGẶT (OPTIMAL)
     """
@@ -198,16 +210,52 @@ def run_scenario_1(groups, courses, case_num="2", cohort_override=None):
     student_cohort = cohort_override if cohort_override is not None else default_cohort
 
     config_std = SolverConfig(
-        min_credits_per_term=10,
-        max_credits_per_term=20,
-        max_terms=12,
+        min_credits_per_term=min_credits,
+        max_credits_per_term=max_credits,
+        max_terms=num_terms,
         completed_courses=list(completed_courses.keys())
     )
 
+    print(f"[i] Chương trình    : {program_name}")
     print(f"[i] Hồ sơ sinh viên: {case_name}")
     print(f"[i] Khóa đào tạo   : K{student_cohort}")
     print(f"[i] Đã hoàn thành  : {len(completed_courses)} môn")
-    print(f"[i] Bộ giải CP-SAT : 9-bitmask (8 ràng buộc cơ sở + Phân định khóa sinh viên)\n")
+    mode_str = "Niên chế từng năm (Cohort-strict: Tuân thủ tuyệt đối mở môn cho từng khóa)" if not allow_fast_track else "Học vượt tối đa tải tín chỉ (Fast-track)"
+    print(f"[i] Chế độ niên chế : {mode_str}")
+    print(f"[i] Bộ giải CP-SAT : 9-bitmask (8 ràng buộc cơ sở + Phân định khóa sinh viên & Chu kỳ mở môn)\n")
+
+    from constraints_engine.preprocessor import detect_past_debt_courses
+    c_to_id = {c.id: idx for idx, c in enumerate(courses)}
+    cur_term_val = max(completed_courses.values()) if completed_courses else 0
+    _, debt_info_list = detect_past_debt_courses(
+        courses=courses,
+        completed_courses=completed_courses,
+        course_to_id=c_to_id,
+        current_term=cur_term_val,
+        terms_per_year=terms_per_year,
+        cohort=student_cohort
+    )
+    if debt_info_list:
+        print(f"[!] PHÁT HIỆN {len(debt_info_list)} MÔN CHƯA HOÀN THÀNH TỪ CÁC KỲ TRƯỚC (MÔN NỢ):")
+        for d in debt_info_list:
+            print(f"    [-] Môn [{d['course_id']}] {d['course_name']} ({d['credits']} TC): Nợ từ Kỳ {d['origin_term']} -> Bắt buộc xếp học lại ở Kỳ {d['target_term']} (khi khóa nhỏ tuổi hơn học).")
+        print()
+
+    term_limits = {}
+    if not allow_fast_track:
+        from constraints_engine.preprocessor import build_availability_matrix
+        sem_map = {f"HK{i+1}": i for i in range(num_terms)}
+        O_mat = build_availability_matrix(
+            courses, 
+            c_to_id, 
+            sem_map, 
+            terms_per_year=terms_per_year, 
+            cohort=student_cohort, 
+            allow_fast_track=False)
+        for t in range(cur_term_val, num_terms):
+            avail_cr = sum(c.credits for c in courses if O_mat[c_to_id[c.id], t] == 1 and c.id not in completed_courses)
+            if 0 < avail_cr < min_credits:
+                term_limits[t] = (avail_cr, max_credits)
 
     t0 = time.perf_counter()
     output_std = solve_academic_plan(
@@ -216,9 +264,11 @@ def run_scenario_1(groups, courses, case_num="2", cohort_override=None):
         config=config_std,
         cohort=student_cohort,
         completed_courses=completed_courses,
-        constraint_mask="111111111" if completed_courses else "11111111",
-        num_terms=12,
-        terms_per_year=3,
+        constraint_mask="111111111",
+        num_terms=num_terms,
+        terms_per_year=terms_per_year,
+        allow_fast_track=allow_fast_track,
+        term_credit_limits=term_limits,
         time_limit_seconds=15.0,
         auto_fallback=False
     )
@@ -231,16 +281,22 @@ def run_scenario_1(groups, courses, case_num="2", cohort_override=None):
         total_credits = sum(term.total_credits for term in output_std.schedule)
         print(f"[+] Lộ trình tối ưu toàn diện ({len(output_std.schedule)} học kỳ, {total_credits} / 118 TC):\n")
 
+        scheduled_course_ids = {c.course_id for t in output_std.schedule for c in t.courses}
+        past_passed = set()
+        cum_credits_so_far = sum(c.credits for c in courses if c.id in completed_courses)
+
         for term in output_std.schedule:
             term_num = term.term
-            year_num = (term_num - 1) // 3 + 1
-            term_in_year = (term_num - 1) % 3 + 1
+            year_num = (term_num - 1) // terms_per_year + 1
+            term_in_year = (term_num - 1) % terms_per_year + 1
+            is_senior_term = cum_credits_so_far >= 100 and term_num > current_term
 
             if term_num <= current_term:
                 tag = f"[ĐÃ HOÀN THÀNH - NĂM {year_num} HK{term_in_year}]"
                 prefix = "  ✓"
             elif term.total_credits > 0:
-                tag = f"[KẾ HOẠCH QUY HOẠCH - NĂM {year_num} HK{term_in_year}]"
+                senior_note = " [★ GIAI ĐOẠN ĐỦ >= 100 TC: ĐĂNG KÝ LINH HOẠT < 6 TC]" if is_senior_term else ""
+                tag = f"[KẾ HOẠCH QUY HOẠCH - NĂM {year_num} HK{term_in_year}]{senior_note}"
                 prefix = "  →"
             else:
                 tag = "[ĐÃ ĐỦ ĐIỀU KIỆN TỐT NGHIỆP]"
@@ -249,10 +305,52 @@ def run_scenario_1(groups, courses, case_num="2", cohort_override=None):
             print(f"--- HỌC KỲ {term_num:02d} ({term.total_credits:2d} TC) {tag} ---")
             if term.courses:
                 for c in term.courses:
-                    print(f"{prefix} [{c.course_id:<10}] {c.name:<38} ({c.credits} TC) [Nhóm: {c.group_id}]")
+                    is_debt = any(d["course_id"] == c.course_id for d in debt_info_list) and term_num > current_term
+                    debt_suffix = " [★ HỌC LẠI CÙNG KHÓA ĐÀN EM]" if is_debt else ""
+                    print(f"{prefix} [{c.course_id:<10}] {c.name:<38} ({c.credits} TC) [Nhóm: {c.group_id}]{debt_suffix}")
+
+                # Phân tích cơ chế chọn môn & xem xét bỏ môn nếu vượt trần max_credits
+                if term_num > current_term:
+                    t_idx = term_num - 1
+                    from constraints_engine.preprocessor import build_availability_matrix
+                    sem_map = {f"HK{i+1}": i for i in range(num_terms)}
+                    O_matrix = build_availability_matrix(
+                        courses, c_to_id, sem_map,
+                        terms_per_year=terms_per_year,
+                        cohort=student_cohort,
+                        allow_fast_track=allow_fast_track
+                    )
+                    eligible = []
+                    for c_obj in courses:
+                        if c_obj.id not in scheduled_course_ids or c_obj.id in past_passed:
+                            continue
+                        c_idx = c_to_id[c_obj.id]
+                        if O_matrix[c_idx, t_idx] == 1 and all(p in past_passed for p in c_obj.prerequisites):
+                            eligible.append(c_obj)
+
+                    selected_ids = {c.course_id for c in term.courses}
+                    dropped = [c for c in eligible if c.id not in selected_ids]
+                    tot_open_cr = sum(c.credits for c in eligible)
+
+                    if not dropped:
+                        print(f"      [✓ Cơ chế chọn môn]: Chọn toàn bộ {len(eligible)} môn có mở ({tot_open_cr} TC ≤ Trần {max_credits} TC). Bỏ: 0 môn.")
+                    else:
+                        drop_desc = ", ".join(f"{c.name} ({c.credits} TC)" for c in dropped)
+                        if tot_open_cr > max_credits:
+                            print(f"      [! Cơ chế chọn môn]: Tổng môn mở phù hợp: {len(eligible)} môn ({tot_open_cr} TC) > Trần {max_credits} TC.")
+                            print(f"          → Xem xét bỏ {len(dropped)} môn: {drop_desc}.")
+                            print(f"          → Giữ lại {len(selected_ids)} môn đạt {term.total_credits} TC (sát trần {max_credits} TC, bỏ {len(dropped)} môn).")
+                        else:
+                            print(f"      [! Cơ chế chọn môn]: Tổng môn mở phù hợp: {len(eligible)} môn ({tot_open_cr} TC ≤ Trần {max_credits} TC).")
+                            print(f"          → Dời {len(dropped)} môn: {drop_desc} sang kỳ sau để cân đối tải toàn khóa.")
+                            print(f"          → Giữ lại {len(selected_ids)} môn đạt {term.total_credits} TC.")
             else:
                 print("   (Không có môn học - Chương trình đào tạo đã hoàn tất)")
             print()
+
+            for c in term.courses:
+                past_passed.add(c.course_id)
+            cum_credits_so_far += term.total_credits
 
         # Bảng tính tín chỉ chi tiết theo từng nhóm CTĐT
         print_group_credit_summary(output_std.schedule, completed_courses, groups=groups)
@@ -266,7 +364,7 @@ def run_scenario_1(groups, courses, case_num="2", cohort_override=None):
 
     else:
         print("\n[-] Không tìm thấy nghiệm khả thi! Đang chẩn đoán nguyên nhân xung đột...")
-        report = diagnose_infeasibility(groups=groups, courses=courses, config=config_std, num_terms=12)
+        report = diagnose_infeasibility(groups=groups, courses=courses, config=config_std, num_terms=num_terms)
         print(report)
 
 
@@ -330,15 +428,44 @@ def run_scenario_2(groups, courses):
 
 def main():
     print_banner("HỆ THỐNG QUY HOẠCH LỘ TRÌNH TỐT NGHIỆP CÁ NHÂN HÓA (CP-SAT)")
-    print(" Module 3 (Nhân): Solver Modeling & 8-Bitmask Constraints")
+    print(" Module 3 (Nhân): Solver Modeling & 9-Bitmask Constraints")
     print(" Module 4 (Ngọc): Solver Engine & Fallback Relaxation")
 
     parser = argparse.ArgumentParser(description="Hệ thống quy hoạch lộ trình tốt nghiệp cá nhân hóa (CP-SAT)")
     parser.add_argument("--case", type=str, default="2", choices=["1", "2", "3"], help="Lựa chọn Test Case (1: Đã học Năm 1, 2: Đã học 4 kỳ [Mặc định], 3: Sinh viên mới 0 môn)")
     parser.add_argument("--cohort", type=int, default=None, help="Khóa sinh viên (ví dụ: 2023, 2024, 2025, 2026). Mặc định theo Test Case.")
+    parser.add_argument("--program", type=str, default=None, choices=["clc", "tieng_anh", "dai_tra"], help="Chương trình đào tạo: clc (Chất lượng cao, 12 kỳ, 3 kỳ/năm, 10-20 TC), tieng_anh (Tăng cường Tiếng Anh), dai_tra (Đại trà, 8 kỳ, 2 kỳ/năm, 14-25 TC)")
+    parser.add_argument("--terms", type=int, default=None, help="Số học kỳ tối đa N (Tùy biến linh hoạt theo nhu cầu)")
+    parser.add_argument("--terms-per-year", type=int, default=None, help="Số học kỳ mỗi năm t (Chu kỳ mở môn: 2 hoặc 3 kỳ/năm)")
+    parser.add_argument("--min-credits", type=int, default=None, help="Sàn tín chỉ tối thiểu mỗi kỳ")
+    parser.add_argument("--max-credits", type=int, default=None, help="Trần tín chỉ tối đa mỗi kỳ")
+    parser.add_argument("--cohort-strict", dest="cohort_strict", action="store_true", default=True, help="Siết chặt niên chế theo từng năm (chỉ học môn mở cho khóa đó [Mặc định: Bật])")
+    parser.add_argument("--fast-track", dest="allow_fast_track", action="store_true", default=False, help="Cho phép học vượt môn của năm sau nếu thỏa tiên quyết")
+    parser.add_argument("--all", dest="run_all", action="store_true", help="Chạy toàn bộ cả Kịch bản 1 (Quy hoạch tối ưu) và Kịch bản 2 (Demo Fallback)")
     parser.add_argument("--demo", "--fallback", dest="demo_only", action="store_true", help="Chỉ chạy Kịch bản 2: Fallback Relaxation khi Infeasible")
     parser.add_argument("--plan-only", dest="plan_only", action="store_true", help="Chỉ chạy Kịch bản 1: Quy hoạch lộ trình chuẩn")
     args = parser.parse_args()
+
+    # Phân giải thông số chương trình đào tạo linh hoạt (không hardcode)
+    prog_key = (args.program or "clc").lower()
+    if prog_key == "dai_tra":
+        prog_name = "Chương trình Đại trà (Chuẩn)"
+        def_terms = 8
+        def_tpy = 2
+        def_min_c = 14
+        def_max_c = 25
+    else:
+        prog_name = "Chương trình Chất lượng cao (CLC)"
+        def_terms = 12
+        def_tpy = 3
+        def_min_c = 10
+        def_max_c = 20
+
+    # Cho phép override từng tham số độc lập
+    num_terms = args.terms if args.terms is not None else def_terms
+    terms_per_year = args.terms_per_year if args.terms_per_year is not None else def_tpy
+    min_credits = args.min_credits if args.min_credits is not None else def_min_c
+    max_credits = args.max_credits if args.max_credits is not None else def_max_c
 
     # Nạp dữ liệu học phần và kế hoạch mở môn từ MVP
     base_dir = CURRENT_DIR / "mvp"
@@ -349,12 +476,31 @@ def main():
         filter_no_offerings=True
     )
 
-    if args.demo_only:
-        run_scenario_2(groups, courses)
-    elif args.plan_only:
-        run_scenario_1(groups, courses, case_num=args.case, cohort_override=args.cohort)
-    else:
-        run_scenario_1(groups, courses, case_num=args.case, cohort_override=args.cohort)
+    # Điều phối thực thi:
+    # - Nếu có --demo/--fallback: Chỉ chạy Scenario 2.
+    # - Nếu có --all hoặc chạy không đối số (len(sys.argv) == 1): Chạy cả 2 kịch bản.
+    # - Mặc định khi có cờ tham số (ví dụ: --case 3): Chỉ chạy Kịch bản 1 của case đó.
+    should_run_scenario_2 = args.demo_only or args.run_all or (len(sys.argv) == 1)
+    should_run_scenario_1 = not args.demo_only
+
+    is_strict = args.cohort_strict and not args.allow_fast_track
+    allow_fast_track = not is_strict
+
+    if should_run_scenario_1:
+        run_scenario_1(
+            groups=groups,
+            courses=courses,
+            case_num=args.case,
+            cohort_override=args.cohort,
+            num_terms=num_terms,
+            terms_per_year=terms_per_year,
+            min_credits=min_credits,
+            max_credits=max_credits,
+            program_name=prog_name,
+            allow_fast_track=allow_fast_track,
+        )
+
+    if should_run_scenario_2:
         run_scenario_2(groups, courses)
 
 
