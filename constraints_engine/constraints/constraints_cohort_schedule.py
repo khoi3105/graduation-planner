@@ -37,3 +37,10 @@ def add_cohort_schedule_constraints(
             if P[i] == 0:
                 for t in range(min(current_term, Ns)):
                     model.Add(x[i, t] == 0)
+
+        # 2. Quy tắc môn nợ quá khứ: Nếu sinh viên có môn chưa học từ các kỳ trước,
+        # bắt buộc phải học lại vào thời điểm khóa nhỏ tuổi hơn (khóa đàn em) học môn đó
+        debt_schedule = data.get("debt_schedule", {})
+        for c_idx, target_t in debt_schedule.items():
+            if target_t < Ns:
+                model.Add(sum(x[c_idx, t] for t in range(target_t + 1)) == 1)
