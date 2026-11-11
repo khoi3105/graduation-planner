@@ -112,13 +112,17 @@ def build_hierarchical_objective(
                 z_tie_breaker_terms.append(int(i) * y[i])
 
     # =========================================================================
-    # TỔNG HỢP TUYẾN TÍNH HIERARCHICAL SCALARIZATION:
-    # min Z = M1 * Z_{chính} + M2 * Z_{balance} + Z_{tie-breaker}
+    # TỔNG HỢP TUYẾN TÍNH HIERARCHICAL SCALARIZATION (KÈM SOFT PENALTIES):
+    # min Z = M1 * Z_{chính} + M2 * Z_{balance} + Z_{tie-breaker} + Z_{soft_penalties}
     # =========================================================================
+    soft_penalties = data.get("soft_penalties", [])
+    soft_penalty_sum = sum(soft_penalties) if soft_penalties else 0
+
     total_objective = (
         int(M1) * sum(z_main_terms) +
         int(M2) * sum(z_balance_terms) +
-        sum(z_tie_breaker_terms)
+        sum(z_tie_breaker_terms) +
+        soft_penalty_sum
     )
 
     model.Minimize(total_objective)

@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-RÀNG BUỘC 8 (BIT 7): TÍNH LIÊN TỤC CỦA LỘ TRÌNH HỌC (CONTIGUOUS STUDY)
-Đảm bảo sinh viên học các học kỳ liên tục, không bị ngắt quãng bỏ trống kỳ ở giữa:
-  is_active_{t} <= is_active_{t - 1}, forall t in {1, ..., N_s - 1}
+RÀNG BUỘC 8 (BIT 7): TÍNH LIÊN TỤC CỦA LỘ TRÌNH HỌC (CONTIGUOUS STUDY & SUMMER GAP)
+Theo Mục 8 và các đề xuất cải tiến:
+  - Mặc định: Sinh viên học các học kỳ liên tục, không ngắt quãng bỏ trống kỳ ở giữa:
+      is_active_{t} <= is_active_{t - 1}, forall t in {1, ..., N_s - 1}
+  - Hỗ trợ cờ allow_summer_gap: Cho phép sinh viên chủ động nghỉ kỳ hè (Kỳ 3) mà không
+    bị coi là ngắt quãng lộ trình học (Kỳ 1 năm sau chỉ cần phụ thuộc vào Kỳ 2 năm trước).
+  - Hỗ trợ quy tắc số học kỳ tối thiểu liên tục (min_consecutive_semesters).
 """
 
 from typing import Dict, Any, Optional
@@ -15,12 +19,13 @@ def add_contiguous_study_constraints(
     **kwargs
 ):
     """
-    Ràng buộc tính liên tục: nếu kỳ t active thì kỳ t-1 cũng phải active.
+    Ràng buộc tính liên tục của lộ trình học.
     Hỗ trợ chữ ký chuẩn: (model, x, y, data) hoặc (model, is_active, Ns).
     """
     is_active = {}
     Ns = 0
     current_term = 0
+    data = None
 
     # Trường hợp 1: (model, x, y, data)
     if len(args) >= 3 and isinstance(args[2], dict):
@@ -43,10 +48,51 @@ def add_contiguous_study_constraints(
     if not is_active or Ns <= 1:
         return
 
-    # Chỉ áp dụng tính liên tục (không bỏ trống kỳ ở giữa rồi học lại sau tốt nghiệp)
-    # cho các học kỳ trong kế hoạch tương lai (t >= current_term).
-    # Không áp đặt đơn điệu ngược về quá khứ để tránh việc kỳ quá khứ trống làm triệt tiêu tương lai.
+    allow_summer_gap = (
+        data.get("allow_summer_gap", False) if data is not None else kwargs.get("allow_summer_gap", False)
+    )
+    terms_per_year = (
+        data.get("terms_per_year", 3) if data is not None else kwargs.get("terms_per_year", 3)
+    )
+    min_consecutive = (
+        data.get("min_consecutive_semesters") if data is not None else kwargs.get("min_consecutive_semesters")
+    )
+
+    # Chỉ áp dụng tính liên tục cho các học kỳ tương lai (t >= current_term).
     start_t = max(1, current_term + 1)
+
     for t in range(start_t, Ns):
-        if t in is_active and (t - 1) in is_active:
-            model.Add(is_active[t] <= is_active[t - 1])
+        if t not in is_active:
+            continue
+
+        if allow_summer_gap and terms_per_year == 3:
+            term_type = (t % terms_per_year) + 1  # 1: Thu (Fall), 2: Xuân (Spring), 3: Hè (Summer)
+            
+            if term_type == 1 and (t - 2) in is_active:
+                # Kỳ 1 (Fall) đi sau Kỳ 3 (Summer t-1):
+                # Cho phép nghỉ kỳ hè -> Kỳ Fall chỉ cần ràng buộc liên tục với Kỳ Spring (t - 2)
+                model.Add(is_active[t] <= is_active[t - 2])
+            elif term_type == 3 and (t - 1) in is_active:
+                # Kỳ hè: tùy chọn, nếu học hè thì kỳ trước (Spring) phải active
+                model.Add(is_active[t] <= is_active[t - 1])
+            elif (t - 1) in is_active:
+                # Các kỳ còn lại (Spring sau Fall): tuân thủ trật tự chặt
+                model.Add(is_active[t] <= is_active[t - 1])
+        else:
+            # Mặc định: Không bỏ trống bất kỳ học kỳ nào
+            if (t - 1) in is_active:
+                model.Add(is_active[t] <= is_active[t - 1])
+
+    # Quy tắc số học kỳ liên tục tối thiểu (nếu được chỉ định)
+    if min_consecutive and int(min_consecutive) > 1:
+        k = int(min_consecutive)
+        for t in range(start_t, Ns - k + 1):
+            if t in is_active and (t - 1) in is_active:
+                # Nếu bắt đầu kích hoạt tại t (is_active[t] == 1 và is_active[t-1] == 0):
+                # Ép buộc k kỳ tiếp theo phải active
+                is_start_t = model.NewBoolVar(f"is_start_{t}")
+                model.Add(is_active[t] - is_active[t - 1] >= 1).OnlyEnforceIf(is_start_t)
+                model.Add(is_active[t] - is_active[t - 1] <= 0).OnlyEnforceIf(is_start_t.Not())
+                for offset in range(1, k):
+                    if (t + offset) in is_active:
+                        model.Add(is_active[t + offset] == 1).OnlyEnforceIf(is_start_t)

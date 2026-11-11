@@ -26,6 +26,7 @@ from .constraints import (
     add_milestone_credit_constraints,
     add_contiguous_study_constraints,
     add_cohort_schedule_constraints,
+    add_time_conflict_constraints,
 )
 
 
@@ -177,6 +178,13 @@ REGISTRY.append(
     name="COHORT_SCHEDULE",
     bit=int(ConstraintBit.COHORT_SCHEDULE),
     description="Phân định khóa sinh viên & ghim môn đã học vào đúng học kỳ quá khứ"
+)
+
+REGISTRY.append(
+    add_time_conflict_constraints,
+    name="TIME_CONFLICTS",
+    bit=int(ConstraintBit.TIME_CONFLICTS),
+    description="Tránh trùng lịch học giữa các môn và phạt vi phạm mềm"
 )
 
 

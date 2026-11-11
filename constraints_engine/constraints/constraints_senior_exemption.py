@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""
+MÔ-ĐUN TRỢ GIÚP: DIỆN MIỄN GIẢM SINH VIÊN NĂM CUỐI (SENIOR EXEMPTION HELPER)
+File: ComputationalThinking_Group3/constraints_engine/constraints/constraints_senior_exemption.py
+Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
+
+Chức năng:
+  - Cung cấp hàm trợ giúp tạo biến điều kiện diện miễn giảm cho sinh viên năm cuối (>= 100 TC).
+  - Áp dụng cơ chế khởi tạo biến lười (Lazy Variable Creation):
+    Chỉ khởi tạo biến phụ trợ `is_senior[t]` khi cờ senior thực sự được bật,
+    giúp giảm kích thước mô hình CP-SAT và tái sử dụng nhất quán giữa các mô-đun.
+"""
+
+from typing import Dict, Tuple, Any, Optional
+from ortools.sat.python import cp_model
+
+
+def get_senior_exemption_variables(
+    model: cp_model.CpModel,
+    x: Dict[Tuple[int, int], cp_model.IntVar],
+    data: Dict[str, Any],
+) -> Dict[int, cp_model.IntVar]:
+    """
+    Tạo hoặc truy xuất từ điển is_senior[t] theo cơ chế khởi tạo lười (Lazy Variable Creation).
+    
+    Quy tắc:
+      1. Nếu is_senior đã tồn tại và đã được khởi tạo trong data, trả về ngay.
+      2. Nếu enable_senior_exemption bị tắt hoặc không thỏa mãn điều kiện senior, trả về dict rỗng (không cấp phát biến).
+      3. Chỉ khi thỏa mãn điều kiện, cấp phát biến BoolVar `is_senior_{t}` và liên kết với tổng tín chỉ tích lũy.
+    """
+    if "is_senior" in data and isinstance(data["is_senior"], dict) and len(data["is_senior"]) > 0:
+        return data["is_senior"]
+
+    cfg = data.get("config")
+    C_min = data.get("C_min", getattr(cfg, "min_credits_per_term", 10))
+    senior_threshold = data.get("senior_credit_threshold", 100)
+    senior_min_credits = data.get("senior_min_credits", 1)
+    enable_senior_flag = data.get("enable_senior_exemption", True)
+
+    enable_senior = (
+        enable_senior_flag and 
+        (senior_threshold is not None) and 
+        (int(C_min) > int(senior_min_credits))
+    )
+
+    is_senior: Dict[int, cp_model.IntVar] = {}
+    if not enable_senior:
+        data["is_senior"] = is_senior
+        return is_senior
+
+    Nc = data["Nc"]
+    Ns = data["Ns"]
+    W = data["W"]
+    P = data.get("P")
+
+    passed_credits = sum(int(W[i]) for i in range(Nc) if P is not None and P[i] == 1)
+
+    for t in range(Ns):
+        is_senior[t] = model.NewBoolVar(f"is_senior_{t}")
+        earned_before_t = passed_credits + sum(int(W[i]) * x[i, k] for i in range(Nc) for k in range(t))
+        model.Add(earned_before_t >= int(senior_threshold)).OnlyEnforceIf(is_senior[t])
+        model.Add(earned_before_t <= int(senior_threshold) - 1).OnlyEnforceIf(is_senior[t].Not())
+
+    data["is_senior"] = is_senior
+    return is_senior
+
+
+def get_term_senior_exemption_var(
+    model: cp_model.CpModel,
+    x: Dict[Tuple[int, int], cp_model.IntVar],
+    t: int,
+    data: Dict[str, Any],
+) -> Optional[cp_model.IntVar]:
+    """Truy xuất biến is_senior cho một học kỳ cụ thể (nếu có)."""
+    vars_dict = get_senior_exemption_variables(model, x, data)
+    return vars_dict.get(t)

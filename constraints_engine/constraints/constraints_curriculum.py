@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """
 RÀNG BUỘC 5 (BIT 4): KHUNG CTĐT & ĐIỀU KIỆN TỐT NGHIỆP (CURRICULUM REQUIREMENTS)
-Theo Mục 6 trong MATHEMATICAL_FORMULATION.md:
+Theo Mục 6 trong MATHEMATICAL_FORMULATION.md và đề xuất cải tiến:
+  - Phân tách độc lập bộ đếm tín chỉ môn bắt buộc (core_credits) và tự chọn (elective_credits).
   - Môn bắt buộc của nhóm:
       y_i >= M_{g, i}^{must}, forall i in V
-  - Tín chỉ tự chọn của nhóm:
-      sum_{i=0}^{N_c - 1} W_i * E_{g, i}^{opt} * y_i >= REQ_g
+  - Tín chỉ nhóm CTĐT:
+      core_credits_g + elective_credits_g >= REQ_g
+  - Hỗ trợ cờ độ ưu tiên quy tắc (rule_priority): Môn cốt lõi giữ nguyên ràng buộc cứng,
+    môn tự chọn có thể chuyển sang mục tiêu mềm (soft objective) khi bài toán vô nghiệm.
 """
 
-from typing import Dict, Optional, Any
+from typing import Dict, Optional, Any, List
 import numpy as np
 from ortools.sat.python import cp_model
 
@@ -22,6 +25,7 @@ def add_curriculum_group_constraints(
     Ràng buộc hoàn thành các nhóm học phần trong CTĐT.
     Hỗ trợ chữ ký chuẩn: (model, x, y, data) hoặc (model, y, W, M_must, E_opt, REQ, ...).
     """
+    data = None
     # Trường hợp 1: (model, x, y, data)
     if len(args) >= 3 and isinstance(args[2], dict):
         y = args[1]
@@ -55,16 +59,40 @@ def add_curriculum_group_constraints(
         Ng = args[6] if len(args) > 6 else len(REQ)
         target_group = args[7] if len(args) > 7 else kwargs.get("target_group")
 
+    soft_curriculum = data.get("soft_curriculum_requirements", False) if data is not None else kwargs.get("soft_curriculum_requirements", False)
+    curriculum_penalty = data.get("curriculum_penalty_weight", 5000) if data is not None else kwargs.get("curriculum_penalty_weight", 5000)
+
     groups_to_check = [target_group] if target_group is not None else range(Ng)
 
-    for g in groups_to_check:
-        # 1. Môn bắt buộc của nhóm: y_i >= M_{g, i}^{must}
-        for i in range(Nc):
-            if M_must[g, i] == 1:
-                model.Add(y[i] >= 1)
+    core_counters = {}
+    elective_counters = {}
 
-        # 2. Tín chỉ của từng nhóm phải đủ (>= REQ_g) thì mới tốt nghiệp được
-        group_indices = [i for i in range(Nc) if (M_must[g, i] == 1 or E_opt[g, i] == 1)]
-        if group_indices and REQ[g] > 0:
-            total_group_credits = sum(int(W[i]) * y[i] for i in group_indices)
-            model.Add(total_group_credits >= int(REQ[g]))
+    for g in groups_to_check:
+        # 1. Môn bắt buộc của nhóm: Luôn là ràng buộc cứng cao nhất (y_i >= 1)
+        core_indices = [i for i in range(Nc) if M_must[g, i] == 1]
+        for i in core_indices:
+            model.Add(y[i] >= 1)
+
+        core_credits = sum(int(W[i]) * y[i] for i in core_indices) if core_indices else 0
+        core_counters[g] = core_credits
+
+        # 2. Môn tự chọn của nhóm
+        elective_indices = [i for i in range(Nc) if (M_must[g, i] == 0 and E_opt[g, i] == 1)]
+        elective_credits = sum(int(W[i]) * y[i] for i in elective_indices) if elective_indices else 0
+        elective_counters[g] = elective_credits
+
+        # 3. Tổng tín chỉ nhóm học phần
+        req_val = int(REQ[g]) if g < len(REQ) else 0
+        if req_val > 0 and (core_indices or elective_indices):
+            total_group_credits = core_credits + elective_credits
+            if soft_curriculum:
+                slack = model.NewIntVar(0, req_val, f"curriculum_slack_{g}")
+                model.Add(total_group_credits + slack >= req_val)
+                if data is not None and isinstance(data, dict):
+                    data.setdefault("soft_penalties", []).append(slack * int(curriculum_penalty))
+            else:
+                model.Add(total_group_credits >= req_val)
+
+    if data is not None and isinstance(data, dict):
+        data["core_credits_by_group"] = core_counters
+        data["elective_credits_by_group"] = elective_counters

@@ -71,3 +71,7 @@ venv.bak/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Project generated outputs
+lo_trinh_tot_nghiep.json
+
