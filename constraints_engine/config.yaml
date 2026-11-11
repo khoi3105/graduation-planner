@@ -1,0 +1,28 @@
+# =============================================================================
+# CẤU HÌNH THAM SỐ TOÀN CỤC BỘ RÀNG BUỘC (CONSTRAINTS ENGINE CONFIGURATION)
+# =============================================================================
+
+academic:
+  default_terms_per_year: 3
+  default_horizon_terms: 12
+
+credit_load:
+  min_credits_per_term: 10
+  max_credits_per_term: 20
+  senior_credit_threshold: 100
+  senior_min_credits: 1
+  allow_zero_load_after_grad: true
+
+soft_penalties:
+  underload_penalty: 500
+  offering_slack_penalty: 1000
+  prerequisite_slack_penalty: 1500
+  conflict_slack_penalty: 2000
+  curriculum_slack_penalty: 5000
+  cohort_flex_penalty: 500
+
+objective_weights:
+  M1_main: 10000
+  M2_balance: 100
+  w1_depth: 10
+  w2_rarity: 5
