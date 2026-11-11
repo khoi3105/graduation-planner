@@ -444,6 +444,7 @@ def main():
     parser.add_argument("--all", dest="run_all", action="store_true", help="Chạy toàn bộ cả Kịch bản 1 (Quy hoạch tối ưu) và Kịch bản 2 (Demo Fallback)")
     parser.add_argument("--demo", "--fallback", dest="demo_only", action="store_true", help="Chỉ chạy Kịch bản 2: Fallback Relaxation khi Infeasible")
     parser.add_argument("--plan-only", dest="plan_only", action="store_true", help="Chỉ chạy Kịch bản 1: Quy hoạch lộ trình chuẩn")
+    parser.add_argument("--ctdt", type=str, default=None, help="Đường dẫn file CTĐT JSON (Mặc định: mvp/ctdt_test_cn_cntt.json)")
     args = parser.parse_args()
 
     # Phân giải thông số chương trình đào tạo linh hoạt (không hardcode)
@@ -469,8 +470,11 @@ def main():
 
     # Nạp dữ liệu học phần và kế hoạch mở môn từ MVP
     base_dir = CURRENT_DIR / "mvp"
+    ctdt_path = Path(args.ctdt) if args.ctdt else (base_dir / "ctdt_test_cn_cntt.json")
+    if not ctdt_path.is_absolute():
+        ctdt_path = (CURRENT_DIR / ctdt_path).resolve()
     groups, courses = load_curriculum_and_offerings(
-        ctdt_path=base_dir / "ctdt_test_cn_cntt.json",
+        ctdt_path=ctdt_path,
         mo_hp_path=base_dir / "ke_hoach_mo_hp.json",
         dependencies_path=base_dir / "dependencies.json",
         filter_no_offerings=True
