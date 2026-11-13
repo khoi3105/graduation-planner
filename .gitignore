@@ -72,6 +72,14 @@ venv.bak/
 Thumbs.db
 desktop.ini
 
+# Operating System
+.DS_Store
+Thumbs.db
+desktop.ini
+
 # Project generated outputs
 lo_trinh_tot_nghiep.json
+
+# Subproject / External Repo
+Resource-Constrained-Project-Scheduling-Problem-with-Selection-Modulo-Time-Windows---RCPSP-SMTW/
 

@@ -1,98 +1,97 @@
-  ## Code Review of the constraints engine (constraints_engine/)
+# 🎓 Computational Thinking - Group 3 (FIT - HCMUS)
 
-  ### Overall Assessment
+## Đề tài: Hệ thống quy hoạch lộ trình học tập cá nhân hóa (RCPSP-SMTW)
+* **Môn học:** CSC10014 – Tư duy tính toán (Computational Thinking)
+* **Giảng viên hướng dẫn:** TS. Lê Trung Hoàng
+* **Khoa:** Công nghệ Thông tin – Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM
 
-  • Modular design – each logical rule lives in its own module and is registered via the 9‑bitmask controller.
-  This makes the solver extensible and keeps the main pipeline clean.
-  • Use of CP‑SAT – leveraging OR‑Tools’ CP‑SAT gives you strong guarantee of optimality and fast solving for
-  realistic course‑selection sizes.
-  • Clear separation of phases – preprocessing → model building → solving → post‑processing is well‑structured,
-  which eases testing and future extensions.
+---
 
-  Overall the code base is stable and readable, but a few areas can be tightened to improve robustness,
-  flexibility, and performance.
-  ──────
-  ### Specific Module Recommendations
+## 🗂️ CẤU TRÚC THƯ MỤC DỰ ÁN
 
-   Module                             │ Current Behaviour                   │ Suggested Improvements
-  ────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────
-   constraints_offering.py            │ Caps enrollment per offering (x ≤   │ • Introduce a must‑take flag
-                                      │ O). Mandatory courses are only      │ (O_must) and enforce x ≥ O_must
-                                      │ implicit (checked elsewhere).       │ when the course is required for the
-                                      │                                     │ student's program.• Add a
-                                      │                                     │ configurable soft penalty for
-                                      │                                     │ exceeding optional caps, allowing
-                                      │                                     │ the solver to relax the constraint
-                                      │                                     │ if needed.
-   constraints_credit_load.py         │ Hard minimum credit load            │ • Convert the minimum load into a
-                                      │ (total_credits ≥ min_load). May     │ soft objective (penalize
-                                      │ cause infeasibility for seniors     │ under‑load) while keeping the hard
-                                      │ with exemptions.                    │ maximum.• Keep the senior‑exemption
-                                      │                                     │ flag but lazily create the
-                                      │                                     │ auxiliary variables only when the
-                                      │                                     │ flag is true, reducing model size.
-   constraints_prerequisites.py       │ Enforces strict temporal ordering   │ • Allow re‑taking a prerequisite in
-                                      │ (y_u = 1 ⇒ x_v = 0 for courses      │ a later term to satisfy the
-                                      │ taken before their prereqs).        │ relation (y_u = 1 ⇒ (x_v = 0 ∨ y_v
-                                      │                                     │ = 1)), which improves feasibility
-                                      │                                     │ for students who missed a
-                                      │                                     │ prerequisite earlier.• Add a
-                                      │                                     │ configurable prereq‑relax option
-                                      │                                     │ for elective pathways.
-   constraints_continuity.py          │ Disallows gaps between semesters;   │ • Add a boolean allow_summer_gap
-                                      │ summer term is always prohibited.   │ per student or program to support
-                                      │                                     │ intentional summer breaks.•
-                                      │                                     │ Consider a minimum consecutive
-                                      │                                     │ semesters rule rather than a strict
-                                      │                                     │ “no gap” rule for more realistic
-                                      │                                     │ schedules.
-   constraints_cohort_schedule.py     │ Prevents enrollment in past         │ • Extend to auto‑enforce enrollment
-                                      │ cohort‑specific offerings; does not │ of mandatory cohort courses in
-                                      │ auto‑enroll mandatory cohort        │ their designated term (x ≥ 1 when
-                                      │ courses.                            │ the course is required).• Provide a
-                                      │                                     │ cohort_flexibility toggle that
-                                      │                                     │ relaxes the rule for transfer
-                                      │                                     │ students.
-   constraints_major_requirements.py  │ Checks total credits per major but  │ • Separate core vs elective credit
-   (if present)                       │ mixes elective and core counts.     │ counters and expose them as
-                                      │                                     │ independent objectives.
-   constraints_senior_exemption.py    │ Creates exemption variables only    │ • Move this logic into a dedicated
-                                      │ when senior flag is true.           │ helper that returns a conditional
-                                      │                                     │ variable; this reduces duplicated
-                                      │                                     │ code across modules.
-   constraints_time_conflicts.py      │ Simple binary conflict (x_i + x_j ≤ │ • Add soft conflict penalties to
-                                      │ 1).                                 │ allow the solver to break a
-                                      │                                     │ low‑impact conflict when the
-                                      │                                     │ problem is otherwise unsatisfiable.
-   constraints_program_rules.py       │ Encodes program‑specific rules as   │ • Consider a rule priority field;
-                                      │ hard constraints.                   │ higher‑priority rules stay hard,
-                                      │                                     │ lower‑priority become soft
-                                      │                                     │ objectives, giving the solver
-                                      │                                     │ flexibility.
-  ──────
-  ### Performance & Maintenance Tips
+```text
+ComputationalThinking_Group3/
+│
+├── run_planner.py              # 🚀 Điểm chạy chính (Module 3: 8-Bitmask + Module 4: Solver & Fallback)
+├── README.md                   # Giới thiệu & hướng dẫn dự án
+├── .gitignore
+│
+├── constraints_engine/         # 🧠 [CORE ENGINE]
+│   ├── constraints/            # Các ràng buộc toán học độc lập (Bitmask)
+│   ├── flags.py                # Định nghĩa cờ nhị phân ConstraintBit
+│   ├── preprocessor.py         # Tiền xử lý dữ liệu sang Siêu đồ thị H = (V, E, W, O, K, P, d)
+│   ├── objective.py            # Hàm mục tiêu phân tầng 3 lớp (Tiến độ -> Cân bằng -> Phá vỡ đối xứng)
+│   ├── solver.py               # Solver CP-SAT & Cơ chế Fallback Relaxation 9 tầng (Module 4)
+│   ├── conflict_analyzer.py    # Tầng phân tích xung đột (Fast Pre-Check & Ghim môn)
+│   ├── exporter.py             # Xuất lộ trình ra JSON
+│   └── CONSTRAINTS_ARCHITECTURE.md # Thuyết minh kiến trúc toán học chi tiết
+│
+├── mvp/                        # 📦 [DATA PIPELINE]
+│   ├── schema.py               # Định nghĩa dataclass: Course, Group, SolverConfig, SolverOutput, EquivalentGroup
+│   ├── convert_data.py         # Trích xuất và chuẩn hóa CTĐT & Kế hoạch mở môn
+│   ├── ctdt_test_cn_cntt.json  # Khung chương trình đào tạo 8 nhóm CNTT (118 tín chỉ)
+│   ├── ke_hoach_mo_hp.json     # Lịch mở học phần theo kỳ và khóa
+│   ├── dependencies.json       # Tập hợp các cạnh quan hệ tiên quyết
+│   └── equivalent_courses.json # Danh mục quy chuẩn học phần tương đương
+│
+├── Data/                       # 📊 [RAW DATA & PARSER]
+│   ├── Ke_hoach_mo_hoc_phan_CLC_TCTA.xlsx # File Excel gốc từ nhà trường
+│   ├── parsing_excel_to_json.py           # Module parser tự động chuyển Excel sang JSON
+│   └── courses.json                       # Danh mục toàn bộ môn học trích xuất
+│
+├── demo_poc/                   # 🔬 [TOY MODEL PoC]
+│   ├── main.py                 # Demo thu nhỏ 9 môn: Duyệt Kahn Topo Sort + CP-SAT + Tự sinh giải thích
+│   ├── solver_engine.py        # Solver Engine độc lập cho PoC
+│   ├── test_solver_fallback.py # Unit test kiểm chứng Solver & Fallback
+│   └── README.md               # Thuyết minh phương pháp luận mô hình thu nhỏ
+│
+├── utils/                      # 🛠️ [TOOLS]
+│   └── studied_data.py         # Script trích xuất kết quả học phần tự động từ Portal HCMUS (Playwright)
+│
+├── docs/                       # 📑 [TÀI LIỆU & BÁO CÁO]
+│   ├── TASK_SPEC_NGOC.md       # Đặc tả kỹ thuật các nhiệm vụ của Ngọc
+│   ├── EQUIVALENT_COURSES_SPEC.md # Đặc tả toán học học phần tương đương
+│   ├── BAO_CAO_TUAN_NGOC.md    # Kịch bản thuyết trình & luận cứ học thuật
+│   ├── BAO_CAO_TUAN_NGOC.docx  # Bản tài liệu định dạng Word
+│   ├── CT_Motivation.pptx      # Slide thuyết trình đồ án
+│   ├── SO_SANH_SOLVERS.docx    # Báo cáo so sánh các Solver quốc tế
+│   ├── so_sanh_solvers.html    # Trang web trực quan so sánh solver & chứng cứ MiniZinc
+│   ├── CTDT_TCTA_Khoa-2025-1-ocr.pdf
+│   ├── TCTA_CSC10014-ComputationalThinking-DC-HK1.2526.docx
+│   ├── Bang_Kiem_Tra_Hop_Le.csv
+│   └── images/                 # Hình ảnh dẫn chứng bài báo, huy chương MiniZinc
+│
+├── poc_experiments/            # 🧪 [KHO LƯU TRỮ DEMO & THỬ NGHIỆM CŨ]
+│   ├── demo_poc.py             # PoC thử nghiệm ban đầu
+│   ├── demo_poc_small.py
+│   ├── demo_poc_complete.py
+│   ├── demo_cpsat.py
+│   ├── simple_poc_cpsat.py
+│   ├── demo_recommend_4_of_10.py
+│   ├── analyze_curriculum.py
+│   ├── convert_tcta_to_dataset.py
+│   └── courses_detail.json
+│
+└── Resource-Constrained-Project-Scheduling-Problem-with-Selection-Modulo-Time-Windows---RCPSP-SMTW/
+                                # 🌐 [WEB APP FULLSTACK] Bản mở rộng Web (FastAPI + React)
+```
 
-  1. Lazy Variable Creation – many modules allocate auxiliary variables (e.g., senior exemption) even when not
-  needed. Guard their creation with a simple if check on the relevant flag.
-  2. Unified Logging – standardize debug output via a small logger wrapper; this removes duplicated print
-  statements and makes it easier to toggle verbosity.
-  3. Unit Tests – add a test suite per constraint module (using OR‑Tools’ CpSolverStatus checks) to guard against
-  regression when new soft penalties are introduced.
-  4. Documentation Sync – keep CONSTRAINTS_ARCHITECTURE.md in sync with code changes; consider generating a
-  Markdown table automatically from the module registry (e.g., via a small script).
-  5. Parameterization – expose common thresholds (min/max credits, soft penalty weights) via a single
-  configuration file (config.yaml) rather than hard‑coding them in each module.
-  ──────
-  ### Quick “Next‑Steps” Checklist
+---
 
-  [x] Add O_must handling in constraints_offering.py.
-  [x] Convert minimum credit load to a soft objective in constraints_credit_load.py.
-  [x] Relax prerequisite ordering as described.
-  [x] Provide a allow_summer_gap flag in constraints_continuity.py.
-  [x] Auto‑enforce mandatory cohort courses in constraints_cohort_schedule.py.
-  [x] Refactor senior‑exemption logic into a shared helper.
-  [x] Implement soft‑conflict penalties in constraints_time_conflicts.py.
-  [x] Update CONSTRAINTS_ARCHITECTURE.md to reflect these changes.
+## ⚡ HƯỚNG DẪN CHẠY THỬ NHANH
 
-  If any of these items need implementation now, let me know which ones you’d like me to code. Otherwise, feel
-  free to ask for deeper detail on any particular module.
+### 1. Kích hoạt môi trường và chạy Pipeline chính (Khuyến nghị)
+```bash
+# Chạy bộ lập kế hoạch toàn diện (chạy cả Kịch bản tối ưu chuẩn và Kịch bản Fallback):
+.venv/bin/python3 run_planner.py
+```
+
+### 2. Chạy bản kiểm chứng thu nhỏ (Toy Model PoC 9 môn)
+```bash
+.venv/bin/python3 demo_poc/main.py
+```
+
+### 3. Chạy kiểm thử tự động (Unit Test) cho Solver & Fallback Engine
+```bash
+cd demo_poc && ../.venv/bin/python3 test_solver_fallback.py
+```

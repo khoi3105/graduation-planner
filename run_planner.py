@@ -34,6 +34,7 @@ from constraints_engine import (
     ConstraintBit,
     diagnose_infeasibility,
     export_schedule_to_json,
+    load_equivalent_courses,
 )
 from mvp.schema import SolverConfig
 from mvp.convert_data import load_curriculum_and_offerings
@@ -105,6 +106,22 @@ def print_schedule(schedule, title="LỘ TRÌNH HỌC TẬP"):
         else:
             print("   (Không có môn học)")
         print()
+
+
+def selected_courses(output, config) -> set:
+    """Tập môn đã học (đã đỗ trước đó + được xếp trong lộ trình) để kiểm chứng ràng buộc."""
+    scheduled = {c.course_id for term in output.schedule for c in term.courses}
+    return set(config.completed_courses) | scheduled
+
+
+def course_term_map(output) -> dict:
+    """Ánh xạ mã môn -> học kỳ được xếp (đánh số từ 1)."""
+    return {c.course_id: term.term for term in output.schedule for c in term.courses}
+
+
+def check(label: str, condition: bool):
+    """In kết quả một phép kiểm chứng PASS/FAIL."""
+    print(f"   [{'PASS' if condition else 'FAIL'}] {label}")
 
 
 def print_group_credit_summary(schedule, completed_courses, groups=None):
@@ -374,6 +391,7 @@ def run_scenario_2(groups, courses):
     """
     print_banner("KỊCH BẢN 2: DEMO MODULE 4 (KHI SINH VIÊN BỊ INFEASIBLE DO SIẾT TRẦN 8 TC)")
     print("Mô phỏng: Sinh viên đăng ký tối đa 8 TC/kỳ (không đủ tải cho CTĐT 118 TC trong 12 kỳ)")
+    print("ConflictAnalysisLayer: Giai đoạn 1 (Fast Pre-Check) phát hiện ngay -> Giai đoạn 2 sinh lộ trình cứu nguy")
 
     config_tight = SolverConfig(
         min_credits_per_term=4,
@@ -506,6 +524,100 @@ def main():
 
     if should_run_scenario_2:
         run_scenario_2(groups, courses)
+
+    # =========================================================================
+    # KỊCH BẢN 3: HỌC PHẦN TƯƠNG ĐƯƠNG (EQUIVALENCE MAPPING - NHIỆM VỤ 1)
+    # =========================================================================
+    print_banner("KỊCH BẢN 3: HỌC PHẦN TƯƠNG ĐƯƠNG (SOS1 + QUY ĐỔI TÍN CHỈ VÀO NHÓM ĐÍCH)")
+    equivalent_groups = load_equivalent_courses()
+    print(f"Đã nạp {len(equivalent_groups)} nhóm tương đương từ mvp/equivalent_courses.json")
+    print("Sinh viên đã đỗ: MTH00001 (Giải tích 1 - mã cũ, ngoài danh mục) và CSC16004 (Thị giác máy tính)")
+
+    config_eq = SolverConfig(
+        min_credits_per_term=10,
+        max_credits_per_term=20,
+        max_terms=12,
+        completed_courses=["MTH00001", "CSC16004"],
+        equivalent_groups=equivalent_groups,
+    )
+    output_eq = solve_academic_plan(
+        config=config_eq, constraint_mask="11111111",
+        num_terms=12, terms_per_year=3, time_limit_seconds=15.0, auto_fallback=True
+    )
+    print(f"[+] Trạng thái Solver : {output_eq.status}")
+    if output_eq.status in ("OPTIMAL", "FEASIBLE"):
+        chosen = selected_courses(output_eq, config_eq)
+        for eg in equivalent_groups:
+            check(f"{eg.equivalent_id}: học tối đa 1 môn trong nhóm {eg.courses}",
+                  sum(1 for c in eg.courses if c in chosen) <= 1)
+        scheduled_ids = {c.course_id for term in output_eq.schedule for c in term.courses}
+        check("MTH00005 (tương đương MTH00001 đã đỗ) KHÔNG bị xếp lại", "MTH00005" not in scheduled_ids)
+        check("CSC16107 (tương đương CSC16004 đã đỗ) KHÔNG bị xếp lại", "CSC16107" not in scheduled_ids)
+    elif output_eq.error_message:
+        print(output_eq.error_message)
+
+    # =========================================================================
+    # KỊCH BẢN 4: SINH VIÊN GHIM MÔN HỢP LỆ (PINNED COURSES - NHIỆM VỤ 2)
+    # =========================================================================
+    print_banner("KỊCH BẢN 4: SINH VIÊN GHIM MÔN CSC14003 (CƠ SỞ AI) VÀO KỲ 3")
+    config_pin = SolverConfig(
+        min_credits_per_term=10, max_credits_per_term=20, max_terms=12,
+        pinned_courses={"CSC14003": 3},
+    )
+    output_pin = solve_academic_plan(
+        config=config_pin, constraint_mask="11111111",
+        num_terms=12, terms_per_year=3, time_limit_seconds=15.0, auto_fallback=True
+    )
+    print(f"[+] Trạng thái Solver : {output_pin.status}")
+    if output_pin.status in ("OPTIMAL", "FEASIBLE"):
+        check("CSC14003 được xếp đúng Kỳ 3", course_term_map(output_pin).get("CSC14003") == 3)
+        print_schedule(output_pin.schedule, "LỘ TRÌNH VỚI MÔN GHIM")
+    elif output_pin.error_message:
+        print(output_pin.error_message)
+
+    # =========================================================================
+    # KỊCH BẢN 5: GHIM XUNG ĐỘT TIÊN QUYẾT -> POST-SOLVE FALLBACK (NHIỆM VỤ 2 + 3)
+    # =========================================================================
+    print_banner("KỊCH BẢN 5: GHIM CSC14003 VÀO KỲ 2 (CHƯA KỊP HỌC XONG CHUỖI TIÊN QUYẾT)")
+    print("Trường có mở lớp CSC14003 ở Kỳ 2 nên vượt qua Pre-Check; CP-SAT trả INFEASIBLE do tiên quyết")
+    config_bad_pin = SolverConfig(
+        min_credits_per_term=10, max_credits_per_term=20, max_terms=12,
+        pinned_courses={"CSC14003": 2},
+    )
+    output_bad_pin = solve_academic_plan(
+        config=config_bad_pin, constraint_mask="11111111",
+        num_terms=12, terms_per_year=3, time_limit_seconds=15.0, auto_fallback=True
+    )
+    print(f"[-] Trạng thái giải ban đầu: {output_bad_pin.status}")
+    if output_bad_pin.error_message:
+        print(output_bad_pin.error_message)
+    if output_bad_pin.schedule:
+        print_schedule(output_bad_pin.schedule, "LỘ TRÌNH CỨU NGUY (ĐÃ GỠ GHIM GÂY XUNG ĐỘT)")
+
+    # =========================================================================
+    # KỊCH BẢN 6: FAST PRE-CHECK CHẶN NGAY - KHÔNG GỌI CP-SAT (NHIỆM VỤ 3, GIAI ĐOẠN 1)
+    # =========================================================================
+    print_banner("KỊCH BẢN 6: FAST PRE-CHECK (GIAI ĐOẠN 1) - BÁO LỖI NGHIỆP VỤ TỨC THÌ")
+    print("6a) Chỉ có 3 học kỳ: thiếu dung lượng tín chỉ, quá tải kỳ, chuỗi tiên quyết dài hơn 3 kỳ")
+    t0 = time.perf_counter()
+    output_pre = solve_academic_plan(
+        config=SolverConfig(min_credits_per_term=10, max_credits_per_term=20, max_terms=3),
+        constraint_mask="11111111", num_terms=3, terms_per_year=3,
+        time_limit_seconds=15.0, auto_fallback=False, pre_check=True
+    )
+    print(f"[+] Phản hồi sau {time.perf_counter() - t0:.2f}s (không chạy CP-SAT): {output_pre.status}")
+    print(output_pre.error_message)
+
+    print("6b) Ghim sai: môn không tồn tại và môn bị đóng lớp ở kỳ ghim")
+    output_invalid_pin = solve_academic_plan(
+        config=SolverConfig(
+            min_credits_per_term=10, max_credits_per_term=20, max_terms=12,
+            pinned_courses={"CSC14003": 1, "XYZ99999": 2},
+        ),
+        constraint_mask="11111111", num_terms=12, terms_per_year=3,
+        time_limit_seconds=15.0, auto_fallback=True
+    )
+    print(output_invalid_pin.error_message)
 
 
 if __name__ == "__main__":

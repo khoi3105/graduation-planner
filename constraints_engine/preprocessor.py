@@ -11,6 +11,7 @@ Hiện thực hóa toàn diện cấu trúc toán học theo MATHEMATICAL_FORMUL
 
 import os
 import sys
+import json
 from pathlib import Path
 from collections import defaultdict, deque
 from typing import List, Dict, Tuple, Optional, Any, Union
@@ -26,12 +27,13 @@ if str(_mvp_dir) not in sys.path:
     sys.path.insert(0, str(_mvp_dir))
 
 try:
-    from schema import Group, Course, SolverConfig, ScheduledCourse, TermSchedule, SolverOutput
+    from schema import Group, Course, SolverConfig, ScheduledCourse, TermSchedule, SolverOutput, EquivalentGroup
     from convert_data import load_curriculum_and_offerings
 except ImportError:
     Group = Any
     Course = Any
     SolverConfig = Any
+    EquivalentGroup = Any
     load_curriculum_and_offerings = None
 
 
@@ -651,6 +653,139 @@ def extract_mutually_exclusive_groups(
 
 
 # =============================================================================
+# 7b. HỌC PHẦN TƯƠNG ĐƯƠNG (EQUIVALENCE MAPPING - NHIỆM VỤ 1)
+# =============================================================================
+def load_equivalent_courses(json_path: Optional[Union[str, Path]] = None) -> List[Any]:
+    """
+    Nạp danh sách nhóm học phần tương đương từ file JSON (mặc định: mvp/equivalent_courses.json).
+
+    Mỗi phần tử JSON có dạng:
+      {"equivalent_id", "name", "target_group", "credits", "courses": [...], "description"}
+
+    Returns:
+        List[EquivalentGroup] theo đúng thứ tự trong file.
+    """
+    path = Path(json_path) if json_path else (_mvp_dir / "equivalent_courses.json")
+    if not path.exists():
+        raise FileNotFoundError(f"Không tìm thấy file học phần tương đương: {path}")
+
+    with open(path, "r", encoding="utf-8") as f:
+        raw_items = json.load(f)
+
+    groups = []
+    for item in raw_items:
+        groups.append(EquivalentGroup(
+            equivalent_id=item["equivalent_id"],
+            name=item.get("name", ""),
+            target_group=item["target_group"],
+            credits=int(item.get("credits", 0)),
+            courses=list(item.get("courses", [])),
+            description=item.get("description", ""),
+        ))
+    return groups
+
+
+def apply_equivalent_credit_transfer(
+    equivalent_groups: List[Any],
+    completed_courses: List[str],
+    course_to_id: Dict[str, int],
+    M_must: np.ndarray,
+) -> Tuple[List[str], List[str]]:
+    """
+    Quy đổi môn ĐÃ ĐỖ nằm NGOÀI danh mục hiện hành sang môn tương đương trong danh mục
+    (ví dụ: sinh viên đã đỗ MTH00001 - mã cũ - thì Vi tích phân 1 (MTH00005) được xem là đã hoàn thành).
+
+    Quy tắc: nếu nhóm có môn đã đỗ nằm ngoài danh mục và chưa có môn nào trong danh mục
+    được đỗ, chọn 1 môn đại diện trong danh mục (ưu tiên môn bắt buộc) và coi như đã hoàn thành.
+
+    Returns:
+        (extra_completed, notes): danh sách mã môn trong danh mục được coi là đã đỗ thêm
+        và ghi chú giải thích.
+    """
+    done = set(completed_courses)
+    extra: List[str] = []
+    notes: List[str] = []
+
+    for eg in equivalent_groups:
+        done_outside = [c for c in eg.courses if c in done and c not in course_to_id]
+        catalog_members = [c for c in eg.courses if c in course_to_id]
+        if not done_outside or not catalog_members:
+            continue
+        if any(c in done for c in catalog_members):
+            continue  # Đã có môn trong danh mục được đỗ -> không cần quy đổi thêm
+
+        representative = next(
+            (c for c in catalog_members if M_must[:, course_to_id[c]].any()),
+            catalog_members[0],
+        )
+        extra.append(representative)
+        notes.append(
+            f"[{eg.equivalent_id}] Môn đã đỗ {done_outside} (ngoài danh mục) được quy đổi thành "
+            f"hoàn thành môn {representative}."
+        )
+    return extra, notes
+
+
+def build_equivalent_index_groups(
+    equivalent_groups: List[Any],
+    course_to_id: Dict[str, int],
+    group_to_id: Dict[str, int],
+    P: np.ndarray,
+    M_must: np.ndarray,
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """
+    Ánh xạ các nhóm tương đương sang chỉ số (index) trong đồ thị môn học.
+
+    Mỗi phần tử trả về là dict:
+      {"equivalent_id": str, "target_group": str, "target_g": int,
+       "members": List[int]   # chỉ số các môn thuộc nhóm VÀ có trong danh mục hiện hành,
+       "credits": int}
+
+    Nhóm bị loại (kèm cảnh báo) nếu:
+      - target_group không tồn tại trong CTĐT;
+      - có >= 2 môn trong nhóm đã đỗ (không thể áp SOS1);
+      - có >= 2 môn trong nhóm cùng là môn BẮT BUỘC (mâu thuẫn với loại trừ).
+    """
+    index_groups: List[Dict[str, Any]] = []
+    warnings: List[str] = []
+
+    for eg in equivalent_groups:
+        members: List[int] = []
+        for cid in eg.courses:
+            if cid in course_to_id and course_to_id[cid] not in members:
+                members.append(course_to_id[cid])
+
+        target_g = group_to_id.get(eg.target_group)
+        if target_g is None:
+            warnings.append(
+                f"[{eg.equivalent_id}] Bỏ qua: target_group '{eg.target_group}' không tồn tại trong CTĐT."
+            )
+            continue
+
+        if sum(1 for i in members if P[i] == 1) > 1:
+            warnings.append(
+                f"[{eg.equivalent_id}] Bỏ qua loại trừ: có nhiều hơn 1 môn trong nhóm đã đỗ."
+            )
+            continue
+
+        if sum(1 for i in members if M_must[:, i].any()) > 1:
+            warnings.append(
+                f"[{eg.equivalent_id}] Bỏ qua loại trừ: nhiều môn trong nhóm cùng là môn bắt buộc của CTĐT."
+            )
+            continue
+
+        index_groups.append({
+            "equivalent_id": eg.equivalent_id,
+            "target_group": eg.target_group,
+            "target_g": target_g,
+            "members": members,
+            "credits": int(eg.credits),
+        })
+
+    return index_groups, warnings
+
+
+# =============================================================================
 # 8. PIPELINE HỢP NHẤT TOÀN DIỆN (UNIFIED HYPERGRAPH PIPELINE)
 # =============================================================================
 def prepare_academic_data(
@@ -659,12 +794,19 @@ def prepare_academic_data(
     config: Optional[Any] = None,
     num_terms: int = 12,
     terms_per_year: int = 3,
+    equivalent_groups: Optional[List[Any]] = None,
     **extra_data
 ) -> Dict[str, Any]:
     """
     Xây dựng toàn bộ Siêu đồ thị H = (V, E_{prereq}, W, O, K, P, d)
     và các cấu trúc toán học theo MATHEMATICAL_FORMULATION.md.
     Mọi tham số mở rộng qua extra_data sẽ được tích hợp vào bundle.
+
+    Mở rộng (Nhiệm vụ 1 & 2):
+      - equivalent_groups: nhóm học phần tương đương (mặc định lấy từ config.equivalent_groups;
+        rỗng = không áp dụng quy đổi). Bundle bổ sung "equivalent_groups",
+        "equivalent_index_groups", "equivalent_notes".
+      - pinned_courses: lấy từ config.pinned_courses -> bundle["pinned_courses"].
     """
     if groups is None or courses is None:
         groups, courses = load_raw_mvp_data()
@@ -727,9 +869,22 @@ def prepare_academic_data(
     M_must, E_opt, REQ = build_curriculum_matrices(groups, courses, course_to_id, group_to_id)
 
     cohort = extra_data.get("cohort", getattr(config, "cohort", 2025))
-    completed = extra_data.get("completed_courses") or getattr(config, "completed_courses", [])
+    raw_completed = extra_data.get("completed_courses") or getattr(config, "completed_courses", [])
+    if isinstance(raw_completed, dict):
+        completed_list = list(raw_completed.keys())
+    else:
+        completed_list = list(raw_completed or [])
+
+    # Học phần tương đương: quy đổi môn đã đỗ ngoài danh mục -> môn tương đương trong danh mục
+    if equivalent_groups is None:
+        equivalent_groups = list(getattr(config, "equivalent_groups", []) or [])
+    transferred, transfer_notes = apply_equivalent_credit_transfer(
+        equivalent_groups, completed_list, course_to_id, M_must
+    )
+
+    full_completed_list = completed_list + transferred
     P, completed_term_map, current_term = parse_completed_courses(
-        completed_input=completed,
+        completed_input=full_completed_list,
         course_to_id=course_to_id,
         courses_list=courses,
         cohort=cohort,
@@ -743,7 +898,13 @@ def prepare_academic_data(
         if 0 <= t_idx < Ns:
             O[cid_idx, t_idx] = 1
 
-    _, delta_REQ = build_student_status_and_delta(completed, course_to_id, W, M_must, E_opt, REQ)
+    _, delta_REQ = build_student_status_and_delta(full_completed_list, course_to_id, W, M_must, E_opt, REQ)
+    equivalent_index_groups, equivalent_warnings = build_equivalent_index_groups(
+        equivalent_groups, course_to_id, group_to_id, P, M_must
+    )
+
+    # Môn sinh viên tự ghim: {mã_môn: kỳ (từ 1)}
+    pinned_courses = dict(getattr(config, "pinned_courses", {}) or {})
 
     dag_edges, G, d = parse_prerequisites_dag(courses, course_to_id)
     exclusive_groups = extract_mutually_exclusive_groups(groups, courses, course_to_id)
@@ -795,6 +956,10 @@ def prepare_academic_data(
         "d": d,
         "exclusive_groups": exclusive_groups,
         "terms_per_year": terms_per_year,
+        "equivalent_groups": equivalent_groups,
+        "equivalent_index_groups": equivalent_index_groups,
+        "equivalent_notes": transfer_notes + equivalent_warnings,
+        "pinned_courses": pinned_courses,
     }
     bundle.update(extra_data)
     return bundle
