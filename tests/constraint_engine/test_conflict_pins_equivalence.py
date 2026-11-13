@@ -216,17 +216,41 @@ def test_auto_fallback_merges_pre_check_findings_into_the_diagnosis():
 # --- Equivalent courses -----------------------------------------------------
 
 def test_equivalent_catalogue_is_well_formed():
-    groups, _ = load_raw_mvp_data()
+    groups, courses = load_raw_mvp_data()
     group_ids = {group.id for group in groups}
+    catalogue = {course.id for course in courses}
 
     equivalents = load_equivalent_courses()
 
-    assert equivalents
+    assert len(equivalents) == 140
     assert len({eq.equivalent_id for eq in equivalents}) == len(equivalents)
     for eq in equivalents:
-        assert len(set(eq.courses)) >= 2, eq.equivalent_id
+        assert len(set(eq.courses)) == len(eq.courses) >= 2, eq.equivalent_id
         assert eq.credits > 0, eq.equivalent_id
-        assert eq.target_group in group_ids, eq.equivalent_id
+        assert eq.target_group is None or eq.target_group in group_ids, eq.equivalent_id
+        # The official list only maps old codes to new ones: two courses of the
+        # current curriculum must never be declared interchangeable.
+        assert len(catalogue & set(eq.courses)) <= 1, eq.equivalent_id
+
+
+def test_equivalent_catalogue_matches_official_rows():
+    by_id = {eq.equivalent_id: eq for eq in load_equivalent_courses()}
+
+    assert by_id["EQ_008"].courses == ["MTH00005", "MTH00003", "TTH026"]
+    assert by_id["EQ_036"].courses == ["CSC14003", "CTT303"]
+    assert by_id["EQ_052"].courses == ["CSC15001", "CSC11101", "CTT621"]
+    assert by_id["EQ_141"].courses == ["CSC16109", "CTT481"]
+    assert "EQ_013" not in by_id
+
+
+def test_equivalent_group_without_target_uses_the_group_of_its_catalogue_course():
+    groups, courses, _ = _electives()
+    auto = EquivalentGroup("EQ_AUTO", "auto", None, 3, ["E1", "E2"])
+
+    bundle = _bundle(groups, courses,
+                     _config(max_credits=9, max_terms=1, equivalent_groups=[auto]))
+
+    assert [eq["target_group"] for eq in bundle["equivalent_index_groups"]] == ["G_TC"]
 
 
 def test_at_most_one_course_of_an_equivalent_group_is_selected():
@@ -300,14 +324,30 @@ def test_passed_old_code_counts_as_its_equivalent_required_course():
     assert set(_terms(output)) == {"C1", "C2"}
 
 
-def test_passed_old_calculus_code_keeps_the_real_curriculum_solvable():
+@pytest.mark.parametrize(
+    ("old_code", "current_code"),
+    [("MTH00003", "MTH00005"), ("TTH026", "MTH00005"), ("CTT303", "CSC14003")],
+)
+def test_passed_old_code_counts_as_the_current_course_in_the_real_curriculum(
+        old_code, current_code):
     groups, courses = load_raw_mvp_data()
     config = SolverConfig(min_credits_per_term=0, max_credits_per_term=24, max_terms=12,
-                          completed_courses=["MTH00001"],
+                          completed_courses=[old_code],
                           equivalent_groups=load_equivalent_courses())
 
     bundle = prepare_academic_data(groups=groups, courses=courses, config=config)
 
-    assert "MTH00001" not in bundle["course_to_id"]
-    assert bundle["P"][bundle["course_to_id"]["MTH00005"]] == 1
-    assert any("MTH00001" in note for note in bundle["equivalent_notes"])
+    assert old_code not in bundle["course_to_id"]
+    assert bundle["P"][bundle["course_to_id"][current_code]] == 1
+    assert any(old_code in note for note in bundle["equivalent_notes"])
+
+
+def test_real_curriculum_stays_solvable_with_the_official_equivalences():
+    groups, courses = load_raw_mvp_data()
+    config = SolverConfig(min_credits_per_term=0, max_credits_per_term=24, max_terms=12,
+                          completed_courses=["MTH00003"],
+                          equivalent_groups=load_equivalent_courses())
+
+    output = solve_sample(groups, courses, config, mask="11111111")
+
+    assert output.status in SOLVED
