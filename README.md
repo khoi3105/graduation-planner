@@ -50,27 +50,7 @@ ComputationalThinking_Group3/
 │
 ├── docs/                       # 📑 [TÀI LIỆU & BÁO CÁO]
 │   ├── TASK_SPEC_NGOC.md       # Đặc tả kỹ thuật các nhiệm vụ của Ngọc
-│   ├── EQUIVALENT_COURSES_SPEC.md # Đặc tả toán học học phần tương đương
-│   ├── BAO_CAO_TUAN_NGOC.md    # Kịch bản thuyết trình & luận cứ học thuật
-│   ├── BAO_CAO_TUAN_NGOC.docx  # Bản tài liệu định dạng Word
-│   ├── CT_Motivation.pptx      # Slide thuyết trình đồ án
-│   ├── SO_SANH_SOLVERS.docx    # Báo cáo so sánh các Solver quốc tế
-│   ├── so_sanh_solvers.html    # Trang web trực quan so sánh solver & chứng cứ MiniZinc
-│   ├── CTDT_TCTA_Khoa-2025-1-ocr.pdf
-│   ├── TCTA_CSC10014-ComputationalThinking-DC-HK1.2526.docx
-│   ├── Bang_Kiem_Tra_Hop_Le.csv
-│   └── images/                 # Hình ảnh dẫn chứng bài báo, huy chương MiniZinc
-│
-├── poc_experiments/            # 🧪 [KHO LƯU TRỮ DEMO & THỬ NGHIỆM CŨ]
-│   ├── demo_poc.py             # PoC thử nghiệm ban đầu
-│   ├── demo_poc_small.py
-│   ├── demo_poc_complete.py
-│   ├── demo_cpsat.py
-│   ├── simple_poc_cpsat.py
-│   ├── demo_recommend_4_of_10.py
-│   ├── analyze_curriculum.py
-│   ├── convert_tcta_to_dataset.py
-│   └── courses_detail.json
+│   └── EQUIVALENT_COURSES_SPEC.md # Đặc tả toán học học phần tương đương
 │
 └── Resource-Constrained-Project-Scheduling-Problem-with-Selection-Modulo-Time-Windows---RCPSP-SMTW/
                                 # 🌐 [WEB APP FULLSTACK] Bản mở rộng Web (FastAPI + React)
