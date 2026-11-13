@@ -97,7 +97,7 @@ Khi giảng viên hỏi: *"Trên thế giới có nhiều solver như Chuffed, G
 * **Số liệu ấn tượng:** Nghiên cứu chứng minh công nghệ Lazy Clause Generation (công nghệ lõi của CP-SAT) đã **đánh bại hoặc bằng kết quả tốt nhất thế giới trên 2.337 / 2.340 bài test chuẩn quốc tế PSPLib** (đạt tỷ lệ áp đảo **99.87%**), và giải quyết triệt để **573 bài toán lập lịch** mà trước đó cả thế giới chưa tìm ra nghiệm tối ưu!
 
 ### 💻 3. Bằng chứng Thực nghiệm "Người thật việc thật" trên dữ liệu 183 môn học Khoa CNTT - HCMUS
-* **Chạy lệnh:** Chạy `python3 demo_poc.py` ngay tại thư mục dự án.
+* **Chạy lệnh:** Chạy `python3 demo_poc/archive/demo_poc.py` từ thư mục gốc dự án.
 * **Kết quả đo đạc thực tế:** Dữ liệu 183 môn học, 130 ràng buộc tiên quyết. Kiểm tra đồ thị DAG hợp lệ 100%. Lập lịch 8 học kỳ đủ 140 tín chỉ. Thời gian giải chưa đầy **0.1 giây**, tốn chưa tới **35MB RAM**.
 
 ---
