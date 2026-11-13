@@ -9,6 +9,7 @@ Package này cung cấp toàn bộ các công cụ:
   - wrapper: Hàm wrapper duy nhất điều khiển bật/tắt bằng mã nhị phân
   - objective: Hàm mục tiêu 3 tầng phân tầng tuyến tính có giải hòa tie-breaker
   - solver: Trình điều phối và giải CP-SAT trả về SolverOutput
+  - conflict_analyzer: Tầng phân tích xung đột 2 giai đoạn (Fast Pre-Check + Fallback Relaxation)
 """
 
 from .flags import ConstraintBit, parse_mask
@@ -21,6 +22,7 @@ from .preprocessor import (
     build_student_status_and_delta,
     parse_prerequisites_dag,
     extract_mutually_exclusive_groups,
+    load_equivalent_courses,
     prepare_academic_data,
 )
 from .wrapper import (
@@ -44,6 +46,12 @@ from .exporter import (
     schedule_to_dict,
     schedule_to_json_str,
 )
+from .conflict_analyzer import (
+    ConflictAnalysisLayer,
+    fast_pre_check,
+    validate_pinned_courses,
+)
+)
 
 __all__ = [
     # Flags
@@ -58,6 +66,7 @@ __all__ = [
     "build_student_status_and_delta",
     "parse_prerequisites_dag",
     "extract_mutually_exclusive_groups",
+    "load_equivalent_courses",
     "prepare_academic_data",
     # Wrapper & Registry
     "apply_constraints_by_bitmask",
@@ -78,4 +87,8 @@ __all__ = [
     "export_schedule_to_json",
     "schedule_to_dict",
     "schedule_to_json_str",
+    # Conflict Analysis Layer (Nhiệm vụ 2 & 3)
+    "ConflictAnalysisLayer",
+    "fast_pre_check",
+    "validate_pinned_courses",
 ]

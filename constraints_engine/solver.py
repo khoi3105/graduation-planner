@@ -93,6 +93,7 @@ class RootCauseType(str, Enum):
     PREREQUISITE_LOCK = "PREREQUISITE_LOCK"            # Nghẽn chuỗi găng tiên quyết
     CURRICULUM_UNMET = "CURRICULUM_UNMET"              # Thiếu môn mở để đạt chỉ tiêu nhóm
     MUTUALLY_EXCLUSIVE_CONFLICT = "MUTUALLY_EXCLUSIVE_CONFLICT" # Xung đột môn thay thế
+    PINNED_COURSE_CONFLICT = "PINNED_COURSE_CONFLICT"  # Môn sinh viên ghim xung đột / không hợp lệ
     UNCERTAIN = "UNCERTAIN"                            # Chưa đủ căn cứ xác định duy nhất
     COMPLEX_CONFLICT = "COMPLEX_CONFLICT"              # Xung đột phức hợp nhiều ràng buộc
 
@@ -130,6 +131,10 @@ class DiagnosticReport:
     relaxation_history: List[RelaxationStep] = field(default_factory=list)
     fallback_output: Optional[SolverOutput] = None
     relaxed_mask: Optional[int] = None
+    # --- Mở rộng của ConflictAnalysisLayer (Nhiệm vụ 3), đều có giá trị mặc định -> tương thích ngược ---
+    phase: str = ""                                                   # Giai đoạn chẩn đoán (pre-check / post-solve)
+    pre_check_findings: List[str] = field(default_factory=list)      # Phát hiện của Fast Pre-Check (khi gộp báo cáo)
+    solver_skipped: bool = False                                      # True nếu CP-SAT chưa được gọi (bị chặn ở pre-check)
 
     def to_text_report(self) -> str:
         """Xuất báo cáo định dạng văn bản trực quan cho console hoặc log."""
@@ -137,6 +142,8 @@ class DiagnosticReport:
         lines.append("\n" + "!" * 75)
         lines.append(" [MODULE 4: BÁO CÁO CHẨN ĐOÁN INFEASIBLE & PHƯƠNG ÁN CỨU NGUY (FALLBACK)]")
         lines.append("!" * 75)
+        if self.phase:
+            lines.append(f"  * GIAI ĐOẠN CHẨN ĐOÁN     : {self.phase}")
         lines.append(f"  * NGUYÊN NHÂN CHÍNH      : {self.root_cause_title}")
         lines.append(f"  * GIẢI THÍCH CHI TIẾT     : {self.explanation}")
 
@@ -146,6 +153,11 @@ class DiagnosticReport:
             lines.append(f"  * LÝ DO NỚI LỎNG         : {self.relaxation_reason}")
         if self.diagnostic_limitations:
             lines.append(f"  * GIỚI HẠN CHẨN ĐOÁN     : {self.diagnostic_limitations}")
+
+        if self.pre_check_findings:
+            lines.append("  * PHÁT HIỆN CỦA FAST PRE-CHECK (trước khi giải):")
+            for f in self.pre_check_findings:
+                lines.append(f"      [!] {f}")
 
         if self.culprits:
             lines.append("  * DANH SÁCH YẾU TỐ GÂY NGHẼN:")
@@ -170,6 +182,11 @@ class DiagnosticReport:
             lines.append(f"      [+] Số học kỳ: {len(self.fallback_output.schedule)} kỳ | Tổng tích lũy: {total_cr} TC | Trần thực tế: {max_term_load} TC/kỳ")
             lines.append(f"      [+] Cấu hình nới lỏng áp dụng: {self.relaxed_condition}")
             lines.append("-" * 75)
+        elif self.solver_skipped:
+            lines.append("-" * 75)
+            lines.append("  [!] Bộ giải CP-SAT CHƯA được gọi: lỗi nghiệp vụ đã được phát hiện ngay ở Fast Pre-Check.")
+            lines.append("      Hãy áp dụng đề xuất ở trên hoặc bật auto_fallback để sinh lộ trình cứu nguy.")
+            lines.append("-" * 75)
         else:
             lines.append("-" * 75)
             lines.append("  [-] KHÔNG THỂ TỰ ĐỘNG TẠO LỘ TRÌNH FALLBACK KHẢ THI.")
@@ -184,6 +201,39 @@ class DiagnosticReport:
 # =============================================================================
 # 1. HÀM TỔNG HỢP MÔ HÌNH CP-SAT (MODEL BUILDER)
 # =============================================================================
+def _apply_pinned_courses(
+    model: cp_model.CpModel,
+    x: Dict[Tuple[int, int], cp_model.IntVar],
+    y: Dict[int, cp_model.IntVar],
+    data: Dict[str, Any],
+) -> List[str]:
+    """
+    Ép cứng các môn sinh viên ghim (data["pinned_courses"] = {mã_môn: kỳ đánh số từ 1}):
+        x[i, t] = 1  và  y[i] = 1   với t = kỳ - 1 (0-indexed)
+
+    Các ràng buộc khác (tiên quyết, tải tín chỉ, lịch mở môn, ...) vẫn được áp dụng đầy đủ nên nếu
+    việc ghim vi phạm chúng, mô hình sẽ INFEASIBLE và ConflictAnalysisLayer giải thích nguyên nhân.
+    Mã môn không tồn tại hoặc kỳ ngoài [1, Ns] bị bỏ qua tại đây (đã được validate_pinned_courses báo lỗi
+    trước khi giải).
+
+    Returns:
+        Danh sách mô tả các ghim đã áp dụng (ghép vào applied_rules).
+    """
+    pinned = data.get("pinned_courses") or {}
+    course_to_id = data["course_to_id"]
+    Ns = data["Ns"]
+
+    applied: List[str] = []
+    for course_id, term_num in pinned.items():
+        i = course_to_id.get(course_id)
+        t = int(term_num) - 1  # 0-indexed
+        if i is not None and 0 <= t < Ns:
+            model.Add(x[i, t] == 1)
+            model.Add(y[i] == 1)
+            applied.append(f"PIN: {course_id} -> Kỳ {int(term_num)}")
+    return applied
+
+
 def build_cpsat_academic_model(
     data: Dict[str, Any],
     constraint_mask: Union[int, str, ConstraintBit] = ConstraintBit.ALL_STRICT,
@@ -222,6 +272,9 @@ def build_cpsat_academic_model(
         registry=registry
     )
 
+    # 2b. Môn sinh viên ghim (Nhiệm vụ 2): ép cứng x[i, t] = 1, y[i] = 1
+    applied_rules.extend(_apply_pinned_courses(model, x, y, data))
+
     # 3. Hàm mục tiêu phân tầng tuyến tính theo MATHEMATICAL_FORMULATION.md
     build_hierarchical_objective(
         model=model,
@@ -247,6 +300,7 @@ def solve_academic_plan(
     time_limit_seconds: float = 15.0,
     num_workers: int = 4,
     auto_fallback: bool = False,
+    pre_check: Optional[bool] = None,
     **options
 ) -> SolverOutput:
     """
@@ -258,7 +312,16 @@ def solve_academic_plan(
       - Xử lý tường minh các trạng thái: OPTIMAL, FEASIBLE, INFEASIBLE, UNKNOWN, MODEL_INVALID.
       - Nếu INFEASIBLE và auto_fallback=True: tự động kích hoạt cơ chế Relaxation
         để trả về chẩn đoán nguyên nhân và phương án lịch học giải cứu.
+
+    ConflictAnalysisLayer (Nhiệm vụ 3):
+      - pre_check: bật Giai đoạn 1 (Fast Pre-Check) trước khi gọi CP-SAT. Mặc định (None) = bằng auto_fallback,
+        để các lần giải thử bên trong Fallback Relaxation không bị pre-check can thiệp.
+        Riêng môn ghim (config.pinned_courses) luôn được kiểm tra hợp lệ trước khi giải.
+      - Giai đoạn 2 (Post-Solve): khi INFEASIBLE và auto_fallback=True, ConflictAnalysisLayer.diagnose()
+        chẩn đoán môn ghim rồi kích hoạt Fallback Relaxation 9 tầng.
     """
+    from .conflict_analyzer import ConflictAnalysisLayer
+
     # 1. Tiền xử lý dữ liệu sang Siêu đồ thị H
     bundle = prepare_academic_data(
         groups=groups,
@@ -268,6 +331,33 @@ def solve_academic_plan(
         terms_per_year=terms_per_year,
         **options
     )
+
+    # 1b. GIAI ĐOẠN 1 - Fast Pre-Check (không tốn thời gian chạy CP-SAT)
+    layer = ConflictAnalysisLayer(num_workers=num_workers, time_limit_per_trial=min(time_limit_seconds, 6.0))
+    run_pre_check = auto_fallback if pre_check is None else pre_check
+    if run_pre_check:
+        pre_report = layer.pre_check(bundle, constraint_mask)
+    elif bundle.get("pinned_courses"):
+        pre_report = layer.pins_only_check(bundle)
+    else:
+        pre_report = None
+
+    if pre_report is not None:
+        report = pre_report
+        if auto_fallback:
+            # Pre-check đã chắc chắn vô nghiệm: bỏ qua lần giải CP-SAT nguyên bản, sinh luôn lộ trình cứu nguy
+            report = layer.rescue_after_pre_check(
+                pre_report, groups, courses, config,
+                num_terms=num_terms, terms_per_year=terms_per_year, **options
+            )
+        fb = report.fallback_output
+        return SolverOutput(
+            status="INFEASIBLE",
+            schedule=fb.schedule if (fb and fb.schedule) else [],
+            unselected_courses=fb.unselected_courses if fb else list(bundle["id_to_course"].values()),
+            error_message=report.to_text_report(),
+            diagnostic_report=report,
+        )
 
     # 2. Xây dựng mô hình CP-SAT
     model, x, y, applied_rules = build_cpsat_academic_model(
@@ -338,14 +428,13 @@ def solve_academic_plan(
     # 4.2. Trường hợp vô nghiệm (INFEASIBLE)
     elif status_code == cp_model.INFEASIBLE:
         if auto_fallback:
-            diag = diagnose_and_relax(
+            # GIAI ĐOẠN 2 - Post-Solve: chẩn đoán môn ghim + Fallback Relaxation 9 tầng
+            diag = layer.diagnose(
                 groups=groups,
                 courses=courses,
                 config=config,
                 num_terms=num_terms,
                 terms_per_year=terms_per_year,
-                num_workers=num_workers,
-                time_limit_per_trial=min(time_limit_seconds, 6.0),
                 **options
             )
             fallback_sched = diag.fallback_output.schedule if (diag.fallback_output and diag.fallback_output.schedule) else []

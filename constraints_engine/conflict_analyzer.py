@@ -1,0 +1,674 @@
+#!/usr/bin/env python3
+"""
+TẦNG PHÂN TÍCH XUNG ĐỘT TOÀN DIỆN (CONFLICT ANALYSIS LAYER)
+File: ComputationalThinking_Group3/constraints_engine/conflict_analyzer.py
+Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
+Thành viên phụ trách: Ngọc (Module 4 - Nhiệm vụ 2 & 3)
+
+Thống nhất quy trình chẩn đoán xung đột thành 2 giai đoạn:
+
+  GIAI ĐOẠN 1 - FAST PRE-CHECK (trước khi gọi CP-SAT, độ phức tạp ~ O(Nc * Ns + |E|)):
+    Kiểm tra nhanh các điều kiện CẦN (necessary conditions). Nếu vi phạm thì bài toán chắc chắn
+    vô nghiệm và báo lỗi nghiệp vụ ngay, không tốn thời gian chạy CP-SAT:
+      * Check 0 (Môn ghim)     : môn ghim không tồn tại / kỳ ngoài [1, Ns] / trường đóng lớp / đã đỗ.
+      * Check 1 (Dung lượng)   : Tổng tín chỉ cần học > sum_t C_max(t)  (= Ns * C_max).
+      * Check 2 (Quá tải kỳ t) : Tổng TC các môn BẮT BUỘC chỉ mở duy nhất ở kỳ t > C_max.
+      * Check 3 (Đường găng)   : Chuỗi tiên quyết (DAG) của các môn buộc phải học dài hơn Ns kỳ.
+
+  GIAI ĐOẠN 2 - POST-SOLVE FALLBACK RELAXATION (khi CP-SAT trả về INFEASIBLE):
+      * Tầng P: kiểm tra riêng các môn sinh viên ghim (bỏ ghim -> có nghiệm không? môn nào gây lỗi?).
+      * Tầng 0..9: gọi cơ chế Fallback Relaxation 9 tầng sẵn có (solver.diagnose_and_relax).
+
+Lưu ý: Pre-check tôn trọng bitmask ràng buộc - mỗi check chỉ chạy khi các bit nó dựa vào đang bật,
+để không báo sai khi chính hàm fallback tắt bớt ràng buộc.
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+from typing import Any, Dict, List, Optional, Tuple, Union
+
+import networkx as nx
+import numpy as np
+
+from .flags import ConstraintBit, parse_mask
+from .solver import (
+    DiagnosticReport,
+    RelaxationStep,
+    RootCauseType,
+    diagnose_and_relax,
+    solve_academic_plan,
+)
+
+PHASE_PRE_CHECK = "GIAI ĐOẠN 1 - FAST PRE-CHECK (chưa gọi CP-SAT)"
+PHASE_POST_SOLVE = "GIAI ĐOẠN 2 - POST-SOLVE FALLBACK RELAXATION"
+PHASE_BOTH = "GIAI ĐOẠN 1 (PRE-CHECK) + GIAI ĐOẠN 2 (FALLBACK RELAXATION)"
+
+
+# =============================================================================
+# 0. TIỆN ÍCH DÙNG CHUNG
+# =============================================================================
+def _course_label(data: Dict[str, Any], i: int) -> str:
+    """Nhãn hiển thị '[mã] tên' của môn có chỉ số i."""
+    cid = data["id_to_course"][i]
+    name = next((getattr(c, "name", cid) for c in data["courses"] if c.id == cid), cid)
+    return f"[{cid}] {name}"
+
+
+def _caps_per_term(data: Dict[str, Any]) -> List[int]:
+    """Trần tín chỉ C_max(t) của từng học kỳ (hỗ trợ term_credit_limits nếu có)."""
+    cfg = data.get("config")
+    c_max = int(data.get("C_max", getattr(cfg, "max_credits_per_term", 20)))
+    limits = data.get("term_credit_limits") or {}
+    return [int(limits[t][1]) if t in limits else c_max for t in range(data["Ns"])]
+
+
+def _completed_ids(data: Dict[str, Any]) -> List[str]:
+    """Danh sách mã môn đã đỗ (đã gồm môn được quy đổi từ học phần tương đương)."""
+    return [data["id_to_course"][i] for i in range(data["Nc"]) if data["P"][i] == 1]
+
+
+def _is_offered(course: Any, term_1based: int, terms_per_year: int = 3) -> bool:
+    """
+    Trường có mở môn ở học kỳ thứ `term_1based` hay không (đồng nhất với
+    preprocessor.build_availability_matrix: kỳ loại (t % tpy) + 1 phải thuộc course.terms;
+    môn không có dữ liệu mở lớp được coi là mở mọi kỳ).
+    """
+    allowed = getattr(course, "terms", None)
+    if not allowed and hasattr(course, "terms_offered"):
+        allowed = [min(p[0], p[1]) for p in course.terms_offered]
+    if not allowed:
+        return True
+    return (((term_1based - 1) % terms_per_year) + 1) in allowed
+
+
+# =============================================================================
+# 1. TIỀN KIỂM TRA MÔN GHIM (NHIỆM VỤ 2)
+# =============================================================================
+def validate_pinned_courses(
+    pinned_courses: Dict[str, int],
+    courses: List[Any],
+    completed_courses: Optional[List[str]] = None,
+    num_terms: Optional[int] = None,
+    terms_per_year: int = 3,
+    availability: Optional[np.ndarray] = None,
+    course_to_id: Optional[Dict[str, int]] = None,
+) -> Tuple[bool, List[str]]:
+    """
+    Tiền kiểm tra tính hợp lệ của các môn sinh viên ghim TRƯỚC khi giải.
+
+    Với mỗi cặp (mã_môn, kỳ) kiểm tra:
+      1. Môn có tồn tại trong danh mục học phần không.
+      2. Kỳ ghim là số nguyên trong khoảng [1, N_s] (nếu biết num_terms).
+      3. Môn chưa được sinh viên hoàn thành (môn đã đỗ không thể học lại).
+      4. Trường có mở lớp ở kỳ ghim không (O_{i,t} == 1).
+
+    Args:
+        pinned_courses: {mã_môn: kỳ (đánh số từ 1)}.
+        courses: danh mục môn học (List[Course]).
+        completed_courses: các môn đã đỗ.
+        num_terms: số học kỳ N_s của bài toán (None = không kiểm tra cận trên).
+        terms_per_year: số kỳ mỗi năm (dùng khi không truyền ma trận availability).
+        availability, course_to_id: ma trận O và ánh xạ môn -> chỉ số (nếu có thì dùng thay cho tự tính).
+
+    Returns:
+        (hợp_lệ, danh_sách_lỗi): hợp_lệ = True khi không có lỗi nào.
+    """
+    errors: List[str] = []
+    course_map = {c.id: c for c in courses}
+    completed = set(completed_courses or [])
+
+    for cid, term in (pinned_courses or {}).items():
+        course = course_map.get(cid)
+        if course is None:
+            errors.append(f"Môn ghim '{cid}' không tồn tại trong danh mục học phần.")
+            continue
+
+        label = f"[{cid}] {getattr(course, 'name', cid)}"
+        if isinstance(term, bool) or not isinstance(term, (int, np.integer)):
+            errors.append(f"Môn {label}: kỳ ghim phải là số nguyên (nhận được {term!r}).")
+            continue
+        term = int(term)
+
+        upper = num_terms if num_terms is not None else term
+        if not (1 <= term <= upper):
+            errors.append(f"Môn {label}: kỳ ghim {term} nằm ngoài khoảng [1, {num_terms}].")
+            continue
+
+        if cid in completed:
+            errors.append(f"Môn {label} đã hoàn thành trong quá khứ nên không thể ghim vào Kỳ {term}.")
+            continue
+
+        if availability is not None and course_to_id is not None and cid in course_to_id:
+            offered = bool(availability[course_to_id[cid], term - 1])
+        else:
+            offered = _is_offered(course, term, terms_per_year)
+        if not offered:
+            errors.append(
+                f"Môn {label}: trường KHÔNG mở lớp ở Kỳ {term} "
+                f"(lịch mở môn theo chu kỳ chỉ có ở một số kỳ nhất định)."
+            )
+
+    return (len(errors) == 0), errors
+
+
+def _validate_pins_vs_equivalence(data: Dict[str, Any]) -> List[str]:
+    """Phát hiện ghim mâu thuẫn với nhóm tương đương (ghim 2 môn cùng nhóm, hoặc nhóm đã có môn đỗ)."""
+    errors: List[str] = []
+    pins = data.get("pinned_courses") or {}
+    c2i = data["course_to_id"]
+    P = data["P"]
+
+    for eq in data.get("equivalent_index_groups", []) or []:
+        members = eq["members"]
+        pinned_in_group = [data["id_to_course"][i] for i in members if data["id_to_course"][i] in pins]
+        if len(pinned_in_group) > 1:
+            errors.append(
+                f"Nhóm tương đương {eq['equivalent_id']}: ghim đồng thời {pinned_in_group} "
+                f"nhưng chỉ được học tối đa 1 môn trong nhóm."
+            )
+        for cid in pinned_in_group:
+            for j in members:
+                if j != c2i[cid] and P[j] == 1:
+                    errors.append(
+                        f"Môn ghim [{cid}] thuộc nhóm tương đương {eq['equivalent_id']} "
+                        f"nhưng môn tương đương [{data['id_to_course'][j]}] đã hoàn thành."
+                    )
+    return errors
+
+
+# =============================================================================
+# 2. GIAI ĐOẠN 1: FAST PRE-CHECK
+# =============================================================================
+def _required_credits(data: Dict[str, Any]) -> Tuple[int, List[Tuple[str, int]]]:
+    """
+    Cận dưới tổng tín chỉ còn phải học để thỏa nhóm CTĐT:
+      need_g = sum_{i bắt buộc, chưa đỗ} W_i  +  max(0, REQ_g - tín chỉ tự chọn đã đỗ của nhóm g)
+    Mỗi môn chỉ thuộc một nhóm (và học phần tương đương chỉ được tính vào 1 nhóm) nên cộng các nhóm là hợp lệ.
+    Trừ phần 'slack' do môn đã đỗ có thể được quy đổi sang nhóm khác bởi học phần tương đương,
+    để cận dưới luôn là điều kiện cần.
+    """
+    W, P, M_must, E_opt, REQ = data["W"], data["P"], data["M_must"], data["E_opt"], data["REQ"]
+    Nc, Ng = data["Nc"], data["Ng"]
+    id_to_group = data["id_to_group"]
+
+    total = 0
+    detail: List[Tuple[str, int]] = []
+    for g in range(Ng):
+        must_need = sum(int(W[i]) for i in range(Nc) if M_must[g, i] == 1 and P[i] == 0)
+        opt_idx = [i for i in range(Nc) if E_opt[g, i] == 1]
+        opt_need = 0
+        if opt_idx and REQ[g] > 0:
+            earned = sum(int(W[i]) for i in opt_idx if P[i] == 1)
+            opt_need = max(0, int(REQ[g]) - earned)
+        need = must_need + opt_need
+        total += need
+        detail.append((id_to_group[g], need))
+
+    slack = 0
+    for eq in data.get("equivalent_index_groups", []) or []:
+        g_t = eq["target_g"]
+        for i in eq["members"]:
+            if P[i] == 1 and M_must[g_t, i] == 0 and E_opt[g_t, i] == 0 and E_opt[:, i].any():
+                slack += int(W[i])
+    return max(0, total - slack), detail
+
+
+def _finding(root: RootCauseType, title: str, culprits: List[str], recs: List[str]) -> Dict[str, Any]:
+    return {"root": root, "title": title, "culprits": culprits, "recs": recs}
+
+
+def _check_pins(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Check 0: tính hợp lệ của môn ghim."""
+    pins = data.get("pinned_courses") or {}
+    if not pins:
+        return None
+    ok, errors = validate_pinned_courses(
+        pins, data["courses"], _completed_ids(data), num_terms=data["Ns"],
+        terms_per_year=data.get("terms_per_year", 3),
+        availability=data["O"], course_to_id=data["course_to_id"],
+    )
+    errors = errors + _validate_pins_vs_equivalence(data)
+    if not errors:
+        return None
+    return _finding(
+        RootCauseType.PINNED_COURSE_CONFLICT,
+        "MÔN SINH VIÊN GHIM KHÔNG HỢP LỆ",
+        errors,
+        ["Sửa hoặc bỏ các môn ghim nêu trên (mã môn, kỳ ghim nằm trong lịch mở lớp của trường)."],
+    )
+
+
+def _check_capacity(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Check 1: Tổng tín chỉ cần học > sum_t C_max(t) (dung lượng số học)."""
+    need, detail = _required_credits(data)
+    caps = _caps_per_term(data)
+    capacity = sum(caps)
+    if need <= capacity:
+        return None
+
+    Ns = data["Ns"]
+    c_max = max(caps) if caps else 0
+    min_cap = math.ceil(need / Ns) if Ns else need
+    min_terms = math.ceil(need / c_max) if c_max else Ns
+    big_groups = ", ".join(f"{gid}: {n} TC" for gid, n in detail if n > 0)
+    return _finding(
+        RootCauseType.CAPACITY_OVERFLOW,
+        "DUNG LƯỢNG TÍN CHỈ KHÔNG ĐỦ (Ns x Cmax < TỔNG TÍN CHỈ CẦN HỌC)",
+        [
+            f"Dung lượng tối đa: {Ns} kỳ x {c_max} TC/kỳ = {capacity} TC.",
+            f"Tổng tín chỉ còn phải học theo CTĐT: tối thiểu {need} TC ({big_groups}).",
+            f"Độ hụt: {need - capacity} TC.",
+        ],
+        [
+            f"Nâng trần tín chỉ lên tối thiểu {min_cap} TC/kỳ (giữ nguyên {Ns} kỳ).",
+            f"Hoặc kéo dài lộ trình lên tối thiểu {min_terms} kỳ (giữ trần {c_max} TC/kỳ).",
+        ],
+    )
+
+
+def _check_forced_term_overload(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Check 2: Các môn BẮT BUỘC chỉ mở duy nhất ở kỳ t có tổng tín chỉ vượt trần C_max."""
+    W, P, M_must, O = data["W"], data["P"], data["M_must"], data["O"]
+    Nc, Ns = data["Nc"], data["Ns"]
+    caps = _caps_per_term(data)
+
+    forced: Dict[int, List[int]] = {}
+    never_open: List[str] = []
+    for i in range(Nc):
+        if P[i] == 1 or not M_must[:, i].any():
+            continue
+        open_terms = [t for t in range(Ns) if O[i, t] == 1]
+        if not open_terms:
+            never_open.append(_course_label(data, i))
+        elif len(open_terms) == 1:
+            forced.setdefault(open_terms[0], []).append(i)
+
+    culprits: List[str] = []
+    recs: List[str] = []
+    for c in never_open:
+        culprits.append(f"Môn bắt buộc {c} không mở lớp ở bất kỳ kỳ nào trong {Ns} kỳ xét.")
+    for t, idxs in sorted(forced.items()):
+        load = sum(int(W[i]) for i in idxs)
+        if load > caps[t]:
+            names = ", ".join(_course_label(data, i) for i in idxs)
+            culprits.append(
+                f"Kỳ {t + 1}: các môn bắt buộc chỉ mở duy nhất ở kỳ này ({names}) "
+                f"tổng {load} TC > trần {caps[t]} TC/kỳ."
+            )
+            recs.append(f"Nâng trần Kỳ {t + 1} lên tối thiểu {load} TC hoặc xin Khoa mở thêm lớp ở kỳ khác cho các môn trên.")
+    if not culprits:
+        return None
+    if never_open:
+        recs.append("Kiến nghị Khoa bổ sung lịch mở lớp cho các môn bắt buộc không có kỳ mở.")
+    return _finding(
+        RootCauseType.OFFERING_CONFLICT,
+        "QUÁ TẢI MÔN BẮT BUỘC CHỈ MỞ DUY NHẤT Ở MỘT KỲ (BẾ TẮC LỊCH TRƯỜNG)",
+        culprits, recs,
+    )
+
+
+def _check_critical_path(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """
+    Check 3: Chiều dài chuỗi tiên quyết dài nhất (tính theo số môn) của các môn BUỘC phải học > N_s.
+    Mỗi cạnh tiên quyết u -> v đòi hỏi u học ở kỳ nghiêm ngặt trước v nên chuỗi k môn cần >= k kỳ.
+    Tập môn buộc học = môn bắt buộc (chưa đỗ) + môn sinh viên ghim, đóng kín theo tiên quyết chưa đỗ.
+    """
+    P, M_must, G, Ns = data["P"], data["M_must"], data["G"], data["Ns"]
+    c2i = data["course_to_id"]
+
+    forced = {i for i in range(data["Nc"]) if P[i] == 0 and M_must[:, i].any()}
+    for cid in (data.get("pinned_courses") or {}):
+        i = c2i.get(cid)
+        if i is not None and P[i] == 0:
+            forced.add(i)
+
+    stack = list(forced)
+    while stack:
+        v = stack.pop()
+        for u in G.predecessors(v):
+            if P[u] == 0 and u not in forced:
+                forced.add(u)
+                stack.append(u)
+
+    path = nx.dag_longest_path(G.subgraph(forced)) if forced else []
+    if len(path) <= Ns:
+        return None
+
+    chain = " -> ".join(_course_label(data, i) for i in path)
+    return _finding(
+        RootCauseType.HORIZON_TOO_SHORT,
+        "ĐƯỜNG GĂNG TIÊN QUYẾT DÀI HƠN SỐ HỌC KỲ (CHUỖI DAG > Ns)",
+        [f"Chuỗi tiên quyết dài {len(path)} môn (cần >= {len(path)} kỳ) nhưng chỉ có {Ns} kỳ.", f"Chuỗi: {chain}"],
+        [f"Kéo dài lộ trình lên tối thiểu {len(path)} kỳ.", "Xin học vượt / học hè để rút ngắn chuỗi tiên quyết."],
+    )
+
+
+def fast_pre_check(
+    data_bundle: Dict[str, Any],
+    config: Optional[Any] = None,
+    constraint_mask: Union[int, str, ConstraintBit] = ConstraintBit.ALL_STRICT,
+) -> Optional[DiagnosticReport]:
+    """
+    GIAI ĐOẠN 1: Kiểm tra nhanh các lỗi nghiệp vụ hiển nhiên TRƯỚC khi gọi CP-SAT.
+
+    Args:
+        data_bundle: siêu đồ thị H do preprocessor.prepare_academic_data tạo ra.
+        config: SolverConfig (mặc định lấy data_bundle["config"]).
+        constraint_mask: bitmask đang áp dụng; mỗi check chỉ chạy khi các bit nó dựa vào được bật.
+
+    Returns:
+        None nếu vượt qua mọi check (cần gọi CP-SAT); ngược lại DiagnosticReport (phase 1,
+        solver_skipped=True, không có fallback_output) mô tả toàn bộ xung đột phát hiện được.
+        Nếu có lỗi về môn ghim (không thể mô hình hóa) thì chỉ báo lỗi ghim.
+    """
+    data = dict(data_bundle)
+    if config is not None:
+        data["config"] = config
+    mask = parse_mask(constraint_mask)
+
+    findings: List[Dict[str, Any]] = []
+
+    # Check 0: môn ghim không hợp lệ -> lỗi nghiêm trọng, báo riêng
+    pin_finding = _check_pins(data)
+    if pin_finding:
+        findings = [pin_finding]
+    else:
+        has = lambda *bits: all(mask & int(b) for b in bits)  # noqa: E731
+        B = ConstraintBit
+        if has(B.CREDIT_LOAD_LIMITS, B.CURRICULUM_REQUIREMENTS):
+            f = _check_capacity(data)
+            if f:
+                findings.append(f)
+        if has(B.OFFERING_SCHEDULE, B.CREDIT_LOAD_LIMITS, B.CURRICULUM_REQUIREMENTS, B.PASS_AND_UNIQUENESS):
+            f = _check_forced_term_overload(data)
+            if f:
+                findings.append(f)
+        if has(B.PREREQUISITE_DAG, B.CURRICULUM_REQUIREMENTS, B.PASS_AND_UNIQUENESS):
+            f = _check_critical_path(data)
+            if f:
+                findings.append(f)
+
+    if not findings:
+        return None
+
+    culprits = [line for f in findings for line in f["culprits"]]
+    recs = [line for f in findings for line in f["recs"]]
+    titles = [f["title"] for f in findings]
+    history = [
+        RelaxationStep(
+            level=0,
+            rule_name=f"Pre-check #{k + 1}: {f['title']}",
+            description="Vi phạm điều kiện cần -> chắc chắn vô nghiệm",
+            status="PRE_CHECK_FAILED",
+            is_feasible=False,
+        )
+        for k, f in enumerate(findings)
+    ]
+    return DiagnosticReport(
+        is_infeasible=True,
+        root_cause_type=findings[0]["root"],
+        root_cause_title=titles[0] if len(titles) == 1 else f"PHÁT HIỆN {len(titles)} XUNG ĐỘT NGHIỆP VỤ: " + " | ".join(titles),
+        culprits=culprits,
+        explanation=(
+            "Bài toán bị loại ngay ở bước kiểm tra nhanh vì vi phạm điều kiện cần của CTĐT/lịch trường; "
+            "bộ giải CP-SAT chưa được gọi nên không tốn thời gian giải."
+        ),
+        relaxed_condition="",
+        relaxation_reason="",
+        diagnostic_limitations=(
+            "Pre-check chỉ kiểm tra các điều kiện CẦN: vượt qua pre-check chưa đảm bảo bài toán có nghiệm "
+            "(khi đó CP-SAT và Fallback Relaxation sẽ chẩn đoán tiếp)."
+        ),
+        actionable_recommendations=recs,
+        relaxation_history=history,
+        fallback_output=None,
+        relaxed_mask=None,
+        phase=PHASE_PRE_CHECK,
+        solver_skipped=True,
+    )
+
+
+# =============================================================================
+# 3. GIẢI THÍCH MÔN GHIM XUNG ĐỘT (DÙNG CHO TẦNG P)
+# =============================================================================
+def _prereq_chain(data: Dict[str, Any], i: int, memo: Dict[int, List[int]]) -> List[int]:
+    """Chuỗi tiên quyết CHƯA ĐỖ dài nhất kết thúc tại môn i (gồm cả i)."""
+    if i in memo:
+        return memo[i]
+    best: List[int] = []
+    for u in data["G"].predecessors(i):
+        if data["P"][u] == 0:
+            cand = _prereq_chain(data, u, memo)
+            if len(cand) > len(best):
+                best = cand
+    memo[i] = best + [i]
+    return memo[i]
+
+
+def _explain_pin(data: Dict[str, Any], cid: str, term: int) -> str:
+    """Giải thích bằng số liệu vì sao ghim môn `cid` vào kỳ `term` mâu thuẫn."""
+    i = data["course_to_id"][cid]
+    pins = data.get("pinned_courses") or {}
+    W, caps = data["W"], _caps_per_term(data)
+    reasons: List[str] = []
+
+    chain = _prereq_chain(data, i, {})
+    if term < len(chain):
+        names = " -> ".join(_course_label(data, k) for k in chain)
+        reasons.append(
+            f"chuỗi tiên quyết chưa hoàn thành dài {len(chain) - 1} môn nên sớm nhất chỉ học được ở "
+            f"Kỳ {len(chain)} (chuỗi: {names})"
+        )
+
+    for u in data["G"].predecessors(i):
+        u_id = data["id_to_course"][u]
+        if data["P"][u] == 0 and u_id in pins and pins[u_id] >= term:
+            reasons.append(f"môn tiên quyết [{u_id}] lại được ghim ở Kỳ {pins[u_id]} (không đứng trước Kỳ {term})")
+
+    if 1 <= term <= len(caps):
+        load = sum(int(W[data["course_to_id"][c]]) for c, t in pins.items() if t == term and c in data["course_to_id"])
+        if load > caps[term - 1]:
+            reasons.append(f"tổng tín chỉ các môn ghim ở Kỳ {term} là {load} TC vượt trần {caps[term - 1]} TC/kỳ")
+
+    if not reasons:
+        reasons.append(
+            "xung đột với tổ hợp ràng buộc khác (lịch mở môn của các môn tiên quyết, tải tín chỉ các kỳ lân cận, ...)"
+        )
+    return f"{_course_label(data, i)} ghim Kỳ {term}: " + "; ".join(reasons) + "."
+
+
+# =============================================================================
+# 4. LỚP ĐIỀU PHỐI HAI GIAI ĐOẠN
+# =============================================================================
+class ConflictAnalysisLayer:
+    """
+    Tầng phân tích xung đột thống nhất hai giai đoạn (xem docstring module).
+
+    Cách dùng cơ bản:
+        layer = ConflictAnalysisLayer(num_workers=4, time_limit_per_trial=6.0)
+        report = layer.pre_check(bundle, constraint_mask)   # Giai đoạn 1 (None = qua)
+        ...
+        report = layer.diagnose(groups, courses, config, num_terms, terms_per_year)  # Giai đoạn 2
+    """
+
+    def __init__(self, num_workers: int = 4, time_limit_per_trial: float = 6.0):
+        self.num_workers = num_workers
+        self.time_limit_per_trial = time_limit_per_trial
+
+    # ---- Giai đoạn 1 -------------------------------------------------------
+    def pre_check(
+        self,
+        data_bundle: Dict[str, Any],
+        constraint_mask: Union[int, str, ConstraintBit] = ConstraintBit.ALL_STRICT,
+    ) -> Optional[DiagnosticReport]:
+        """Giai đoạn 1: gọi fast_pre_check (trả None nếu hợp lệ)."""
+        return fast_pre_check(data_bundle, constraint_mask=constraint_mask)
+
+    def pins_only_check(self, data_bundle: Dict[str, Any]) -> Optional[DiagnosticReport]:
+        """Chỉ kiểm tra tính hợp lệ của môn ghim (dùng khi tắt pre-check đầy đủ)."""
+        # Mask NONE -> chỉ Check 0 (môn ghim) được chạy trong fast_pre_check
+        return fast_pre_check(data_bundle, constraint_mask=ConstraintBit.NONE)
+
+    # ---- Giai đoạn 2 -------------------------------------------------------
+    def diagnose(
+        self,
+        groups: Optional[List[Any]],
+        courses: Optional[List[Any]],
+        config: Optional[Any],
+        num_terms: int = 12,
+        terms_per_year: int = 3,
+        **options,
+    ) -> DiagnosticReport:
+        """
+        Giai đoạn 2: chẩn đoán sau khi CP-SAT trả INFEASIBLE.
+          1. Tầng P: nếu có môn ghim, thử bỏ ghim để xác định ghim có phải nguyên nhân.
+          2. Ngược lại (hoặc ghim không phải nguyên nhân): Fallback Relaxation 9 tầng.
+        """
+        pin_report = self._diagnose_pinned_courses(groups, courses, config, num_terms, terms_per_year, **options)
+        if pin_report is not None:
+            return pin_report
+
+        report = diagnose_and_relax(
+            groups=groups, courses=courses, config=config,
+            num_terms=num_terms, terms_per_year=terms_per_year,
+            num_workers=self.num_workers, time_limit_per_trial=self.time_limit_per_trial,
+            **options,
+        )
+        report.phase = PHASE_POST_SOLVE
+        return report
+
+    def rescue_after_pre_check(
+        self,
+        pre_report: DiagnosticReport,
+        groups: Optional[List[Any]],
+        courses: Optional[List[Any]],
+        config: Optional[Any],
+        num_terms: int = 12,
+        terms_per_year: int = 3,
+        **options,
+    ) -> DiagnosticReport:
+        """
+        Pre-check đã khẳng định vô nghiệm; nếu người dùng muốn lộ trình cứu nguy thì chạy giai đoạn 2
+        (bỏ qua bước giải CP-SAT nguyên bản vốn chắc chắn INFEASIBLE) rồi gộp hai báo cáo.
+        Lỗi môn ghim không hợp lệ không thể cứu nguy tự động nên trả nguyên báo cáo pre-check.
+        """
+        if pre_report.root_cause_type == RootCauseType.PINNED_COURSE_CONFLICT:
+            return pre_report
+
+        report = self.diagnose(groups, courses, config, num_terms, terms_per_year, **options)
+        report.pre_check_findings = list(pre_report.culprits)
+        report.phase = PHASE_BOTH
+        return report
+
+    # ---- Tầng P: môn ghim --------------------------------------------------
+    def _diagnose_pinned_courses(
+        self,
+        groups: Optional[List[Any]],
+        courses: Optional[List[Any]],
+        config: Optional[Any],
+        num_terms: int,
+        terms_per_year: int,
+        **options,
+    ) -> Optional[DiagnosticReport]:
+        """
+        Tầng P (Nhiệm vụ 2): xác định các môn ghim gây INFEASIBLE.
+          - Giải lại với TOÀN BỘ ràng buộc nhưng không ghim: nếu vẫn vô nghiệm -> ghim không phải
+            nguyên nhân duy nhất, trả None để chạy Fallback 9 tầng.
+          - Nếu có nghiệm: thử gỡ từng ghim (leave-one-out) để chỉ ra môn gây lỗi; nghiệm sau khi gỡ
+            là lộ trình cứu nguy (các ghim còn lại vẫn được giữ).
+        """
+        pins: Dict[str, int] = dict(getattr(config, "pinned_courses", {}) or {})
+        if not pins or config is None:
+            return None
+
+        history: List[RelaxationStep] = []
+
+        def _solve(subset: Dict[str, int]):
+            cfg = copy.deepcopy(config)
+            cfg.pinned_courses = dict(subset)
+            return solve_academic_plan(
+                groups=groups, courses=courses, config=cfg,
+                num_terms=num_terms, terms_per_year=terms_per_year,
+                constraint_mask=ConstraintBit.ALL_STRICT,
+                time_limit_seconds=self.time_limit_per_trial,
+                num_workers=self.num_workers,
+                auto_fallback=False, **options,
+            )
+
+        ok = lambda out: out.status in ("OPTIMAL", "FEASIBLE")  # noqa: E731
+
+        out_no_pin = _solve({})
+        history.append(RelaxationStep(
+            level=0, rule_name="Tầng P.0: Bỏ toàn bộ môn ghim",
+            description=f"Gỡ {len(pins)} môn ghim", status=out_no_pin.status, is_feasible=ok(out_no_pin),
+        ))
+        if not ok(out_no_pin):
+            return None  # Vô nghiệm kể cả khi không ghim -> nguyên nhân nằm ở ràng buộc khác
+
+        single_culprits: List[str] = []
+        rescue = out_no_pin
+        if len(pins) > 1:
+            for cid, term in pins.items():
+                out = _solve({k: v for k, v in pins.items() if k != cid})
+                history.append(RelaxationStep(
+                    level=0, rule_name=f"Tầng P.1: Chỉ gỡ ghim [{cid}] (Kỳ {term})",
+                    description="Leave-one-out", status=out.status, is_feasible=ok(out),
+                ))
+                if ok(out):
+                    if not single_culprits:
+                        rescue = out
+                    single_culprits.append(cid)
+
+        culprit_ids = single_culprits or list(pins)
+        bundle_for_explain = self._explain_bundle(groups, courses, config, num_terms, terms_per_year, **options)
+        culprit_lines = [_explain_pin(bundle_for_explain, cid, pins[cid]) for cid in culprit_ids]
+
+        if single_culprits and len(pins) > 1:
+            scope = (
+                f"Chỉ cần gỡ ghim của MỘT trong các môn {culprit_ids} là có nghiệm."
+                if len(single_culprits) > 1 else f"Chỉ cần gỡ ghim môn [{culprit_ids[0]}] là có nghiệm."
+            )
+            relaxed = f"Gỡ ghim [{culprit_ids[0]}] (Kỳ {pins[culprit_ids[0]]}), giữ các ghim còn lại"
+        else:
+            scope = (
+                "Các ghim xung đột với nhau/với CTĐT; chỉ khi gỡ tổ hợp ghim mới có nghiệm."
+                if len(pins) > 1 else f"Gỡ ghim môn [{culprit_ids[0]}] là có nghiệm."
+            )
+            relaxed = "Gỡ toàn bộ môn ghim: " + ", ".join(f"[{c}] (Kỳ {pins[c]})" for c in culprit_ids)
+
+        return DiagnosticReport(
+            is_infeasible=True,
+            root_cause_type=RootCauseType.PINNED_COURSE_CONFLICT,
+            root_cause_title="MÔN SINH VIÊN GHIM XUNG ĐỘT VỚI TIÊN QUYẾT / TẢI TÍN CHỈ / LỊCH TRƯỜNG",
+            culprits=culprit_lines,
+            explanation=(
+                "Bài toán có nghiệm khi KHÔNG ghim nhưng vô nghiệm khi giữ ghim. " + scope
+            ),
+            relaxed_condition=relaxed,
+            relaxation_reason="Bỏ ràng buộc cứng x[i,t] = 1 của môn ghim gây xung đột.",
+            diagnostic_limitations=(
+                "Chẩn đoán theo phương pháp gỡ từng ghim (leave-one-out); lộ trình cứu nguy vẫn tuân thủ "
+                "100% ràng buộc CTĐT và các ghim còn lại."
+            ),
+            actionable_recommendations=[
+                "Chọn kỳ ghim muộn hơn kỳ mà các môn tiên quyết hoàn thành (xem chuỗi tiên quyết ở trên).",
+                "Giảm số môn ghim trong cùng một kỳ để không vượt trần tín chỉ.",
+                "Hoặc dùng lộ trình cứu nguy bên dưới (đã gỡ ghim gây lỗi).",
+            ],
+            relaxation_history=history,
+            fallback_output=rescue,
+            relaxed_mask=ConstraintBit.ALL_STRICT,
+            phase=PHASE_POST_SOLVE,
+        )
+
+    @staticmethod
+    def _explain_bundle(groups, courses, config, num_terms, terms_per_year, **options) -> Dict[str, Any]:
+        """Dựng lại siêu đồ thị chỉ để lấy số liệu giải thích (chi phí thấp, không gọi CP-SAT)."""
+        from .preprocessor import prepare_academic_data
+
+        return prepare_academic_data(
+            groups=groups, courses=courses, config=config,
+            num_terms=num_terms, terms_per_year=terms_per_year, **options,
+        )

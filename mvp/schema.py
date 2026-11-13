@@ -43,11 +43,32 @@ class Course:
 
 
 @dataclass
+class EquivalentGroup:
+    """
+    Nhóm học phần tương đương (có thể thay thế cho nhau, chỉ được tích lũy 1 lần).
+
+    Ví dụ: Cơ sở lập trình (CSC10012, K2025) tương đương Nhập môn lập trình (CSC10001, K2020).
+    Dữ liệu nguồn: mvp/equivalent_courses.json.
+    """
+    equivalent_id: str       # Mã nhóm tương đương (vd: "EQ_COMPUTER_VISION")
+    name: str                # Tên nhóm
+    target_group: str        # Mã nhóm CTĐT đích mà tín chỉ được tính vào (vd: "CN_TC")
+    credits: int             # Số tín chỉ của một môn trong nhóm
+    courses: List[str]       # Danh sách mã môn tương đương
+    description: str = ""    # Mô tả / căn cứ quy đổi
+
+
+@dataclass
 class SolverConfig:
     min_credits_per_term: int = 14
     max_credits_per_term: int = 20
     max_terms: int = 21
     completed_courses: List[str] = field(default_factory=list)
+    # Các nhóm học phần tương đương (Nhiệm vụ 1). Rỗng -> không áp dụng quy đổi tương đương.
+    equivalent_groups: List[EquivalentGroup] = field(default_factory=list)
+    # Môn sinh viên tự ghim vào học kỳ cụ thể (Nhiệm vụ 2): {mã_môn: kỳ (đánh số từ 1)}.
+    # Ví dụ: {"CSC14003": 3} -> ghim môn Cơ sở AI vào Kỳ 3.
+    pinned_courses: Dict[str, int] = field(default_factory=dict)
 
 
 # --- ĐẦU RA TỪ CỤM 2 CHO CỤM 3 ---
@@ -72,3 +93,5 @@ class SolverOutput:
     schedule: List[TermSchedule] = field(default_factory=list)
     unselected_courses: List[str] = field(default_factory=list)
     error_message: Optional[str] = None  # Nguyên nhân nếu INFEASIBLE
+    # Báo cáo chẩn đoán có cấu trúc (DiagnosticReport) do ConflictAnalysisLayer sinh ra (nếu có)
+    diagnostic_report: Optional[object] = None

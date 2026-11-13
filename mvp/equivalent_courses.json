@@ -1,0 +1,82 @@
+[
+  {
+    "equivalent_id": "EQ_CALCULUS_1",
+    "name": "Vi tích phân 1 / Giải tích 1",
+    "target_group": "DC_TOANTIN_BB",
+    "credits": 4,
+    "courses": ["MTH00005", "MTH00001"],
+    "description": "Vi tích phân 1 (mã K2025) tương đương Giải tích 1 (mã cũ/đại trà)"
+  },
+  {
+    "equivalent_id": "EQ_CALCULUS_2",
+    "name": "Vi tích phân 2 / Giải tích 2",
+    "target_group": "DC_TOANTIN_BB",
+    "credits": 4,
+    "courses": ["MTH00006", "MTH00002"],
+    "description": "Vi tích phân 2 tương đương Giải tích 2"
+  },
+  {
+    "equivalent_id": "EQ_LINEAR_ALGEBRA",
+    "name": "Đại số tuyến tính",
+    "target_group": "DC_TOANTIN_BB",
+    "credits": 4,
+    "courses": ["MTH00008", "MTH00041"],
+    "description": "Đại số tuyến tính chuẩn tương đương Đại số tuyến tính CLC"
+  },
+  {
+    "equivalent_id": "EQ_PROG_FOUNDATION",
+    "name": "Cơ sở lập trình / Nhập môn lập trình",
+    "target_group": "CSN_BB",
+    "credits": 4,
+    "courses": ["CSC10012", "CSC10001"],
+    "description": "Cơ sở lập trình (K2025) tương đương Nhập môn lập trình (K2020)"
+  },
+  {
+    "equivalent_id": "EQ_COMPUTER_VISION",
+    "name": "Thị giác máy tính và ứng dụng",
+    "target_group": "CN_TC",
+    "credits": 4,
+    "courses": ["CSC16004", "CSC16107"],
+    "description": "Thị giác máy tính (Lý thuyết) tương đương Ứng dụng thị giác máy tính (Chuyên ngành tự chọn)"
+  },
+  {
+    "equivalent_id": "EQ_IMAGE_PROCESSING",
+    "name": "Xử lý ảnh và video số",
+    "target_group": "CN_TC",
+    "credits": 4,
+    "courses": ["CSC16005", "CSC16109"],
+    "description": "Xử lý ảnh số & video số tương đương Ứng dụng xử lý ảnh số & video số"
+  },
+  {
+    "equivalent_id": "EQ_NLP",
+    "name": "Xử lý ngôn ngữ tự nhiên",
+    "target_group": "CN_TC",
+    "credits": 4,
+    "courses": ["CSC15006", "CSC15012"],
+    "description": "Nhập môn Xử lý ngôn ngữ tự nhiên tương đương Ứng dụng NLP trong doanh nghiệp"
+  },
+  {
+    "equivalent_id": "EQ_MACHINE_LEARNING",
+    "name": "Học máy và Học thống kê",
+    "target_group": "CN_TC",
+    "credits": 4,
+    "courses": ["CSC14005", "CSC15004"],
+    "description": "Nhập môn học máy tương đương Học thống kê (Chuyên ngành tự chọn)"
+  },
+  {
+    "equivalent_id": "EQ_DATA_SCIENCE",
+    "name": "Khoa học dữ liệu và Lập trình ứng dụng",
+    "target_group": "CN_TC",
+    "credits": 4,
+    "courses": ["CSC14119", "CSC17104"],
+    "description": "Nhập môn khoa học dữ liệu tương đương Lập trình cho khoa học dữ liệu"
+  },
+  {
+    "equivalent_id": "EQ_WEB_DEV",
+    "name": "Phát triển web và Giao diện người dùng",
+    "target_group": "CN_TC",
+    "credits": 4,
+    "courses": ["CSC13008", "CSC13112"],
+    "description": "Phát triển ứng dụng web tương đương Thiết kế giao diện"
+  }
+]
