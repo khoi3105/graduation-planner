@@ -827,6 +827,20 @@ def prepare_academic_data(
         for x in (completed or [])
     ]
     missing_cids = [cid for cid in completed_keys if cid and cid not in known_cids]
+
+    # Học phần tương đương: môn đã đỗ NGOÀI danh mục nhưng có môn tương đương TRONG danh mục
+    # (vd: mã cũ MTH00001 <-> MTH00005) thì KHÔNG nạp thành môn giả "NGOAI_CTDT". Nếu nạp, nó trở thành
+    # một môn trong danh mục nên apply_equivalent_credit_transfer không bao giờ quy đổi, và ràng buộc
+    # "tối đa 1 môn mỗi nhóm tương đương" khiến bài toán INFEASIBLE (môn cũ đã đỗ + môn mới bắt buộc).
+    if equivalent_groups is None:
+        equivalent_groups = list(getattr(config, "equivalent_groups", []) or [])
+    transferable = {
+        cid
+        for eg in equivalent_groups
+        if any(member in known_cids for member in eg.courses)
+        for cid in eg.courses
+    }
+    missing_cids = [cid for cid in missing_cids if cid not in transferable]
     if missing_cids:
         for mcid in missing_cids:
             dummy_group = Group(id="NGOAI_CTDT", description="Môn ngoài CTĐT", credits_target=0, courses=[mcid]) if Group is not None else type("G", (), {"id": "NGOAI_CTDT"})()
@@ -876,8 +890,6 @@ def prepare_academic_data(
         completed_list = list(raw_completed or [])
 
     # Học phần tương đương: quy đổi môn đã đỗ ngoài danh mục -> môn tương đương trong danh mục
-    if equivalent_groups is None:
-        equivalent_groups = list(getattr(config, "equivalent_groups", []) or [])
     transferred, transfer_notes = apply_equivalent_credit_transfer(
         equivalent_groups, completed_list, course_to_id, M_must
     )
