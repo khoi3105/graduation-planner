@@ -50,7 +50,20 @@ ComputationalThinking_Group3/
 │
 ├── docs/                       # 📑 [TÀI LIỆU & BÁO CÁO]
 │   ├── TASK_SPEC_NGOC.md       # Đặc tả kỹ thuật các nhiệm vụ của Ngọc
-│   └── EQUIVALENT_COURSES_SPEC.md # Đặc tả toán học học phần tương đương
+│   ├── EQUIVALENT_COURSES_SPEC.md # Đặc tả toán học học phần tương đương
+│   ├── BAO_CAO_TUAN_NGOC.md    # Kịch bản thuyết trình & luận cứ học thuật
+│   └── Bang_Kiem_Tra_Hop_Le.csv
+│
+├── poc_experiments/            # 🧪 [KHO LƯU TRỮ DEMO & THỬ NGHIỆM CŨ]
+│   ├── demo_poc.py             # PoC thử nghiệm ban đầu
+│   ├── demo_poc_small.py
+│   ├── demo_poc_complete.py
+│   ├── demo_cpsat.py
+│   ├── simple_poc_cpsat.py
+│   ├── demo_recommend_4_of_10.py
+│   ├── analyze_curriculum.py
+│   ├── convert_tcta_to_dataset.py
+│   └── courses_detail.json
 │
 └── Resource-Constrained-Project-Scheduling-Problem-with-Selection-Modulo-Time-Windows---RCPSP-SMTW/
                                 # 🌐 [WEB APP FULLSTACK] Bản mở rộng Web (FastAPI + React)

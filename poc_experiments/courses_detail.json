@@ -1,0 +1,2441 @@
+[
+    {
+        "course_id": "CSC00004",
+        "name_en": "Introduction to Information Technology",
+        "name_vi": "Nhập môn công nghệ thông tin",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10001",
+        "name_en": "Introduction to Programming",
+        "name_vi": "Nhập môn lập trình",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10002",
+        "name_en": "Programming Techniques",
+        "name_vi": "Kỹ thuật lập trình",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC10003",
+        "name_en": "Object-Oriented Programming",
+        "name_vi": "Phương pháp lập trình hướng đối tượng",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC10004",
+        "name_en": "Data Structures and Algorithms",
+        "name_vi": "Cấu trúc dữ liệu và giải thuật",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques"
+        ]
+    },
+    {
+        "course_id": "CSC10006",
+        "name_en": "Introduction to Databases",
+        "name_vi": "Cơ sở dữ liệu",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC10007",
+        "name_en": "Operating Systems",
+        "name_vi": "Hệ điều hành",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer Systems"
+        ]
+    },
+    {
+        "course_id": "CSC10008",
+        "name_en": "Computer Networking",
+        "name_vi": "Mạng máy tính",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10009",
+        "name_en": "Computer Systems",
+        "name_vi": "Hệ thống máy tính",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": [
+            "Introduction to Information Technology",
+            "Discrete Mathematics"
+        ]
+    },
+    {
+        "course_id": "CSC13002",
+        "name_en": "Introduction to Software Engineering",
+        "name_vi": "Nhập môn công nghệ phần mềm",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques",
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC14003",
+        "name_en": "Fundamentals of Artificial Intelligence",
+        "name_vi": "Cơ sở trí tuệ nhân tạo",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC10102",
+        "name_en": "Career Observation",
+        "name_vi": "Kiến tập nghề nghiệp",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 1,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10103",
+        "name_en": "Entrepreneurship in IT",
+        "name_vi": "Khởi nghiệp",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 3,
+            "theory": 2,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10104",
+        "name_en": "Linear Programming",
+        "name_vi": "Quy hoạch tuyến tính",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10105",
+        "name_en": "Introduction to Algorithmic Thinking",
+        "name_vi": "Nhập môn tư duy thuật toán",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques"
+        ]
+    },
+    {
+        "course_id": "CSC10106",
+        "name_en": "Combinatorial Algorithms and Applications",
+        "name_vi": "Thuật toán tổ hợp và ứng dụng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10107",
+        "name_en": "Internship",
+        "name_vi": "Thực tập thực tế",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 2,
+            "lab": 2
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10108",
+        "name_en": "Data Visualization",
+        "name_vi": "Trực quan hóa dữ liệu",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10121",
+        "name_en": "Personal and Interpersonal Skills",
+        "name_vi": "Kỹ năng mềm",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 3,
+            "theory": 2,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC11002",
+        "name_en": "Telecommunication Systems",
+        "name_vi": "Hệ thống viễn thông",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer Networking"
+        ]
+    },
+    {
+        "course_id": "CSC11003",
+        "name_en": "Computer Network Programming",
+        "name_vi": "Lập trình mạng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Operating Systems",
+            "Computer Networking"
+        ]
+    },
+    {
+        "course_id": "CSC11004",
+        "name_en": "Advanced Computer Networking",
+        "name_vi": "Mạng máy tính nâng cao",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer Networking"
+        ]
+    },
+    {
+        "course_id": "CSC11005",
+        "name_en": "Computer Network Laboratory",
+        "name_vi": "Thực tập Mạng máy tính",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Advanced Computer Networking",
+            "Computer Networking"
+        ]
+    },
+    {
+        "course_id": "CSC11103",
+        "name_en": "Computer Network Design",
+        "name_vi": "Thiết kế mạng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer Networking"
+        ]
+    },
+    {
+        "course_id": "CSC11106",
+        "name_en": "Wireless Communications",
+        "name_vi": "Truyền thông không dây",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer Networking"
+        ]
+    },
+    {
+        "course_id": "CSC11107",
+        "name_en": "Digital Communications",
+        "name_vi": "Truyền thông kỹ thuật số",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer Networking"
+        ]
+    },
+    {
+        "course_id": "CSC11111",
+        "name_en": "Advanced Topics in Computer Networking",
+        "name_vi": "Chuyên đề tốt nghiệp Mạng máy tính",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer and Network Service Administration",
+            "Computer Network Programming"
+        ]
+    },
+    {
+        "course_id": "CSC11112",
+        "name_en": "Advanced Topics in Distributed System",
+        "name_vi": "Chuyên đề Hệ thống phân tán",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC11113",
+        "name_en": "Computer and Network Service Administration",
+        "name_vi": "Quản trị dịch vụ mạng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer Networking"
+        ]
+    },
+    {
+        "course_id": "CSC11115",
+        "name_en": "Network Security",
+        "name_vi": "An ninh mạng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer Networking"
+        ]
+    },
+    {
+        "course_id": "CSC12001",
+        "name_en": "Data Security in Information Systems",
+        "name_vi": "An toàn và bảo mật dữ liệu trong hệ thống thông tin",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC12002",
+        "name_en": "Advanced Database Systems",
+        "name_vi": "Cơ sở dữ liệu nâng cao",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC12003",
+        "name_en": "Database Management Systems",
+        "name_vi": "Hệ quản trị cơ sở dữ liệu",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC12004",
+        "name_en": "Information Systems Analysis and Design",
+        "name_vi": "Phân tích thiết kế hệ thống thông tin",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC12005",
+        "name_en": "Modern Information Systems Development",
+        "name_vi": "Phát triển ứng dụng hệ thống thông tin hiện đại",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Information Systems Analysis and Design"
+        ]
+    },
+    {
+        "course_id": "CSC12102",
+        "name_en": "Special Topics in Information Systems",
+        "name_vi": "Chuyên đề chọn lọc trong Hệ thống thông tin",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC12103",
+        "name_en": "Advanced Topics in Database Management Systems",
+        "name_vi": "Chuyên đề Hệ quản trị cơ sở dữ liệu nâng cao",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Database Management Systems"
+        ]
+    },
+    {
+        "course_id": "CSC12105",
+        "name_en": "Electronic Commerce",
+        "name_vi": "Thương mại điện tử",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Database Management Systems",
+            "Information Systems Analysis and Design"
+        ]
+    },
+    {
+        "course_id": "CSC12106",
+        "name_en": "Human-Computer Interaction",
+        "name_vi": "Tương tác người – máy",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Information Systems Analysis and Design"
+        ]
+    },
+    {
+        "course_id": "CSC12107",
+        "name_en": "Information Systems for Business Intelligence",
+        "name_vi": "Hệ thống thông tin phục vụ trí tuệ kinh doanh",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC12108",
+        "name_en": "Distributed Applications",
+        "name_vi": "Ứng dụng phân tán",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Information Systems Analysis and Design"
+        ]
+    },
+    {
+        "course_id": "CSC12109",
+        "name_en": "Introduction to Enterprise Information Systems",
+        "name_vi": "Hệ thống thông tin doanh nghiệp",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC12110",
+        "name_en": "Applied Data Analytics",
+        "name_vi": "Phân tích dữ liệu ứng dụng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC12111",
+        "name_en": "Modern Database Management",
+        "name_vi": "Quản trị cơ sở dữ liệu hiện đại",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Advanced Database Systems"
+        ]
+    },
+    {
+        "course_id": "CSC13001",
+        "name_en": "Windows Programming",
+        "name_vi": "Lập trình Windows",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Object-Oriented Programming"
+        ]
+    },
+    {
+        "course_id": "CSC13003",
+        "name_en": "Software Testing",
+        "name_vi": "Kiểm thử phần mềm",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Software Engineering"
+        ]
+    },
+    {
+        "course_id": "CSC13005",
+        "name_en": "Software Requirements Engineering",
+        "name_vi": "Phân tích và quản lý yêu cầu phần mềm",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Software Engineering"
+        ]
+    },
+    {
+        "course_id": "CSC13006",
+        "name_en": "Software Project Management",
+        "name_vi": "Quản lý dự án phần mềm",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Software Engineering"
+        ]
+    },
+    {
+        "course_id": "CSC13007",
+        "name_en": "Game Development",
+        "name_vi": "Phát triển game",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques"
+        ]
+    },
+    {
+        "course_id": "CSC13008",
+        "name_en": "Web Application Development",
+        "name_vi": "Phát triển ứng dụng web",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques",
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC13009",
+        "name_en": "Mobile Application Development",
+        "name_vi": "Phát triển phần mềm cho thiết bị di động",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques",
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC13010",
+        "name_en": "Software Design",
+        "name_vi": "Thiết kế phần mềm",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Software Engineering"
+        ]
+    },
+    {
+        "course_id": "CSC13101",
+        "name_en": "Advanced Topics in Software Engineering",
+        "name_vi": "Các chủ đề nâng cao trong Công nghệ phần mềm",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Software Engineering"
+        ]
+    },
+    {
+        "course_id": "CSC13102",
+        "name_en": "Java Application Programming",
+        "name_vi": "Lập trình ứng dụng Java",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC13103",
+        "name_en": "Distributed Systems Development with Java",
+        "name_vi": "Công nghệ Java cho hệ thống phân tán",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Java Application Programming"
+        ]
+    },
+    {
+        "course_id": "CSC13106",
+        "name_en": "Software Architecture",
+        "name_vi": "Kiến trúc phần mềm",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Software Engineering"
+        ]
+    },
+    {
+        "course_id": "CSC13107",
+        "name_en": "Object-Oriented Design Patterns and Applications",
+        "name_vi": "Mẫu thiết kế hướng đối tượng và ứng dụng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Object-Oriented Programming"
+        ]
+    },
+    {
+        "course_id": "CSC13108",
+        "name_en": "Software Modeling",
+        "name_vi": "Mô hình hóa phần mềm",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Software Engineering"
+        ]
+    },
+    {
+        "course_id": "CSC13112",
+        "name_en": "User Interface Design",
+        "name_vi": "Thiết kế giao diện",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Software Engineering"
+        ]
+    },
+    {
+        "course_id": "CSC13114",
+        "name_en": "Advanced Web Application Development",
+        "name_vi": "Phát triển ứng dụng web nâng cao",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Web Application Development"
+        ]
+    },
+    {
+        "course_id": "CSC13115",
+        "name_en": "Modern Software Development Technologies",
+        "name_vi": "Các công nghệ mới trong phát triển phần mềm",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Web Application Development"
+        ]
+    },
+    {
+        "course_id": "CSC13116",
+        "name_en": "Software Engineering Capstone",
+        "name_vi": "Đồ án Công nghệ phần mềm",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Software Engineering"
+        ]
+    },
+    {
+        "course_id": "CSC13117",
+        "name_en": "Advanced Game Development",
+        "name_vi": "Phát triển game nâng cao",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Game Development"
+        ]
+    },
+    {
+        "course_id": "CSC13118",
+        "name_en": "Advanced Mobile Application Development",
+        "name_vi": "Phát triển ứng dụng cho thiết bị di động nâng cao",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Mobile Application Development"
+        ]
+    },
+    {
+        "course_id": "CSC14001",
+        "name_en": "Automata and Formal Languages",
+        "name_vi": "Automata và ngôn ngữ hình thức",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC14002",
+        "name_en": "Knowledge-Based Systems",
+        "name_vi": "Các hệ cơ sở tri thức",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Fundamentals of Artificial Intelligence"
+        ]
+    },
+    {
+        "course_id": "CSC14004",
+        "name_en": "Data Mining and Applications",
+        "name_vi": "Khai thác dữ liệu và ứng dụng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC14005",
+        "name_en": "Introduction to Machine Learning",
+        "name_vi": "Nhập môn học máy",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Fundamentals of Artificial Intelligence"
+        ]
+    },
+    {
+        "course_id": "CSC14006",
+        "name_en": "Pattern Recognition",
+        "name_vi": "Nhận dạng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Fundamentals of Artificial Intelligence"
+        ]
+    },
+    {
+        "course_id": "CSC14007",
+        "name_en": "Introduction to Algorithm Complexity Analysis",
+        "name_vi": "Nhập môn phân tích độ phức tạp thuật toán",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques",
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC14008",
+        "name_en": "Scientific Research Methodology",
+        "name_vi": "Phương pháp nghiên cứu khoa học",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC14101",
+        "name_en": "Data Hiding and Steganography",
+        "name_vi": "Ẩn dữ liệu và chia sẻ thông tin",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC14105",
+        "name_en": "Web Science",
+        "name_vi": "Khoa học về web",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC14109",
+        "name_en": "Fuzzy Logic and Applications",
+        "name_vi": "Logic mờ và ứng dụng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC14111",
+        "name_en": "Introduction to Design and Analysis of Algorithms",
+        "name_vi": "Nhập môn thiết kế và phân tích giải thuật",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC14112",
+        "name_en": "Biometrics",
+        "name_vi": "Sinh trắc học",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Fundamentals of Artificial Intelligence"
+        ]
+    },
+    {
+        "course_id": "CSC14113",
+        "name_en": "Compiler",
+        "name_vi": "Trình biên dịch",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Automata and Formal Languages"
+        ]
+    },
+    {
+        "course_id": "CSC14118",
+        "name_en": "Introduction to Big Data",
+        "name_vi": "Nhập môn dữ liệu lớn",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC14114",
+        "name_en": "Applications of Big Data",
+        "name_vi": "Ứng dụng dữ liệu lớn",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Big Data"
+        ]
+    },
+    {
+        "course_id": "CSC14119",
+        "name_en": "Introduction to Data Science",
+        "name_vi": "Nhập môn khoa học dữ liệu",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC14115",
+        "name_en": "Applied Data Science",
+        "name_vi": "Khoa học dữ liệu ứng dụng",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Data Science"
+        ]
+    },
+    {
+        "course_id": "CSC14116",
+        "name_en": "Applied Parallel Programming",
+        "name_vi": "Lập trình song song ứng dụng",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Parallel Programming"
+        ]
+    },
+    {
+        "course_id": "CSC14117",
+        "name_en": "Introduction to IoT Programming",
+        "name_vi": "Nhập môn lập trình kết nối vạn vật",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques"
+        ]
+    },
+    {
+        "course_id": "CSC14120",
+        "name_en": "Parallel Programming",
+        "name_vi": "Lập trình song song",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques"
+        ]
+    },
+    {
+        "course_id": "CSC15001",
+        "name_en": "Computer Security",
+        "name_vi": "An ninh máy tính",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms",
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC15002",
+        "name_en": "Database Security",
+        "name_vi": "Bảo mật cơ sở dữ liệu",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms",
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC15003",
+        "name_en": "Applied Cryptography",
+        "name_vi": "Mã hóa ứng dụng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC15004",
+        "name_en": "Statistical Learning",
+        "name_vi": "Học thống kê",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC15005",
+        "name_en": "Introduction to Cryptography",
+        "name_vi": "Nhập môn mã hóa – mật mã",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC15006",
+        "name_en": "Introduction to Natural Language Processing",
+        "name_vi": "Nhập môn xử lý ngôn ngữ tự nhiên",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC15008",
+        "name_en": "Natural Language Processing and Applications",
+        "name_vi": "Xử lý ngôn ngữ tự nhiên ứng dụng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Natural Language Processing"
+        ]
+    },
+    {
+        "course_id": "CSC15007",
+        "name_en": "Computer Statistics and Applications",
+        "name_vi": "Thống kê máy tính và ứng dụng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Applied Statistics for Engineers and Scientists",
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC15009",
+        "name_en": "Digital Signal Processing",
+        "name_vi": "Xử lý tín hiệu số",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming",
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC15010",
+        "name_en": "Blockchain and Applications",
+        "name_vi": "Blockchain và ứng dụng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques"
+        ]
+    },
+    {
+        "course_id": "CSC15011",
+        "name_en": "Introduction to Statistics Linguistics and Applications",
+        "name_vi": "Nhập môn ngôn ngữ học thống kê và ứng dụng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Applied Statistics for Engineers and Scientists",
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC15102",
+        "name_en": "Social Network Analysis",
+        "name_vi": "Phân tích mạng xã hội",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC15103",
+        "name_en": "Quantitative Finance",
+        "name_vi": "Tính toán tài chính",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer Statistics and Applications"
+        ]
+    },
+    {
+        "course_id": "CSC15104",
+        "name_en": "Data Safety and Recovery",
+        "name_vi": "An toàn và phục hồi dữ liệu",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Operating Systems",
+            "Computer Networking"
+        ]
+    },
+    {
+        "course_id": "CSC15105",
+        "name_en": "Text Mining and Applications",
+        "name_vi": "Khai thác dữ liệu văn bản và ứng dụng",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Natural Language Processing"
+        ]
+    },
+    {
+        "course_id": "CSC15106",
+        "name_en": "Knowledge Engineering Seminars",
+        "name_vi": "Seminar Công nghệ tri thức",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC15107",
+        "name_en": "Privacy-Preserving Data Analysis",
+        "name_vi": "Phân tích dữ liệu bảo toàn tính riêng tư",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Databases"
+        ]
+    },
+    {
+        "course_id": "CSC15201",
+        "name_en": "Capstone Projects in Applied Cryptography and Information",
+        "name_vi": "Đồ án Mã hóa ứng dụng và an ninh thông tin",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 6,
+            "theory": 0,
+            "lab": 6
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC15202",
+        "name_en": "Capstone Projects in Computational Linguistics",
+        "name_vi": "Đồ án Ngôn ngữ học tính toán",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 6,
+            "theory": 0,
+            "lab": 6
+        },
+        "prior_courses": [
+            "Programming Techniques"
+        ]
+    },
+    {
+        "course_id": "CSC16001",
+        "name_en": "Computer Graphics",
+        "name_vi": "Đồ họa máy tính",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC16002",
+        "name_en": "Mathematical Methods for Visual Information Analysis",
+        "name_vi": "Phương pháp toán trong phân tích dữ liệu thị giác",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC16003",
+        "name_en": "Multivariate Statistical Analysis",
+        "name_vi": "Phân tích thống kê dữ liệu nhiều biến",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC16004",
+        "name_en": "Computer Vision",
+        "name_vi": "Thị giác máy tính",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC16005",
+        "name_en": "Digital Image and Video Processing",
+        "name_vi": "Xử lý ảnh số và video số",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC16101",
+        "name_en": "Applied Computer Graphics",
+        "name_vi": "Đồ họa ứng dụng",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC16102",
+        "name_en": "Programming Techniques in Digital Image and Video",
+        "name_vi": "Kỹ thuật lập trình xử lý ảnh số và video số",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming",
+            "Digital Image and Video Processing"
+        ]
+    },
+    {
+        "course_id": "CSC16104",
+        "name_en": "Robot Vision",
+        "name_vi": "Thị giác robot",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC16105",
+        "name_en": "Visual Information Retrieval",
+        "name_vi": "Truy vấn thông tin thị giác",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC16106",
+        "name_en": "Introduction to Smart Device Programming",
+        "name_vi": "Nhập môn lập trình điều khiển thiết bị thông minh",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC16107",
+        "name_en": "Applications of Computer Vision",
+        "name_vi": "Ứng dụng thị giác máy tính",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC16109",
+        "name_en": "Applications in Digital Image and Video Processing",
+        "name_vi": "Ứng dụng xử lý ảnh số và video số",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Programming"
+        ]
+    },
+    {
+        "course_id": "CSC16110",
+        "name_en": "Selected Topics in Computer Graphics",
+        "name_vi": "Chuyên đề Đồ họa máy tính",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer Graphics"
+        ]
+    },
+    {
+        "course_id": "CSC16111",
+        "name_en": "Selected Topics in Computer Vision",
+        "name_vi": "Chuyên đề Thị giác máy tính",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Computer Vision"
+        ]
+    },
+    {
+        "course_id": "CSC16112",
+        "name_en": "Selected Topics in Image and Video Processing",
+        "name_vi": "Chuyên đề Xử lý ảnh số và video số",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Digital Image and Video Processing"
+        ]
+    },
+    {
+        "course_id": "CSC17001",
+        "name_en": "Intelligent Data Analysis",
+        "name_vi": "Phân tích dữ liệu thông minh",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC17107",
+        "name_en": "Applications of Intelligent Data Analysis",
+        "name_vi": "Ứng dụng phân tích dữ liệu thông minh",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Intelligent Data Analysis"
+        ]
+    },
+    {
+        "course_id": "CSC17101",
+        "name_en": "Recommender Systems",
+        "name_vi": "Hệ thống tư vấn",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC17102",
+        "name_en": "Deep Learning for Data Science",
+        "name_vi": "Học sâu cho khoa học dữ liệu",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Introduction to Machine Learning"
+        ]
+    },
+    {
+        "course_id": "CSC17103",
+        "name_en": "Graph Mining",
+        "name_vi": "Khai thác dữ liệu đồ thị",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Fundamentals of Artificial Intelligence"
+        ]
+    },
+    {
+        "course_id": "CSC17104",
+        "name_en": "Programming for Data Science",
+        "name_vi": "Lập trình cho khoa học dữ liệu",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques"
+        ]
+    },
+    {
+        "course_id": "CSC17105",
+        "name_en": "Introduction to Computational Thinking",
+        "name_vi": "Nhập môn tư duy tính toán",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC17106",
+        "name_en": "Online Analytical Processing",
+        "name_vi": "Xử lý phân tích dữ liệu trực tuyến",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Data Structures and Algorithms"
+        ]
+    },
+    {
+        "course_id": "CSC10204",
+        "name_en": "Capstone Projects",
+        "name_vi": "Thực tập dự án tốt nghiệp",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 6,
+            "theory": 0,
+            "lab": 6
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10251",
+        "name_en": "Undergraduate Thesis",
+        "name_vi": "Khóa luận tốt nghiệp",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 10,
+            "theory": 0,
+            "lab": 10
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10252",
+        "name_en": "Industrial-based Thesis",
+        "name_vi": "Thực tập tốt nghiệp",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 10,
+            "theory": 0,
+            "lab": 10
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00003",
+        "name_en": "Calculus 1B",
+        "name_vi": "Vi tích phân 1B",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 3,
+            "theory": 3,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00081",
+        "name_en": "Calculus Laboratory 1B",
+        "name_vi": "Thực hành Vi tích phân 1B",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 1,
+            "theory": 0,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00004",
+        "name_en": "Calculus 2B",
+        "name_vi": "Vi tích phân 2B",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 3,
+            "theory": 3,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00082",
+        "name_en": "Calculus 2B - Practice",
+        "name_vi": "Thực hành Vi tích phân 2B",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 1,
+            "theory": 0,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00030",
+        "name_en": "Linear Algebra",
+        "name_vi": "Đại số tuyến tính",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 3,
+            "theory": 3,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00083",
+        "name_en": "Linear Algebra - Practice",
+        "name_vi": "Thực hành Đại số tuyến tính",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 1,
+            "theory": 0,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00040",
+        "name_en": "Applied Statistics for Engineers and Scientists",
+        "name_vi": "Xác suất thống kê",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 3,
+            "theory": 3,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00085",
+        "name_en": "Statistics - Practice",
+        "name_vi": "Thực hành Xác suất thống kê",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 1,
+            "theory": 0,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00041",
+        "name_en": "Discrete Mathematics",
+        "name_vi": "Toán rời rạc",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 3,
+            "theory": 3,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00086",
+        "name_en": "Discrete Mathematics - Practice",
+        "name_vi": "Thực hành Toán rời rạc",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 1,
+            "theory": 0,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00050",
+        "name_en": "Combinatorial Mathematics",
+        "name_vi": "Toán học tổ hợp",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Programming Techniques"
+        ]
+    },
+    {
+        "course_id": "MTH00051",
+        "name_en": "Applied Mathematics and Statistics",
+        "name_vi": "Toán ứng dụng và thống kê",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00052",
+        "name_en": "Numerical Analysis",
+        "name_vi": "Phương pháp tính",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00053",
+        "name_en": "Number Theory",
+        "name_vi": "Lý thuyết số",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00054",
+        "name_en": "Predicate Calculus",
+        "name_vi": "Phép tính vị từ",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "MTH00056",
+        "name_en": "Mathematics for Artificial Intelligence",
+        "name_vi": "Phương pháp toán cho trí tuệ nhân tạo",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "PHY00001",
+        "name_en": "General Physics 1 (Mechanics - Thermodynamics)",
+        "name_vi": "Vật lý đại cương 1 (Cơ - Nhiệt)",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 3,
+            "theory": 3,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "PHY00002",
+        "name_en": "General Physics 2 (Electromagnetic - Optics)",
+        "name_vi": "Vật lý đại cương 2 (Điện từ - Quang)",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 3,
+            "theory": 3,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "PHY00081",
+        "name_en": "General Physics Laboratory",
+        "name_vi": "Thực hành Vật lý đại cương",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 0,
+            "lab": 2
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CHE00001",
+        "name_en": "General Chemistry 1",
+        "name_vi": "Hóa đại cương 1",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CHE00081",
+        "name_en": "General Chemistry Laboratory 1",
+        "name_vi": "Thực hành Hóa đại cương 1",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 0,
+            "lab": 2
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CHE00002",
+        "name_en": "General Chemistry 2",
+        "name_vi": "Hóa đại cương 2",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CHE00082",
+        "name_en": "General Chemistry Laboratory 2",
+        "name_vi": "Thực hành Hóa đại cương 2",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 0,
+            "lab": 2
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BIO00001",
+        "name_en": "Biology 1",
+        "name_vi": "Sinh đại cương 1",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 3,
+            "theory": 3,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BIO00081",
+        "name_en": "Biology Laboratory 1",
+        "name_vi": "Thực tập Sinh đại cương 1",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 1,
+            "theory": 0,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BIO00002",
+        "name_en": "Biology 2",
+        "name_vi": "Sinh đại cương 2",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 3,
+            "theory": 3,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BIO00082",
+        "name_en": "Biology Laboratory 2",
+        "name_vi": "Thực tập Sinh đại cương 2",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 1,
+            "theory": 0,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "ENV00001",
+        "name_en": "Environmental Science",
+        "name_vi": "Môi trường đại cương",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "ENV00003",
+        "name_en": "Human and Environment",
+        "name_vi": "Con người và môi trường",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "GEO00002",
+        "name_en": "Earth Science",
+        "name_vi": "Khoa học Trái đất",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00003",
+        "name_en": "Ho Chi Minh’s Ideology",
+        "name_vi": "Tư tưởng Hồ Chí Minh",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00004",
+        "name_en": "Introduction to Law",
+        "name_vi": "Pháp luật đại cương",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 3,
+            "theory": 3,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00005",
+        "name_en": "Introduction to Economics",
+        "name_vi": "Kinh tế đại cương",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00006",
+        "name_en": "Introduction to Psychology",
+        "name_vi": "Tâm lý đại cương",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00007",
+        "name_en": "Creativity Methodologies",
+        "name_vi": "Phương pháp luận sáng tạo",
+        "relation_to_curriculum": "General Education (elective)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00011",
+        "name_en": "General English 1",
+        "name_vi": "Anh văn 1",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 3,
+            "theory": 2,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00012",
+        "name_en": "General English 2",
+        "name_vi": "Anh văn 2",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 3,
+            "theory": 2,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00013",
+        "name_en": "Academic English 1",
+        "name_vi": "Anh văn 3",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 3,
+            "theory": 2,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00014",
+        "name_en": "Academic English 2",
+        "name_vi": "Anh văn 4",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 3,
+            "theory": 2,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00021",
+        "name_en": "Physical Education I",
+        "name_vi": "Thể dục 1",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 2,
+            "theory": 1,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00022",
+        "name_en": "Physical Education II",
+        "name_vi": "Thể dục 2",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 2,
+            "theory": 1,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00101",
+        "name_en": "Marxist-Leninist Philosophy",
+        "name_vi": "Triết học Mác - Lênin",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 3,
+            "theory": 3,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00102",
+        "name_en": "Marxist-Leninist Political Economics",
+        "name_vi": "Kinh tế chính trị Mác - Lênin",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00103",
+        "name_en": "Scientific Socialism",
+        "name_vi": "Chủ nghĩa xã hội khoa học",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "BAA00104",
+        "name_en": "History of Vietnamese Communist Party",
+        "name_vi": "Lịch sử Đảng Cộng sản Việt Nam",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 2,
+            "theory": 2,
+            "lab": 0
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC00006",
+        "name_en": "Introduction to Artificial Intelligence",
+        "name_vi": "Giới thiệu ngành Trí tuệ nhân tạo",
+        "relation_to_curriculum": "General Education (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC18001",
+        "name_en": "Introduction to Deep Learning",
+        "name_vi": "Nhập môn học sâu",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC18101",
+        "name_en": "Artificial Intelligence for Information Security",
+        "name_vi": "Trí tuệ nhân tạo cho an ninh thông tin",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Fundamentals of Artificial Intelligence",
+            "Computer Networking"
+        ]
+    },
+    {
+        "course_id": "CSC18102",
+        "name_en": "Mathematics for Optimization",
+        "name_vi": "Phương pháp toán cho tối ưu",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC18103",
+        "name_en": "Swarm Intelligence",
+        "name_vi": "Trí tuệ bầy đàn",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Fundamentals of Artificial Intelligence"
+        ]
+    },
+    {
+        "course_id": "CSC18104",
+        "name_en": "Introduction to MultiAgent Systems",
+        "name_vi": "Nhập môn hệ thống đa tác nhân",
+        "relation_to_curriculum": "Specializations (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Fundamentals of Artificial Intelligence"
+        ]
+    },
+    {
+        "course_id": "CSC18105",
+        "name_en": "Artificial Intelligence Applications",
+        "name_vi": "Trí tuệ nhân tạo ứng dụng",
+        "relation_to_curriculum": "Graduating works (elective)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": [
+            "Fundamentals of Artificial Intelligence"
+        ]
+    },
+    {
+        "course_id": "CSC10010",
+        "name_en": "Introduction to Programming for Artificial Intelligence",
+        "name_vi": "Lập trình cho trí tuệ nhân tạo",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    },
+    {
+        "course_id": "CSC10011",
+        "name_en": "Software Engineering for Artificial Intelligence",
+        "name_vi": "Công nghệ phần mềm cho hệ thống trí tuệ nhân tạo",
+        "relation_to_curriculum": "Foundation in concentrations (compulsory)",
+        "credits": {
+            "total": 4,
+            "theory": 3,
+            "lab": 1
+        },
+        "prior_courses": []
+    }
+]
