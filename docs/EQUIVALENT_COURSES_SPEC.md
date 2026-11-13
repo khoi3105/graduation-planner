@@ -52,15 +52,20 @@ Nếu sinh viên đã có điểm đỗ môn $c \in E_k$ trong quá khứ ($P_c 
 ```json
 [
   {
-    "equivalent_id": "EQ_COMPUTER_VISION",
-    "name": "Thị giác máy tính và ứng dụng",
-    "target_group": "CN_TC",
-    "credits": 4,
-    "courses": ["CSC16004", "CSC16107"],
-    "description": "Thị giác máy tính (Lý thuyết) tương đương Ứng dụng thị giác máy tính"
+    "equivalent_id": "EQ_008",
+    "name": "Giải tích B1 / Vi tích phân 1B / Vi tích phân 1",
+    "target_group": null,
+    "credits": 3,
+    "courses": ["MTH00005", "MTH00003", "TTH026"],
+    "description": "STT 8 - Danh mục các học phần tương đương/thay thế - CTĐT Chất lượng cao ngành CNTT (Khoa CNTT, 01/08/2023)."
   }
 ]
 ```
+
+* Tệp gồm 140 nhóm, chép theo đúng 141 dòng của danh mục chính thức (STT 13 gộp vào STT 14). Mỗi nhóm liệt kê mã mới nhất trước: HP03, HP02, HP01.
+* `target_group: null` nghĩa là tín chỉ được tính vào nhóm CTĐT của môn trong nhóm đang có mặt trong danh mục (nhóm này khác nhau theo từng chuyên ngành).
+* Hai quan hệ không phải 1-1 trong danh mục **chưa được mô hình hóa**: STT 1 (BAA00001 được thay bằng cả ba môn BAA00101 + BAA00102 + BAA00103) và STT 16-17 (CSC00004 thay chung cho CSC00001 và CSC00002).
+* Danh mục ban hành ngày 01/08/2023 nên chưa có các mã môn mới của khóa 2025 (ví dụ `CSC10012`).
 
 ---
 
