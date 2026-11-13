@@ -51,7 +51,6 @@ from .conflict_analyzer import (
     fast_pre_check,
     validate_pinned_courses,
 )
-)
 
 __all__ = [
     # Flags
