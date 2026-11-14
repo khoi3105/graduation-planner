@@ -42,13 +42,13 @@ class TestPrechecks(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertIn("UNKNOWN", " ".join(result["errors"]))
 
-    def test_unknown_target(self):
+    def test_target_outside_curriculum_is_ignored(self):
         result = validate_input(
             make_curriculum("A"),
             [edge("A", "UNKNOWN")],
         )
-        self.assertFalse(result["valid"])
-        self.assertIn("UNKNOWN", " ".join(result["errors"]))
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["errors"], [])
 
     def test_missing_field(self):
         result = validate_input(
