@@ -89,16 +89,16 @@ def validate_input(curriculum_data, dependencies_data):
                 f"Quan hệ {index}: source và target phải là chuỗi không rỗng."
             )
             continue
+         
+        # Target ngoài CTĐT đang chọn: bỏ qua.
+        if target not in course_info:
+            continue
 
-        missing = [
-            code for code in dict.fromkeys([source, target])
-            if code not in course_info
-        ]
-
-        if missing:
+        # Target thuộc CTĐT: source phải tồn tại.
+        if source not in course_info:
             errors.append(
-                f"{source} -> {target}: mã môn không tồn tại: "
-                + ", ".join(missing)
+                f"{source} -> {target}: môn tiên quyết "
+                f"không có trong danh sách môn: {source}"
             )
             continue
 
