@@ -12,9 +12,13 @@
 2. [Hệ thống Ràng buộc 10-Bitmask (Constraints Architecture)](#2-hệ-thống-ràng-buộc-10-bitmask-constraints-architecture)
    - [2.1. Bảng chỉ số nhị phân điều khiển 10-Bit Mask](#21-bảng-chỉ-số-nhị-phân-điều-khiển-10-bit-mask)
    - [2.2. Chi tiết 10 ràng buộc toán học & Mô-đun phụ trợ](#22-chi-tiết-10-ràng-buộc-toán-học--mô-đun-phụ-trợ)
-3. [Hàm Mục Tiêu Phân Tầng Tuyến Tính (Hierarchical Objective)](#3-hàm-mục-tiêu-phân-tầng-tuyến-tính-hierarchical-objective)
+3. [Hàm Mục Tiêu Phân Tầng Tuyến Tính (Hierarchical Objective) & Cơ Sở Định Lượng Trọng Số](#3-hàm-mục-tiêu-phân-tầng-tuyến-tính-hierarchical-objective--cơ-sở-định-lượng-trọng-số)
    - [3.1. Cấu trúc mục tiêu tích hợp hàm phạt mềm (Unified Soft Penalties)](#31-cấu-trúc-mục-tiêu-tích-hợp-hàm-phạt-mềm-unified-soft-penalties)
-   - [3.2. Cơ chế Gom môn Tối đa (Maximal Course Packing)](#32-cơ-chế-gom-môn-tối-đa-maximal-course-packing)
+   - [3.2. Cơ sở Định lượng Trọng số & Định lý Chặn (Bounding Theorem)](#32-cơ-sở-định-lượng-trọng-số--định-lý-chặn-bounding-theorem)
+   - [3.3. Tiêu chí phân định $w_1 = 10$ (Độ sâu DAG) vs $w_2 = 5$ (Độ hiếm mở môn)](#33-tiêu-chí-phân-định-w_1--10-độ-sâu-dag-vs-w_2--5-độ-hiếm-mở-môn)
+   - [3.4. Xử lý Tín chỉ Tốt nghiệp (Graduation Credits Handling Architecture)](#34-xử-lý-tín-chỉ-tốt-nghiệp-graduation-credits-handling-architecture)
+   - [3.5. Cơ chế Xóa bỏ Hardcode & Cấu hình Động theo Profile Sinh viên](#35-cơ-chế-xóa-bỏ-hardcode--cấu-hình-động-theo-profile-sinh-viên)
+   - [3.6. Cơ chế Gom môn Tối đa (Maximal Course Packing)](#36-cơ-chế-gom-môn-tối-đa-maximal-course-packing)
 4. [Động cơ Giải toán CP-SAT \& Cơ chế Fallback Relaxation (Module 4)](#4-động-cơ-giải-toán-cp-sat--cơ-chế-fallback-relaxation-module-4)
    - [4.1. Nguyên lý Bộ giải Google OR-Tools CP-SAT](#41-nguyên-lý-bộ-giải-google-or-tools-cp-sat)
    - [4.2. Quy trình Quét Nới lỏng Đa Tầng (Multi-Level Relaxation Trials)](#42-quy-trình-quét-nới-lỏng-đa-tầng-multi-level-relaxation-trials)
@@ -199,36 +203,115 @@ flowchart LR
 
 ---
 
-## 3. HÀM MỤC TIÊU PHÂN TẦNG TUYẾN TÍNH (HIERARCHICAL OBJECTIVE)
+## 3. HÀM MỤC TIÊU PHÂN TẦNG TUYẾN TÍNH (HIERARCHICAL OBJECTIVE) & CƠ SỞ ĐỊNH LƯỢNG TRỌNG SỐ
 
 ### 3.1. Cấu trúc mục tiêu tích hợp hàm phạt mềm (Unified Soft Penalties)
 
 Hàm mục tiêu tổng quát kết hợp 4 thành phần tuyến tính hóa có trọng số phân tầng ($M_1 \gg M_2 \gg M_3$):
 $$\min Z = M_1 \cdot Z_{\text{chính}} + M_2 \cdot Z_{\text{balance}} + Z_{\text{tie-breaker}} + Z_{\text{soft\_penalties}}$$
-*(với $M_1 = 10000, M_2 = 100, M_3 = 1$)*
+*(với $M_1 = 10000, M_2 = 100, M_3 = 1$ theo cấu hình chuẩn trong `config.yaml`)*
 
 ```mermaid
 flowchart TD
-    Z1["TẦNG 1 (M1 = 10,000): Z_chính\n- Phạt dời môn chuỗi găng dài d_i\n- Phạt dời môn hiếm mở (rarity)\n-> Ép học sớm nhất các môn trọng yếu"]
-    Z2["TẦNG 2 (M2 = 100): Z_balance\n- Phạt độ lệch so với trần lý tưởng C_ideal = 20 TC\n- Gom môn sát trần 18-19 TC trước 100 TC\n- Miễn trừ phạt (dev_t = 0) khi đã đạt >= 100 TC"]
+    Z1["TẦNG 1 (M1 = 10,000): Z_chính\n- Phạt dời môn chuỗi găng dài d_i (w1 = 10)\n- Phạt dời môn hiếm mở rarity_i (w2 = 5)\n-> Ép học sớm nhất các môn nút thắt topo"]
+    Z2["TẦNG 2 (M2 = 100): Z_balance\n- Phạt độ lệch so với trần lý tưởng C_ideal = 20 TC\n- Gom môn sát trần 15-18 TC trong giai đoạn đầu\n- Miễn trừ phạt (dev_t = 0) khi sinh viên đã đạt >= 100 TC"]
     Z3["TẦNG 3 (M3 = 1): Z_tie-breaker\n- Phá vỡ tính đối xứng hoán vị giữa các môn tự chọn\n- Đảm bảo kết quả ổn định và tất định 100%"]
-    ZS["THÀNH PHẦN PHẠT MỀM: Z_soft_penalties\n- Phạt thiếu tải học kỳ (underload)\n- Phạt mở môn trái lịch (offering slack)\n- Phạt trễ tiên quyết (prereq retake)\n- Phạt trùng thời khóa biểu (time conflict)"]
+    ZS["THÀNH PHẦN PHẠT MỀM: Z_soft_penalties\n- Phạt thiếu tải học kỳ (underload_penalty = 500)\n- Phạt dời mở môn trái lịch (offering_slack = 1000)\n- Phạt trễ tiên quyết (prereq_slack = 1500)\n- Phạt xung đột TKB (conflict_slack = 2000)"]
     Z1 --> Z2 --> Z3 --> ZS
 ```
 
-1. **$Z_{\text{chính}}$ -- Tối ưu tiến độ chuỗi găng:**
+1. **$Z_{\text{chính}}$ -- Tối ưu tiến độ chuỗi găng và cơ hội mở môn:**
    $$Z_{\text{chính}} = \sum_{i=0}^{N_c - 1} \sum_{t=0}^{N_s - 1} (t + 1) \cdot \alpha_i \cdot x_{i, t}$$
-   với $\alpha_i = [w_1 \cdot d_i + w_2 \cdot (N_s - \sum_k O_{i, k} + 1)] \cdot W_i$.
-2. **$Z_{\text{balance}}$ -- Gom tải sát trần & Miễn trừ Senior:**
-   Phạt độ lệch tuyệt đối so với mức trần $C_{\text{ideal}} = C_{\max}$ qua biến phụ $dev_t \ge 0$. Khi sinh viên đạt $\ge 100$ TC, $dev_t = 0$ để cho phép học nhẹ nhàng.
-3. **$Z_{\text{tie-breaker}}$ -- Triệt tiêu đối xứng hoán vị:**
+   với hệ số ưu tiên học sớm $\alpha_i$ được lượng hóa bởi:
+   $$\alpha_i = \left[ w_1 \cdot d_i + w_2 \cdot \left(N_s - \sum_{k=0}^{N_s - 1} O_{i, k} + 1\right) \right] \cdot W_i$$
+2. **$Z_{\text{balance}}$ -- Cân bằng tải lượng & Gom môn tối đa (Maximal Course Packing):**
+   Phạt độ lệch tuyệt đối so với mức trần $C_{\text{ideal}} = C_{\max}$ qua biến phụ $dev_t \ge 0$:
+   $$dev_t \ge \sum_{i=0}^{N_c - 1} W_i x_{i, t} - C_{\text{ideal}}, \quad dev_t \ge C_{\text{ideal}} - \sum_{i=0}^{N_c - 1} W_i x_{i, t}$$
+   Khi sinh viên đạt mốc tích lũy $\ge 100$ TC (giai đoạn Senior), biến $dev_t = 0$ thông qua mệnh đề reification, giải phóng sinh viên khỏi áp lực gom môn đầy tải.
+3. **$Z_{\text{tie-breaker}}$ -- Triệt tiêu đối xứng hoán vị (Symmetry Breaking):**
    $$Z_{\text{tie-breaker}} = \sum_{i=0}^{N_c - 1} i \cdot y_i$$
+   Đảm bảo khi hai môn tự chọn có tín chỉ, chuỗi găng và độ hiếm hoàn toàn như nhau, bộ giải vẫn cho ra nghiệm duy nhất tất định.
 4. **$Z_{\text{soft\_penalties}}$ -- Tích hợp toàn diện các hàm phạt mềm:**
    Tự động gom toàn bộ các biến bù $\text{slack} \times \text{weight}$ được đăng ký từ các mô-đun vào hàm mục tiêu chung.
 
-### 3.2. Cơ chế Gom môn Tối đa (Maximal Course Packing)
+---
+
+### 3.2. Cơ sở Định lượng Trọng số & Định lý Chặn (Bounding Theorem)
+
+#### Câu hỏi cốt lõi (Huân):
+> *"Tại sao hàm mục tiêu lại có các trọng số đó ($M_1=10000, M_2=100, M_3=1, w_1=10, w_2=5$)? Tại sao chỉ số này lại nhiều hơn/ít hơn chỉ số kia dựa trên tiêu chí nào?"*
+
+#### 1. Định lý Chặn phân tầng ($M_1 \gg M_2 \gg M_3$):
+Để hàm mục tiêu đa tầng đạt được bản chất **Ưu tiên từ điển (Lexicographical Optimization)** mà không bị hiện tượng đánh đổi nghịch đảo (Trade-off Distortion), trọng số tầng trên phải lớn hơn độ biến thiên tối đa khả dĩ của toàn bộ tầng dưới.
+
+* **Độ biến thiên tối đa của Tầng 2 ($Z_{\text{balance}}$):**
+  Trong trường hợp xấu nhất, sinh viên học 0 tín chỉ trong suốt $N_s$ học kỳ:
+  $$\max \Delta Z_{\text{balance}} \le N_s \times C_{\text{ideal}} = 12 \times 20 = 240$$
+  Khi nhân với trọng số tầng $M_2 = 100$, tổng phạt tải lệch tối đa là:
+  $$\text{Penalty}_{\text{balance}}^{\max} = 100 \times 240 = 24,000$$
+
+* **Chi phí tối thiểu khi dời 1 môn chuỗi găng ở Tầng 1 ($Z_{\text{chính}}$):**
+  Xét một môn cơ sở ngành cốt lõi (ví dụ CSLT hoặc CTDL&GT có $W_i = 4, d_i \ge 2$):
+  $$\alpha_i \ge (10 \times 2 + 5 \times 1) \times 4 = 100$$
+  Nếu môn này bị dời trễ chỉ đúng **1 học kỳ** ($\Delta t = 1$):
+  $$\Delta Z_{\text{chính}} \ge 1 \times 100 = 100$$
+  Khi nhân với trọng số tầng $M_1 = 10000$:
+  $$\Delta (\text{M}_1 \cdot Z_{\text{chính}}) \ge 10000 \times 100 = 1,000,000$$
+
+* **Kết luận toán học:**
+  $$1,000,000 \gg 24,000 \quad \left(\Delta Z_{\text{tầng 1}} > 40 \times \max \Delta Z_{\text{tầng 2}}\right)$$
+  Điều này chứng minh bằng toán học rằng: **Bộ giải CP-SAT tuyệt đối không bao giờ hy sinh việc đẩy sớm môn chuỗi găng chỉ để làm đẹp tải học kỳ.** Tầng 1 luôn chi phối 100%, tầng 2 chỉ có tác dụng sắp xếp tải giữa các phương án có cùng chất lượng chuỗi găng.
+
+---
+
+### 3.3. Tiêu chí phân định $w_1 = 10$ (Độ sâu DAG) vs $w_2 = 5$ (Độ hiếm mở môn)
+
+| Đại lượng | Trọng số | Bản chất nút thắt | Mức độ nguy cơ đối với tốt nghiệp |
+| :--- | :---: | :--- | :--- |
+| **Độ sâu chuỗi găng DAG ($d_i$)** | **$w_1 = 10$** | **Nút thắt cấu trúc hình học (Topological Bottleneck)** | **CỰC KỲ CAO.** Nếu trễ môn gốc (CSLT, NMCNTT, TRR), toàn bộ cây con phía sau gồm hàng chục môn chuyên ngành bị phong tỏa theo hiệu ứng domino, chắc chắn kéo dài thời gian tốt nghiệp từ 1 đến 2 năm. |
+| **Độ hiếm chu kỳ mở môn ($\text{rarity}_i$)** | **$w_2 = 5$** | **Nút thắt chu kỳ thời gian (Temporal Periodicity Bottleneck)** | **TRUNG BÌNH.** Nếu lỡ kỳ mở môn, sinh viên phải đợi đến chu kỳ năm sau. Tuy nhiên đây chỉ là hạn chế về lịch xếp lớp, nhà trường có thể mở lớp hè/học kỳ phụ hoặc cho học ghép với khóa sau. |
+
+$\implies$ **Tiêu chí:** Nút thắt cấu trúc đồ thị phụ thuộc (DAG dependency) có tính bất biến toán học và không thể nới lỏng, do đó được gán trọng số ưu tiên **gấp đôi ($w_1 = 2 \times w_2$)** so với nút thắt chu kỳ mở lớp thời vụ.
+
+---
+
+### 3.4. Xử lý Tín chỉ Tốt nghiệp (Graduation Credits Handling Architecture)
+
+Hệ thống bảo đảm chuẩn đầu ra tốt nghiệp thông qua cơ chế đa tầng liên hoàn:
+
+1. **Ràng buộc sàn tín chỉ tích lũy toàn khóa:**
+   $$\sum_{i=0}^{N_c - 1} W_i \cdot y_i \ge \text{min\_graduation\_credits}$$
+   Giá trị $\text{min\_graduation\_credits}$ được tính động bằng tổng chỉ tiêu của các khối học phần trong CTĐT ($\sum_g \text{credits\_target}_g$), tự động tương thích từ 118 đến 128+ tín chỉ.
+2. **Ràng buộc chỉ tiêu từng khối/nhóm kiến thức độc lập ($\forall g \in \mathcal{G}$):**
+   $$\text{core\_credits}_g + \text{elective\_credits}_g \ge \text{credits\_target}_g$$
+   - Môn bắt buộc: Cưỡng bức $y_i = 1 \quad \forall i \in \mathcal{M}_g^{\text{must}}$.
+   - Môn tự chọn: Tự do chọn tổ hợp tối ưu sao cho tổng tín chỉ nhóm đạt chỉ tiêu yêu cầu.
+3. **Quy đổi học phần tương đương (`apply_equivalent_credit_transfer`):**
+   Khi sinh viên đã hoàn thành môn tương đương (ví dụ môn mã cũ, môn liên thông):
+   - Tín chỉ được chuyển thẳng vào nhóm đích tương ứng.
+   - Kích hoạt nhóm loại trừ SOS1 ($\sum_{j \in S_{eq}} y_j \le 1$) để khóa không cho đăng ký lại môn mới cùng nội dung, tránh dư thừa tín chỉ tốt nghiệp.
+4. **Miễn trừ Tải Senior ($\ge 100$ TC):**
+   Áp dụng biến Boolean $is\_senior_t \iff \sum_{k=0}^{t-1} \text{credits}_k \ge 100\text{ TC}$.
+   Khi $is\_senior_t = 1$, sàn tín chỉ tối thiểu được hạ từ 14 TC xuống 1-4 TC, cho phép sinh viên năm cuối chỉ đăng ký Đồ án/Khóa luận tốt nghiệp (hoặc môn còn thiếu) mà không bị hệ thống báo lỗi thiếu tải.
+
+---
+
+### 3.5. Cơ chế Xóa bỏ Hardcode & Cấu hình Động theo Profile Sinh viên
+
+Hệ thống đã **loại bỏ 100% hardcode** trong toàn bộ động cơ ràng buộc:
+- **Ngưỡng số học & Trọng số:** Quản lý tập trung trong file [config.yaml](file:///e:/TDTT/ComputationalThinking_Group3/constraints_engine/config.yaml).
+- **Hồ sơ sinh viên (Objective Profiles):** Hỗ trợ điều chỉnh linh hoạt mục tiêu tối ưu qua tham số `objective_profile`:
+  - **`BALANCED` (Mặc định):** $M_1=10000, M_2=100, w_1=10, w_2=5$ (Cân đối hoàn hảo giữa học đúng tiến độ và phân bố tải đều 15-18 TC/kỳ).
+  - **`FAST_TRACK`:** $M_1=25000, M_2=20, w_1=15, w_2=5$ (Đẩy tải tối đa lên các kỳ đầu sát trần 20 TC, hoàn thành toàn bộ CTĐT trong 3 - 3.5 năm).
+  - **`LIGHT_LOAD`:** $M_1=5000, M_2=500, w_1=5, w_2=5$ (Giảm tải học kỳ xuống 12-15 TC/kỳ, giảm áp lực học tập cho sinh viên vừa học vừa làm).
+- **Dữ liệu CTĐT động:** Nhóm môn loại trừ SOS1 tự động nhận diện từ cờ `"loai_tru": true` trong CTĐT; tên môn và tín chỉ ngoài danh mục được nạp tự động từ file kế hoạch mở môn thay vì gán tĩnh.
+
+---
+
+### 3.6. Cơ chế Gom môn Tối đa (Maximal Course Packing)
 - Trước mốc 100 TC: Ưu tiên gom tối đa số môn mở phù hợp trong phạm vi trần 20 TC.
-- Nếu tổng tải môn mở vượt quá 20 TC, hệ thống xem xét **bỏ hoặc dời ít môn nhất (1--2 môn)** và giữ lại 4--5 môn đạt tổng tải từ **18--19 TC**.
+- Nếu tổng tải môn mở vượt quá 20 TC, hệ thống xem xét **bỏ hoặc dời ít môn nhất (1--2 môn)** và giữ lại 4--5 môn đạt tổng tải từ **15--18 TC**.
+- Đảm bảo đúng tiến độ phân luồng mở môn của nhà trường: Chỉ những môn được mở cho cohort sinh viên tại đúng học kỳ mới được phép xếp vào lộ trình.
 
 ---
 

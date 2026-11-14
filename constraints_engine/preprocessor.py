@@ -867,9 +867,21 @@ def prepare_academic_data(
     if missing_cids:
         for mcid in missing_cids:
             dummy_group = Group(id="NGOAI_CTDT", description="Môn ngoài CTĐT", credits_target=0, courses=[mcid]) if Group is not None else type("G", (), {"id": "NGOAI_CTDT"})()
-            # Môn ngoài CTĐT đã hoàn thành: nạp trực tiếp thành Course object của schema
-            c_name = "Kỹ năng mềm" if mcid == "CSC10121" else f"Học phần {mcid}"
-            c_credits = 3 if mcid == "CSC10121" else 3
+            # Môn ngoài CTĐT đã hoàn thành: nạp trực tiếp thành Course object động từ danh mục mở môn (hoàn toàn không hardcode)
+            c_name = f"Học phần {mcid}"
+            c_credits = 3
+            try:
+                mo_hp_file = _mvp_dir / "ke_hoach_mo_hp.json"
+                if mo_hp_file.exists():
+                    import json as _json
+                    with open(mo_hp_file, "r", encoding="utf-8") as _f:
+                        for _row in _json.load(_f):
+                            if _row.get("course_id") == mcid:
+                                c_name = _row.get("course_name", c_name)
+                                c_credits = int(_row.get("credits", c_credits))
+                                break
+            except Exception:
+                pass
             extra_c = Course(
                 id=mcid,
                 name=c_name,
