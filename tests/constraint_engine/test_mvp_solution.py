@@ -7,7 +7,7 @@ def test_mvp_curriculum_has_valid_group_membership():
     groups, courses = load_raw_mvp_data()
     course_ids = {course.id for course in courses}
 
-    assert len(groups) == 8
+    assert len(groups) == 9
     assert len(course_ids) == len(courses)
     assert all(group.credits_target > 0 for group in groups)
     assert all(set(group.courses) <= course_ids for group in groups)
