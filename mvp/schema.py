@@ -47,12 +47,12 @@ class EquivalentGroup:
     """
     Nhóm học phần tương đương (có thể thay thế cho nhau, chỉ được tích lũy 1 lần).
 
-    Ví dụ: Cơ sở lập trình (CSC10012, K2025) tương đương Nhập môn lập trình (CSC10001, K2020).
+    Ví dụ: Vi tích phân 1 (MTH00005) thay thế Vi tích phân 1B (MTH00003) và Giải tích B1 (TTH026).
     Dữ liệu nguồn: mvp/equivalent_courses.json.
     """
-    equivalent_id: str       # Mã nhóm tương đương (vd: "EQ_COMPUTER_VISION")
+    equivalent_id: str       # Mã nhóm tương đương (vd: "EQ_008")
     name: str                # Tên nhóm
-    target_group: str        # Mã nhóm CTĐT đích mà tín chỉ được tính vào (vd: "CN_TC")
+    target_group: Optional[str]  # Mã nhóm CTĐT đích mà tín chỉ được tính vào (vd: "CN_TC"); None = tự lấy nhóm của môn trong danh mục
     credits: int             # Số tín chỉ của một môn trong nhóm
     courses: List[str]       # Danh sách mã môn tương đương
     description: str = ""    # Mô tả / căn cứ quy đổi

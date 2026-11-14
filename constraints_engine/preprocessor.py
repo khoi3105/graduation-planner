@@ -677,7 +677,7 @@ def load_equivalent_courses(json_path: Optional[Union[str, Path]] = None) -> Lis
         groups.append(EquivalentGroup(
             equivalent_id=item["equivalent_id"],
             name=item.get("name", ""),
-            target_group=item["target_group"],
+            target_group=item.get("target_group"),
             credits=int(item.get("credits", 0)),
             courses=list(item.get("courses", [])),
             description=item.get("description", ""),
@@ -732,6 +732,7 @@ def build_equivalent_index_groups(
     group_to_id: Dict[str, int],
     P: np.ndarray,
     M_must: np.ndarray,
+    E_opt: Optional[np.ndarray] = None,
 ) -> Tuple[List[Dict[str, Any]], List[str]]:
     """
     Ánh xạ các nhóm tương đương sang chỉ số (index) trong đồ thị môn học.
@@ -740,6 +741,10 @@ def build_equivalent_index_groups(
       {"equivalent_id": str, "target_group": str, "target_g": int,
        "members": List[int]   # chỉ số các môn thuộc nhóm VÀ có trong danh mục hiện hành,
        "credits": int}
+
+    target_group để trống (None) -> tự lấy nhóm CTĐT của môn đầu tiên trong nhóm có mặt trong danh mục
+    (dùng cho danh mục thay thế mã cũ <-> mã mới của Khoa, nơi nhóm CTĐT phụ thuộc từng chuyên ngành).
+    Nhóm không có môn nào trong danh mục hiện hành được bỏ qua (không cảnh báo).
 
     Nhóm bị loại (kèm cảnh báo) nếu:
       - target_group không tồn tại trong CTĐT;
@@ -755,7 +760,23 @@ def build_equivalent_index_groups(
             if cid in course_to_id and course_to_id[cid] not in members:
                 members.append(course_to_id[cid])
 
-        target_g = group_to_id.get(eg.target_group)
+        if not members:
+            continue
+
+        if eg.target_group is None:
+            target_g = next(
+                (
+                    int(g)
+                    for i in members
+                    for g in range(M_must.shape[0])
+                    if M_must[g, i] == 1 or (E_opt is not None and E_opt[g, i] == 1)
+                ),
+                None,
+            )
+            if target_g is None:
+                continue
+        else:
+            target_g = group_to_id.get(eg.target_group)
         if target_g is None:
             warnings.append(
                 f"[{eg.equivalent_id}] Bỏ qua: target_group '{eg.target_group}' không tồn tại trong CTĐT."
@@ -776,7 +797,9 @@ def build_equivalent_index_groups(
 
         index_groups.append({
             "equivalent_id": eg.equivalent_id,
-            "target_group": eg.target_group,
+            "target_group": eg.target_group if eg.target_group is not None else next(
+                gid for gid, g in group_to_id.items() if g == target_g
+            ),
             "target_g": target_g,
             "members": members,
             "credits": int(eg.credits),
@@ -912,7 +935,7 @@ def prepare_academic_data(
 
     _, delta_REQ = build_student_status_and_delta(full_completed_list, course_to_id, W, M_must, E_opt, REQ)
     equivalent_index_groups, equivalent_warnings = build_equivalent_index_groups(
-        equivalent_groups, course_to_id, group_to_id, P, M_must
+        equivalent_groups, course_to_id, group_to_id, P, M_must, E_opt
     )
 
     # Môn sinh viên tự ghim: {mã_môn: kỳ (từ 1)}
