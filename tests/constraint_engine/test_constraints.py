@@ -180,15 +180,13 @@ def _empty_last_term_inputs():
 def test_is_active_holds_exactly_when_term_has_load(term, active, feasible):
     groups, courses, config = _empty_last_term_inputs()
     bundle = prepare_academic_data(groups, courses, config, num_terms=3)
-    model, _, _, _ = build_cpsat_academic_model(
-        bundle, constraint_mask=ConstraintBit.ALL_STRICT
-    )
-    model.Add(bundle["is_active"][term] == active)
+    model, _, _, _ = build_cpsat_academic_model(bundle)
+    model.add(bundle["is_active"][term] == active)
 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = 5
     solver.parameters.num_workers = 1
-    status = solver.StatusName(solver.Solve(model))
+    status = solver.status_name(solver.solve(model))
 
     if feasible:
         assert status in {"OPTIMAL", "FEASIBLE"}
