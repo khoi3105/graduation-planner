@@ -36,6 +36,7 @@ from constraints_engine import (
     export_schedule_to_json,
     load_equivalent_courses,
 )
+from constraints_engine.preprocessor import prepare_academic_data
 from mvp.schema import SolverConfig
 from mvp.convert_data import load_curriculum_and_offerings
 
@@ -531,13 +532,13 @@ def main():
     print_banner("KỊCH BẢN 3: HỌC PHẦN TƯƠNG ĐƯƠNG (SOS1 + QUY ĐỔI TÍN CHỈ VÀO NHÓM ĐÍCH)")
     equivalent_groups = load_equivalent_courses()
     print(f"Đã nạp {len(equivalent_groups)} nhóm tương đương từ mvp/equivalent_courses.json")
-    print("Sinh viên đã đỗ: MTH00001 (Giải tích 1 - mã cũ, ngoài danh mục) và CSC16004 (Thị giác máy tính)")
+    print("Sinh viên đã đỗ 2 mã cũ ngoài danh mục: MTH00003 (Vi tích phân 1B) và CTT101 (Cấu trúc dữ liệu và giải thuật)")
 
     config_eq = SolverConfig(
         min_credits_per_term=10,
         max_credits_per_term=20,
         max_terms=12,
-        completed_courses=["MTH00001", "CSC16004"],
+        completed_courses=["MTH00003", "CTT101"],
         equivalent_groups=equivalent_groups,
     )
     output_eq = solve_academic_plan(
@@ -546,13 +547,21 @@ def main():
     )
     print(f"[+] Trạng thái Solver : {output_eq.status}")
     if output_eq.status in ("OPTIMAL", "FEASIBLE"):
-        chosen = selected_courses(output_eq, config_eq)
-        for eg in equivalent_groups:
-            check(f"{eg.equivalent_id}: học tối đa 1 môn trong nhóm {eg.courses}",
-                  sum(1 for c in eg.courses if c in chosen) <= 1)
-        scheduled_ids = {c.course_id for term in output_eq.schedule for c in term.courses}
-        check("MTH00005 (tương đương MTH00001 đã đỗ) KHÔNG bị xếp lại", "MTH00005" not in scheduled_ids)
-        check("CSC16107 (tương đương CSC16004 đã đỗ) KHÔNG bị xếp lại", "CSC16107" not in scheduled_ids)
+        bundle_eq = prepare_academic_data(config=config_eq, num_terms=12, terms_per_year=3)
+        # Chỉ đếm các môn có trong danh mục: mã cũ đã đỗ được quy đổi sang mã mới nên không tính 2 lần
+        scheduled_eq = {c.course_id for term in output_eq.schedule for c in term.courses}
+        violated = [
+            eg.equivalent_id for eg in equivalent_groups
+            if sum(1 for cid in eg.courses if cid in scheduled_eq and cid in bundle_eq["course_to_id"]) > 1
+        ]
+        check(f"Cả {len(equivalent_groups)} nhóm tương đương: tối đa 1 môn trong danh mục được tích lũy", not violated)
+        for note in bundle_eq["equivalent_notes"]:
+            print(f"   [i] {note}")
+        passed = lambda cid: bundle_eq["P"][bundle_eq["course_to_id"][cid]] == 1  # noqa: E731
+        check("MTH00005 (thay thế MTH00003 đã đỗ) được tính là đã hoàn thành", passed("MTH00005"))
+        check("CSC10004 (thay thế CTT101 đã đỗ) được tính là đã hoàn thành", passed("CSC10004"))
+        check("Mã cũ MTH00003, CTT101 không bị nạp thành môn ngoài CTĐT",
+              not ({"MTH00003", "CTT101"} & set(bundle_eq["course_to_id"])))
     elif output_eq.error_message:
         print(output_eq.error_message)
 
