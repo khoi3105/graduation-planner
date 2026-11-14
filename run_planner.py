@@ -207,7 +207,12 @@ def main():
     base_dir = CURRENT_DIR / "mvp"
     ctdt_path = Path(args.ctdt) if args.ctdt else (base_dir / "ctdt_test_cn_cntt.json")
     if not ctdt_path.is_absolute():
-        ctdt_path = (CURRENT_DIR / ctdt_path).resolve()
+        if (CURRENT_DIR / ctdt_path).exists():
+            ctdt_path = (CURRENT_DIR / ctdt_path).resolve()
+        elif Path(ctdt_path).resolve().exists():
+            ctdt_path = Path(ctdt_path).resolve()
+        else:
+            ctdt_path = (CURRENT_DIR / ctdt_path).resolve()
 
     groups, courses = load_curriculum_and_offerings(
         ctdt_path=ctdt_path,
