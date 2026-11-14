@@ -918,8 +918,15 @@ def prepare_academic_data(
     )
 
     full_completed_list = completed_list + transferred
+    if isinstance(raw_completed, dict):
+        full_completed_input = dict(raw_completed)
+        for t_cid in transferred:
+            full_completed_input[t_cid] = raw_completed.get(t_cid, 1)
+    else:
+        full_completed_input = full_completed_list
+
     P, completed_term_map, current_term = parse_completed_courses(
-        completed_input=full_completed_list,
+        completed_input=full_completed_input,
         course_to_id=course_to_id,
         courses_list=courses,
         cohort=cohort,

@@ -1,0 +1,17 @@
+{
+  "case_id": "1",
+  "name": "Test Case 1 (Hoàn thành Năm 1: 10 môn - 39 TC)",
+  "cohort": 2025,
+  "completed_courses": {
+    "CSC00004": 1,
+    "CSC10012": 1,
+    "MTH00009": 1,
+    "CSC10014": 1,
+    "CSC10004": 2,
+    "MTH00058": 2,
+    "BAA00101": 2,
+    "CSC10003": 3,
+    "CSC10008": 3,
+    "MTH00005": 3
+  }
+}
