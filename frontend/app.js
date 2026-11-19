@@ -616,6 +616,7 @@ function setGraphPhase() {
       { selector: "edge.moving", style: { "curve-style": "haystack", "haystack-radius": 0, "target-arrow-shape": "none", width: 1.5 } },
       { selector: "edge.cull", style: { display: "none" } },
       { selector: ".dim", style: { opacity: 0.12 } },
+      { selector: "node.dim", style: { "underlay-opacity": 0 } },
       { selector: "node.hl", style: { opacity: 1, "border-width": 5 } },
       { selector: "edge.hl", style: { "line-color": "#3157d5", "target-arrow-color": "#3157d5", width: 4, opacity: 1 } },
       { selector: "edge.up", style: { "line-color": "#d54a7a", "target-arrow-color": "#d54a7a", width: 4, opacity: 1 } },
