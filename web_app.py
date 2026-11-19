@@ -6,6 +6,7 @@ import mimetypes
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 from mvp.convert_data import load_curriculum_and_offerings
 from mvp.schema import SolverConfig
@@ -85,12 +86,9 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
         dependencies_path=mvp / "dependencies.json",
         filter_no_offerings=True,
     )
-    _, all_courses = load_curriculum_and_offerings(
-        ctdt_path=mvp / "ctdt_test_cn_cntt.json",
-        mo_hp_path=mvp / "ke_hoach_mo_hp.json",
-        dependencies_path=mvp / "dependencies.json",
-        filter_no_offerings=False,
-    )
+    _, all_courses = load_curriculum_and_offerings(ctdt_path=mvp / "ctdt_test_cn_cntt.json",
+                                                   mo_hp_path=mvp / "ke_hoach_mo_hp.json",
+                                                   dependencies_path=mvp / "dependencies.json")
     completed, case_name, cohort = get_test_case(str(case))
     config = SolverConfig(
         min_credits_per_term=min_credits,
@@ -100,20 +98,9 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
     )
 
     started = time.perf_counter()
-    output = solve_academic_plan(
-        groups=groups,
-        courses=courses,
-        config=config,
-        cohort=cohort,
-        completed_courses=completed,
-        constraint_mask="111111111",
-        num_terms=num_terms,
-        terms_per_year=terms_per_year,
-        allow_fast_track=True,
-        time_limit_seconds=15.0,
-        num_workers=4,
-        auto_fallback=False,
-    )
+    output = solve_academic_plan(groups=groups, courses=courses, config=config, cohort=cohort,
+                                 completed_courses=completed, constraint_mask="111111111", num_terms=num_terms,
+                                 terms_per_year=terms_per_year, allow_fast_track=True)
     elapsed = time.perf_counter() - started
 
     course_by_id = {course.id: course for course in all_courses}
@@ -262,7 +249,15 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
 
 
 class Handler(BaseHTTPRequestHandler):
-    def send_json(self, payload, status=200):
+    def __init__(
+        self,
+        request: Any,
+        client_address: tuple[str, int],
+        server: ThreadingHTTPServer,
+    ) -> None:
+        super().__init__(request, client_address, server)
+
+    def send_json(self, payload: Any, status: int = 200) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -270,13 +265,21 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self):
-        if self.path.startswith("/api/run"):
+    def do_get(self) -> None:
+        raw_path: object = self.path
+        if isinstance(raw_path, bytes):
+            request_path = raw_path.decode("utf-8", "replace")
+        elif isinstance(raw_path, str):
+            request_path = raw_path
+        else:
+            self.send_json({"error": "Invalid request path"}, 400)
+            return
+        if request_path.startswith("/api/run"):
             from urllib.parse import parse_qs, urlparse
-            query = parse_qs(urlparse(self.path).query)
+            query = parse_qs(urlparse(request_path).query)
             try:
                 case = query.get("case", ["2"])[0]
-                num_terms = int(query["terms"][0]) if "terms" in query else None
+                int(query["terms"][0]) if "terms" in query else None
                 min_credits = int(query["min"][0]) if "min" in query else None
                 max_credits = int(query["max"][0]) if "max" in query else None
                 terms_per_year = int(query["terms_per_year"][0]) if "terms_per_year" in query else None
@@ -303,7 +306,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"status": "ERROR", "error": str(error)}, 500)
             return
 
-        relative = "index.html" if self.path in ("/", "") else self.path.lstrip("/")
+        relative = "index.html" if request_path in ("/", "") else request_path.lstrip("/")
         file_path = (FRONTEND_DIR / relative).resolve()
         if FRONTEND_DIR.resolve() not in file_path.parents and file_path != FRONTEND_DIR.resolve():
             self.send_json({"error": "Not found"}, 404)
@@ -320,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
 
-    def log_message(self, format, *args):
+    def log_message(self, format: str, *args: object) -> None:
         print("%s - %s" % (self.address_string(), format % args))
 
 
