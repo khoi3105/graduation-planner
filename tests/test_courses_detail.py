@@ -95,6 +95,18 @@ def _courses(curriculum):
     ]
 
 
+def _find_inconsistent_details(rows, id_key, detail_keys):
+    seen = {}
+    bad = []
+    for row in rows:
+        item_id = row[id_key]
+        details = tuple(row[key] for key in detail_keys)
+        if item_id in seen and seen[item_id] != details:
+            bad.append((item_id, seen[item_id], details))
+        seen[item_id] = details
+    return bad
+
+
 def test_expand_offered_terms_repeats_each_slot_across_years():
     from web_app import expand_offered_terms
 
@@ -107,8 +119,8 @@ def test_expand_offered_terms_repeats_each_slot_across_years():
 def test_academic_horizon_supports_any_number_of_years():
     from web_app import resolve_academic_horizon
 
-    assert resolve_academic_horizon(program="clc", years=3)["terms"] == 9
-    assert resolve_academic_horizon(program="clc", years=5)["terms"] == 15
+    assert resolve_academic_horizon(years=3)["terms"] == 9
+    assert resolve_academic_horizon(years=5)["terms"] == 15
     assert resolve_academic_horizon(program="dai_tra", years=3)["terms"] == 6
 
 
@@ -367,14 +379,11 @@ class TestOfferings:
             _fail(MVP_DIR / "ke_hoach_mo_hp.json", "invalid offering values", bad)
 
     def test_course_details_are_consistent(self, offerings):
-        details = {}
-        bad = []
-        for row in offerings:
-            course_id = row["course_id"]
-            current = (row["course_name"], row["credits"])
-            if course_id in details and details[course_id] != current:
-                bad.append((course_id, details[course_id], current))
-            details[course_id] = current
+        bad = _find_inconsistent_details(
+            offerings,
+            "course_id",
+            ("course_name", "credits"),
+        )
         if bad:
             _fail(MVP_DIR / "ke_hoach_mo_hp.json", "inconsistent offering details", bad)
 
@@ -444,14 +453,11 @@ class TestCourses:
             _fail(curriculum_path, "duplicate course IDs within group", bad)
 
     def test_repeated_courses_have_consistent_details(self, curriculum_path, curriculum):
-        seen = {}
-        bad = []
-        for course in _courses(curriculum):
-            course_id = course["ma_hoc_phan"]
-            details = (course["ten_hoc_phan"], course["so_tin_chi"])
-            if course_id in seen and seen[course_id] != details:
-                bad.append((course_id, seen[course_id], details))
-            seen[course_id] = details
+        bad = _find_inconsistent_details(
+            _courses(curriculum),
+            "ma_hoc_phan",
+            ("ten_hoc_phan", "so_tin_chi"),
+        )
         if bad:
             _fail(curriculum_path, "inconsistent repeated course details", bad)
 
