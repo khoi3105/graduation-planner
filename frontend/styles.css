@@ -1,0 +1,263 @@
+:root {
+  --ink: #17213c;
+  --muted: #7e879e;
+  --line: #e2e6ef;
+  --page: #f4f6fb;
+  --blue: #3157d5;
+  --green: #20a86b;
+  --orange: #f0a43a;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--page);
+  color: var(--ink);
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+main {
+  width: 100%;
+  padding: 20px;
+}
+
+.canvas-heading {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.course-canvas {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  padding: 12px 0 180px;
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(49,87,213,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(49,87,213,.035) 1px, transparent 1px),
+    #fff;
+  background-size: 48px 48px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(31,44,84,.06);
+}
+
+#categoryGroups,
+#termGroups { position: relative; z-index: 2; }
+
+#termGroups { display: none; }
+
+body.term-phase #categoryGroups { display: none; }
+body.term-phase #termGroups { display: block; }
+body.graph-phase #categoryGroups,
+body.graph-phase #termGroups { display: none; }
+
+#graphGroups { display: none; position: relative; z-index: 2; height: calc(100vh - 100px); min-height: 480px; }
+#cyHost { position: absolute; inset: 0; cursor: grab; overscroll-behavior: contain; touch-action: none;
+  background-image: linear-gradient(rgba(49,87,213,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(49,87,213,.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  box-shadow: inset 0 0 90px rgba(23,33,60,.10); }
+#cyHost:active { cursor: grabbing; }
+/* hide cytoscape's init/layout/first-paint hitch, then fade the finished frame in */
+#cyHost.booting { opacity: 0; pointer-events: none; }
+#cyHost.revealing { animation: cyReveal .8s cubic-bezier(.16,.75,.18,1) both; }
+@keyframes cyReveal {
+  from { opacity: 0; transform: scale(1.05); }
+  to   { opacity: 1; transform: scale(1); }
+}
+#mapHud { position: absolute; right: 16px; bottom: 16px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; background: rgba(255,255,255,.92); padding: 8px; border-radius: 12px; box-shadow: 0 8px 20px rgba(31,44,84,.1); }
+#mapHud button { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font-size: 18px; font-weight: 800; cursor: pointer; }
+#mapHud button:hover { border-color: var(--blue); }
+#mapZoom { font-size: 11px; font-weight: 800; color: var(--muted); }
+#graphBack { position: absolute; left: 16px; top: 16px; z-index: 5; border: 1px solid var(--line); background: #fff; color: var(--ink); font-weight: 800; padding: 9px 14px; border-radius: 10px; cursor: pointer; box-shadow: 0 8px 20px rgba(31,44,84,.1); }
+#graphLegend { position: absolute; right: 16px; top: 16px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px 14px; max-width: 50%; justify-content: flex-end; font-size: 11px; font-weight: 800; color: var(--muted); background: rgba(255,255,255,.85); padding: 8px 12px; border-radius: 10px; }
+#graphLegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+body.graph-phase #graphGroups { display: block; }
+.graph-inner { position: relative; display: flex; gap: 90px; padding: 70px 40px 60px; width: max-content; min-height: 100vh; }
+#graphEdges { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; overflow: visible; }
+.graph-col { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 18px; width: 240px; padding-top: 40px; }
+.graph-col-title { position: absolute; top: 0; left: 0; margin: 0; font-size: 12px; font-weight: 900; letter-spacing: 1px; color: var(--muted); }
+
+.category-band {
+  position: relative;
+  min-height: 420px;
+  padding: 86px 36px 54px;
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.category-title {
+  position: absolute;
+  left: 30px;
+  top: 18px;
+  margin: 0;
+  max-width: calc(100% - 60px);
+  color: rgba(23,33,60,.055);
+  font-size: clamp(52px, 8vw, 128px);
+  line-height: .82;
+  letter-spacing: -6px;
+  white-space: nowrap;
+  pointer-events: none;
+  text-transform: uppercase;
+}
+
+.category-course-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 18px;
+  align-items: start;
+  z-index: 3;
+}
+
+.course-card {
+  position: relative;
+  min-height: 168px;
+  border: 1px solid #dce2ee;
+  border-radius: 16px;
+  background: rgba(255,255,255,.96);
+  padding: 22px 20px 18px;
+  box-shadow: 0 16px 32px rgba(31,44,84,.07);
+  opacity: 0;
+  transform: translateY(220px) scale(.86);
+  transition:
+    opacity .7s cubic-bezier(.2,.75,.25,1),
+    transform .9s cubic-bezier(.16,.75,.18,1),
+    box-shadow .25s,
+    border-color .25s;
+  will-change: transform, opacity;
+}
+
+.course-card.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.course-card:hover {
+  border-color: var(--blue);
+  box-shadow: 0 22px 44px rgba(49,87,213,.13);
+}
+
+.course-card.passed { border-left: 7px solid var(--green); }
+.course-card.critical { border-bottom: 7px solid var(--orange); }
+
+.course-card .code {
+  display: block;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.course-card h3 {
+  margin: 14px 0 24px;
+  max-width: 180px;
+  font-size: 24px;
+  line-height: 1.05;
+  letter-spacing: -1px;
+}
+
+.course-meta {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.course-meta strong {
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.reference-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+  max-width: 150px;
+}
+
+.reference-list i {
+  border-radius: 99px;
+  background: #edf1fa;
+  color: #66718c;
+  padding: 4px 7px;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 900;
+}
+
+#dependencyEdges {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dependency-edge {
+  fill: none;
+  stroke: #abb5ca;
+  stroke-width: 2;
+  opacity: .45;
+  transition: stroke .25s, opacity .25s;
+}
+
+.dependency-edge.active {
+  stroke: var(--blue);
+  stroke-width: 3;
+  opacity: .9;
+}
+
+
+.phase-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: radial-gradient(circle, rgba(49,87,213,.35), rgba(49,87,213,0) 70%);
+  pointer-events: none;
+  animation: phaseFlash .8s ease-out forwards;
+}
+
+@keyframes phaseFlash {
+  0% { opacity: 1; transform: scale(.6); }
+  100% { opacity: 0; transform: scale(1.6); }
+}
+
+@media (max-width: 700px) {
+  main { padding: 8px; }
+  .canvas-heading { height: 38px; }
+  .category-band { min-height: 360px; padding: 76px 14px 40px; }
+  .category-title { left: 14px; font-size: 54px; letter-spacing: -3px; }
+  .category-course-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .course-card { min-height: 150px; padding: 16px 13px; }
+  .course-card h3 { font-size: 18px; margin: 11px 0 20px; }
+  .course-meta { left: 13px; right: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-card, .course-canvas { transition: none !important; }
+  .phase-flash { display: none; }
+  #cyHost.revealing { animation: none; }
+  html { scroll-behavior: auto; }
+}
