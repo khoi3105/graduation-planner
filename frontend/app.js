@@ -7,7 +7,15 @@ let lastY = 0;
 let switching = false; // ignore scroll events caused by the switch itself
 
 async function loadData() {
-  const response = await fetch("/api/run?case=2&terms=12&min=10&max=20");
+  const query = new URLSearchParams(window.location.search);
+  const params = new URLSearchParams({
+    case: query.get("case") || "2",
+    program: query.get("program") || "clc",
+  });
+  for (const key of ["years", "terms", "terms_per_year", "min", "max"]) {
+    if (query.has(key)) params.set(key, query.get(key));
+  }
+  const response = await fetch(`/api/run?${params}`);
   data = await response.json();
   renderCategories();
   setupRevealAnimation();
@@ -46,13 +54,13 @@ function renderCategories() {
 
 function renderCourseCard(course) {
   return `
-    <article class="course-card ${course.passed ? "passed" : course.term ? "scheduled" : "unscheduled"} ${course.slack === 0 ? "critical" : ""}"
+    <article class="course-card ${course.passed ? "passed" : course.term ? "scheduled" : "unavailable"} ${course.slack === 0 ? "critical" : ""}"
              data-id="${escapeHtml(course.id)}"
+             data-original="true"
              data-term="${course.term || ""}">
       <span class="code">${escapeHtml(course.id)}</span>
       <h3>${escapeHtml(course.name)}</h3>
       <div class="course-meta">
-        <span>${course.term ? "Term " + course.term : "Not scheduled"}</span>
         <strong>${course.credits} TC</strong>
       </div>
     </article>`;
@@ -100,16 +108,23 @@ function setupTermPhase() {
   const container = $("#termGroups");
   container.innerHTML = "";
 
-  // Highest term at the top, Term 1 at the bottom (we land at the bottom and scroll up).
-  // "Unplaced" (0) goes to the very top, out of the way.
-  const terms = [...new Set(data.courses.map((c) => c.term || 0))]
-    .sort((a, b) => (b || Infinity) - (a || Infinity));
+  // Show only terms used by scheduled or passed courses. Offerings and unavailable
+  // courses do not create empty timeline bands.
+  const usedTerms = new Set();
+  data.courses.forEach((course) => {
+    if (course.term) {
+      usedTerms.add(course.term);
+    }
+  });
+
+  const terms = [...usedTerms];
+  terms.sort((a, b) => (b || Infinity) - (a || Infinity));
   terms.forEach((term) => {
     const band = document.createElement("section");
     band.className = "category-band term-band"; // same look as category bands
     band.dataset.term = term;
     band.innerHTML = `
-      <h2 class="category-title">${term ? "TERM " + term : "NOT SCHEDULED"}</h2>
+      <h2 class="category-title">${term ? "TERM " + term : "UNAVAILABLE"}</h2>
       <div class="category-course-grid"></div>`;
     container.appendChild(band);
   });
@@ -330,13 +345,13 @@ const GROUP_COLORS = ["#3157d5", "#20a86b", "#f0a43a", "#d54a7a", "#8a56d6", "#2
 const STATUS_COLORS = {
   passed: "#20a86b",
   scheduled: "#3157d5",
-  unscheduled: "#abb5ca",
+  unavailable: "#abb5ca",
   critical: "#f0a43a",
 };
 
 function statusColorOf(course) {
   if (course.passed) return STATUS_COLORS.passed;
-  return course.term ? STATUS_COLORS.scheduled : STATUS_COLORS.unscheduled;
+  return course.term ? STATUS_COLORS.scheduled : STATUS_COLORS.unavailable;
 }
 
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -667,7 +682,7 @@ function setGraphPhase() {
   });
   cy.on("mouseover", "node", (event) => {
     const n = event.target.data();
-    graph.querySelector("#cyHost").title = `${n.label.replace("\n", " - ")} | ${n.credits} TC | ${n.term ? "Term " + n.term : "Not scheduled"}`;
+    graph.querySelector("#cyHost").title = `${n.label.replace("\n", " - ")} | ${n.credits} TC | ${n.term ? "Term " + n.term : "Unavailable"}`;
   });
   setupMapBehaviour(graph);
 
@@ -750,18 +765,48 @@ function setPhase(toTerms) {
 
 function placeCards(toTerms) {
   data.courses.forEach((course, index) => {
-    const card = document.querySelector(`.course-card[data-id="${CSS.escape(course.id)}"]`);
+    const allCards = [...document.querySelectorAll(
+      `.course-card[data-id="${CSS.escape(course.id)}"]`,
+    )];
+    allCards.forEach((copy) => {
+      if (copy.dataset.original !== "true") copy.remove();
+    });
+    const card = document.querySelector(
+      `.course-card[data-id="${CSS.escape(course.id)}"][data-original="true"]`,
+    );
     if (!card) return;
-    const selector = toTerms
-      ? `.term-band[data-term="${course.term || 0}"] .category-course-grid`
-      : `.category-band[data-group="${CSS.escape(course.group_id || "Other")}"] .category-course-grid`;
-    const grid = document.querySelector(selector);
-    if (!grid) return;
 
-    card.classList.remove("visible");
-    card.style.transitionDelay = `${Math.min(index % 8, 7) * 45}ms`;
-    grid.appendChild(card);
-    revealObserver.observe(card); // reuse the same fly-in reveal animation
+    if (!toTerms) {
+      const grid = document.querySelector(
+        `.category-band[data-group="${CSS.escape(course.group_id || "Other")}"] .category-course-grid`,
+      );
+      if (grid) grid.appendChild(card);
+      return;
+    }
+
+    if (course.term) {
+      const grid = document.querySelector(`.term-band[data-term="${course.term}"] .category-course-grid`);
+      if (grid) {
+        card.classList.remove("visible");
+        card.style.transitionDelay = `${Math.min(index % 8, 7) * 45}ms`;
+        grid.appendChild(card);
+        revealObserver.observe(card);
+      }
+      return;
+    }
+
+    const offeredTerms = course.offered_terms || [];
+    const targetTerms = offeredTerms.length ? offeredTerms : [0];
+    targetTerms.forEach((term, copyIndex) => {
+      const copy = copyIndex === 0 ? card : card.cloneNode(true);
+      if (copyIndex > 0) copy.dataset.original = "false";
+      const grid = document.querySelector(`.term-band[data-term="${term}"] .category-course-grid`);
+      if (!grid) return;
+      copy.classList.remove("visible");
+      copy.style.transitionDelay = `${Math.min((index + copyIndex) % 8, 7) * 45}ms`;
+      grid.appendChild(copy);
+      revealObserver.observe(copy);
+    });
   });
 }
 

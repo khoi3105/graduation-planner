@@ -43,7 +43,7 @@ main {
   width: 100%;
   min-height: 100vh;
   padding: 12px 0 180px;
-  overflow: hidden;
+  overflow: visible;
   background:
     linear-gradient(rgba(49,87,213,.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(49,87,213,.035) 1px, transparent 1px),
@@ -93,9 +93,10 @@ body.graph-phase #graphGroups { display: block; }
 .category-band {
   position: relative;
   min-height: 420px;
+  height: auto;
   padding: 86px 36px 54px;
   border-bottom: 1px solid var(--line);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .category-title {
@@ -152,7 +153,7 @@ body.graph-phase #graphGroups { display: block; }
 
 .course-card.passed { border-left: 7px solid var(--green); }
 .course-card.scheduled { border-left: 7px solid var(--blue); }
-.course-card.unscheduled { border-left: 7px solid #abb5ca; }
+.course-card.unavailable { border-left: 7px solid #abb5ca; }
 .course-card.critical { border-bottom: 7px solid var(--orange); }
 
 .course-status-guide {
@@ -197,7 +198,7 @@ body.graph-phase #graphGroups { display: block; }
 
 .status-swatch.passed { background: var(--green); }
 .status-swatch.scheduled { background: var(--blue); }
-.status-swatch.unscheduled { background: #abb5ca; }
+.status-swatch.unavailable { background: #abb5ca; }
 .status-swatch.critical { background: var(--orange); }
 
 .course-card .code {
