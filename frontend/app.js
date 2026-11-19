@@ -46,7 +46,7 @@ function renderCategories() {
 
 function renderCourseCard(course) {
   return `
-    <article class="course-card ${course.passed ? "passed" : ""} ${course.slack === 0 ? "critical" : ""}"
+    <article class="course-card ${course.passed ? "passed" : course.term ? "scheduled" : "unscheduled"} ${course.slack === 0 ? "critical" : ""}"
              data-id="${escapeHtml(course.id)}"
              data-term="${course.term || ""}">
       <span class="code">${escapeHtml(course.id)}</span>
@@ -327,6 +327,17 @@ function depthMap() {
 
 let cy = null;
 const GROUP_COLORS = ["#3157d5", "#20a86b", "#f0a43a", "#d54a7a", "#8a56d6", "#2aa1b8", "#7a8a2e", "#c4572b"];
+const STATUS_COLORS = {
+  passed: "#20a86b",
+  scheduled: "#3157d5",
+  unscheduled: "#abb5ca",
+  critical: "#f0a43a",
+};
+
+function statusColorOf(course) {
+  if (course.passed) return STATUS_COLORS.passed;
+  return course.term ? STATUS_COLORS.scheduled : STATUS_COLORS.unscheduled;
+}
 
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let moveTimer = null;
@@ -552,7 +563,7 @@ function setGraphPhase() {
     const g = c.group_id || "Other";
     elements.push({
       group: "nodes",
-      data: { id: c.id, parent: "grp:" + g, label: `${c.id}\n${shortName(c.name)}`, color: colorOf(g), passed: c.passed ? 1 : 0, scheduled: c.term ? 1 : 0, term: c.term, credits: c.credits },
+      data: { id: c.id, parent: "grp:" + g, label: `${c.id}\n${shortName(c.name)}`, color: colorOf(g), statusColor: statusColorOf(c), critical: c.slack === 0 ? 1 : 0, passed: c.passed ? 1 : 0, scheduled: c.term ? 1 : 0, term: c.term, credits: c.credits },
     });
   });
   data.edges.forEach((e, i) => {
@@ -580,16 +591,19 @@ function setGraphPhase() {
     style: [
       { selector: "node", style: {
         shape: "ellipse", width: 120, height: 120, "background-color": "#fff",
-        "border-width": 6, "border-color": "data(color)", label: "data(label)",
+        "border-width": 8, "border-color": "data(statusColor)",
+        "underlay-shape": "ellipse", "underlay-color": "#f0a43a", "underlay-opacity": "data(critical)", "underlay-padding": 8,
+        label: "data(label)",
         "text-wrap": "wrap", "text-max-width": 220, "text-valign": "bottom", "text-halign": "center", "text-margin-y": 10,
         "font-family": "Inter, 'Segoe UI', 'Noto Sans', 'DejaVu Sans', Arial, sans-serif",
         "font-size": 17, "font-weight": 700, color: "#17213c", "min-zoomed-font-size": 7,
         "text-background-color": "#fff", "text-background-opacity": 0.85, "text-background-padding": 3, "text-background-shape": "round-rectangle",
         opacity: 0.55,
-        "transition-property": "opacity, border-width", "transition-duration": "0.22s", "transition-timing-function": "ease-out" } },
+        "transition-property": "opacity, border-width, border-color, underlay-opacity", "transition-duration": "0.22s", "transition-timing-function": "ease-out" } },
       { selector: "node:parent", style: {
         shape: "ellipse", "background-color": "data(color)", "background-opacity": 0.07,
-        "border-width": 2, "border-color": "data(color)", "border-opacity": 0.5, padding: 40,
+        "border-width": 2, "border-color": "data(color)", "border-opacity": 0.5,
+        "underlay-opacity": 0, padding: 40,
         label: "data(label)", "text-valign": "top", "text-halign": "center", "text-margin-y": -12,
         "font-size": 34, "font-weight": 900, color: "data(color)", opacity: 1,
         "text-background-opacity": 0, "min-zoomed-font-size": 0 } },
