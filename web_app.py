@@ -265,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_get(self) -> None:
+    def do_GET(self) -> None:
         raw_path: object = self.path
         if isinstance(raw_path, bytes):
             request_path = raw_path.decode("utf-8", "replace")
