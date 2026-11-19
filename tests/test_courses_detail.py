@@ -95,6 +95,23 @@ def _courses(curriculum):
     ]
 
 
+def test_expand_offered_terms_repeats_each_slot_across_years():
+    from web_app import expand_offered_terms
+
+    assert expand_offered_terms([3], 12) == [3, 6, 9, 12]
+    assert expand_offered_terms([1, 3], 12) == [1, 3, 4, 6, 7, 9, 10, 12]
+    assert expand_offered_terms([], 12) == []
+    assert expand_offered_terms([3], 15) == [3, 6, 9, 12, 15]
+
+
+def test_academic_horizon_supports_any_number_of_years():
+    from web_app import resolve_academic_horizon
+
+    assert resolve_academic_horizon(program="clc", years=3)["terms"] == 9
+    assert resolve_academic_horizon(program="clc", years=5)["terms"] == 15
+    assert resolve_academic_horizon(program="dai_tra", years=3)["terms"] == 6
+
+
 class TestAllMvpFiles:
     @pytest.mark.parametrize("json_path", MVP_JSON_FILES, ids=_file_id)
     def test_valid_utf8_no_bom(self, json_path, json_bytes):

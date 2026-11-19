@@ -17,7 +17,67 @@ ROOT = Path(__file__).resolve().parent
 FRONTEND_DIR = ROOT / "frontend"
 
 
-def solve_academic_plan_for_frontend(case="2", num_terms=12, min_credits=10, max_credits=20):
+def expand_offered_terms(offered_slots, num_terms, terms_per_year=3):
+    """Expand offered semester slots into every equivalent absolute term."""
+    slots = set(offered_slots)
+    if not slots:
+        return []
+    return [
+        term
+        for term in range(1, num_terms + 1)
+        if ((term - 1) % terms_per_year) + 1 in slots
+    ]
+
+
+PROGRAM_DEFAULTS = {
+    "clc": {"terms": 12, "terms_per_year": 3, "min_credits": 10, "max_credits": 20},
+    "dai_tra": {"terms": 8, "terms_per_year": 2, "min_credits": 14, "max_credits": 25},
+    "tieng_anh": {"terms": 12, "terms_per_year": 3, "min_credits": 10, "max_credits": 20},
+}
+
+
+def resolve_academic_horizon(program="clc", years=None, num_terms=None, terms_per_year=None,
+                            min_credits=None, max_credits=None):
+    """Resolve the academic horizon from program defaults and optional overrides."""
+    defaults = PROGRAM_DEFAULTS.get(program.lower(), PROGRAM_DEFAULTS["clc"])
+    resolved_terms_per_year = terms_per_year or defaults["terms_per_year"]
+    if resolved_terms_per_year < 1:
+        raise ValueError("terms_per_year must be at least 1")
+
+    if num_terms is not None:
+        resolved_terms = num_terms
+    elif years is not None:
+        if years < 1:
+            raise ValueError("years must be at least 1")
+        resolved_terms = years * resolved_terms_per_year
+    else:
+        resolved_terms = defaults["terms"]
+
+    if resolved_terms < 1:
+        raise ValueError("terms must be at least 1")
+
+    return {
+        "terms": resolved_terms,
+        "terms_per_year": resolved_terms_per_year,
+        "min_credits": min_credits if min_credits is not None else defaults["min_credits"],
+        "max_credits": max_credits if max_credits is not None else defaults["max_credits"],
+    }
+
+
+def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None, max_credits=None,
+                                     terms_per_year=None, program="clc", years=None):
+    horizon = resolve_academic_horizon(
+        program=program,
+        years=years,
+        num_terms=num_terms,
+        terms_per_year=terms_per_year,
+        min_credits=min_credits,
+        max_credits=max_credits,
+    )
+    num_terms = horizon["terms"]
+    terms_per_year = horizon["terms_per_year"]
+    min_credits = horizon["min_credits"]
+    max_credits = horizon["max_credits"]
     mvp = ROOT / "mvp"
     groups, courses = load_curriculum_and_offerings(
         ctdt_path=mvp / "ctdt_test_cn_cntt.json",
@@ -48,7 +108,7 @@ def solve_academic_plan_for_frontend(case="2", num_terms=12, min_credits=10, max
         completed_courses=completed,
         constraint_mask="111111111",
         num_terms=num_terms,
-        terms_per_year=3,
+        terms_per_year=terms_per_year,
         allow_fast_track=True,
         time_limit_seconds=15.0,
         num_workers=4,
@@ -149,6 +209,7 @@ def solve_academic_plan_for_frontend(case="2", num_terms=12, min_credits=10, max
             "credits": course.credits,
             "group_id": getattr(course.group, "id", "Other"),
             "term": term,
+            "offered_terms": expand_offered_terms(course.terms, num_terms, terms_per_year),
             "es": term or 1,
             "ls": term or num_terms,
             "slack": 0 if term is not None else num_terms,
@@ -193,6 +254,7 @@ def solve_academic_plan_for_frontend(case="2", num_terms=12, min_credits=10, max
             "min_credits": min_credits,
             "max_credits": max_credits,
             "terms": num_terms,
+            "terms_per_year": terms_per_year,
         },
         "unselected_courses": output.unselected_courses,
         "error": output.error_message,
@@ -214,14 +276,28 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(urlparse(self.path).query)
             try:
                 case = query.get("case", ["2"])[0]
-                num_terms = int(query.get("terms", ["12"])[0])
-                min_credits = int(query.get("min", ["10"])[0])
-                max_credits = int(query.get("max", ["20"])[0])
-                self.send_json(solve_academic_plan_for_frontend(
-                    case=case,
-                    num_terms=num_terms,
+                num_terms = int(query["terms"][0]) if "terms" in query else None
+                min_credits = int(query["min"][0]) if "min" in query else None
+                max_credits = int(query["max"][0]) if "max" in query else None
+                terms_per_year = int(query["terms_per_year"][0]) if "terms_per_year" in query else None
+                program = query.get("program", ["clc"])[0]
+                years = int(query["years"][0]) if "years" in query else None
+                terms_arg = int(query["terms"][0]) if "terms" in query else None
+                horizon = resolve_academic_horizon(
+                    program=program,
+                    years=years,
+                    num_terms=terms_arg,
+                    terms_per_year=terms_per_year,
                     min_credits=min_credits,
                     max_credits=max_credits,
+                )
+                self.send_json(solve_academic_plan_for_frontend(
+                    case=case,
+                    num_terms=horizon["terms"],
+                    min_credits=horizon["min_credits"],
+                    max_credits=horizon["max_credits"],
+                    terms_per_year=horizon["terms_per_year"],
+                    program=program,
                 ))
             except Exception as error:
                 self.send_json({"status": "ERROR", "error": str(error)}, 500)
