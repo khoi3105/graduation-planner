@@ -381,6 +381,7 @@ function updateMap() {
 }
 
 function onMapMove() {
+  keepMapVisible();
   const host = document.querySelector("#cyHost");
   if (host && cy) {
     const p = cy.pan();
@@ -403,6 +404,28 @@ function focusNode(node) {
   const target = { zoom: Math.max(cy.zoom(), 0.6), position: node.position() };
   if (REDUCED_MOTION) cy.viewport({ zoom: target.zoom, pan: { x: cy.width() / 2 - target.position.x * target.zoom, y: cy.height() / 2 - target.position.y * target.zoom } });
   else cy.animate({ zoom: target.zoom, center: { eles: node } }, { duration: 450, easing: "ease-out-cubic" });
+}
+
+let clampingMapPan = false;
+
+function keepMapVisible() {
+  if (!cy || clampingMapPan) return;
+  const bounds = cy.elements().renderedBoundingBox();
+  if (![bounds.x1, bounds.y1, bounds.x2, bounds.y2].every(Number.isFinite)) return;
+  const margin = 80;
+  let dx = 0;
+  let dy = 0;
+
+  if (bounds.x2 < margin) dx = margin - bounds.x2;
+  else if (bounds.x1 > cy.width() - margin) dx = cy.width() - margin - bounds.x1;
+  if (bounds.y2 < margin) dy = margin - bounds.y2;
+  else if (bounds.y1 > cy.height() - margin) dy = cy.height() - margin - bounds.y1;
+
+  if (!dx && !dy) return;
+  clampingMapPan = true;
+  const pan = cy.pan();
+  cy.pan({ x: pan.x + dx, y: pan.y + dy });
+  clampingMapPan = false;
 }
 
 function zoomBy(factor) {
