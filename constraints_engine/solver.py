@@ -275,6 +275,17 @@ def build_cpsat_academic_model(
     # 2b. Môn sinh viên ghim (Nhiệm vụ 2): ép cứng x[i, t] = 1, y[i] = 1
     applied_rules.extend(_apply_pinned_courses(model, x, y, data))
 
+    # 2c. Thay môn tự chọn A -> B (feature-gated; không đổi bit/preset; mặc định TẮT)
+    if data.get("replacement"):
+        from .constraints.constraints_course_selection import add_course_selection_constraints
+        from .constraints.constraints_finish_deadline import (
+            add_finish_deadline_constraints, add_future_term_boundary_constraints)
+        from .constraints.constraints_future_credit_budget import add_future_credit_budget_constraints
+        applied_rules.extend(add_course_selection_constraints(model, x, y, data))
+        applied_rules.extend(add_future_term_boundary_constraints(model, x, y, data))
+        applied_rules.extend(add_finish_deadline_constraints(model, x, y, data))
+        applied_rules.extend(add_future_credit_budget_constraints(model, x, y, data))
+
     # 3. Hàm mục tiêu phân tầng tuyến tính theo MATHEMATICAL_FORMULATION.md
     build_hierarchical_objective(
         model=model,
