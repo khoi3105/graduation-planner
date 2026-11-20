@@ -810,4 +810,8 @@ function placeCards(toTerms) {
   });
 }
 
+$("#hideUnavailable").addEventListener("change", (event) => {
+  document.body.classList.toggle("hide-unavailable", event.target.checked);
+});
+
 loadData();

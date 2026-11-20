@@ -6,7 +6,12 @@
   <title>CP-SAT Course Planner</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body>
+<body class="hide-unavailable">
+  <label class="unavailable-toggle" for="hideUnavailable" title="Hide the grey (unavailable) courses in the scheduled view">
+    <input type="checkbox" id="hideUnavailable" checked>
+    <span class="switch" aria-hidden="true"></span>
+    <span>Hide unavailable</span>
+  </label>
   <main>
     <div class="canvas-heading">
       <span id="courseCount">0 courses</span>
