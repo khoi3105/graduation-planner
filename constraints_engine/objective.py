@@ -81,8 +81,10 @@ def build_hierarchical_objective(
     if enable_balance:
         is_active = data.get("is_active")
         is_senior = data.get("is_senior")
+        # Cận trên đúng: |load - C_ideal| <= max(C_ideal, tổng tín chỉ) (H10: bỏ trần cứng 50)
+        dev_ub = max(int(C_ideal), int(sum(int(w) for w in W)))
         for t in range(Ns):
-            dev_t = model.NewIntVar(0, 50, f"dev_term_{t}")
+            dev_t = model.NewIntVar(0, dev_ub, f"dev_term_{t}")
             sem_load = sum(int(W[i]) * x[i, t] for i in range(Nc))
 
             if is_active and t in is_active:

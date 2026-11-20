@@ -172,6 +172,15 @@ flowchart LR
   - Môn bắt buộc luôn là ràng buộc cứng: $y_i \ge 1 \quad \forall i \in \mathcal{M}_g^{\text{must}}$.
   - Môn tự chọn hỗ trợ mục tiêu mềm có phạt khi kích hoạt `soft_curriculum_requirements`:
     $$\text{core\_credits}_g + \text{elective\_credits}_g + \text{slack}_g^{\text{req}} \ge REQ_g$$
+  - **Phân bổ độc quyền (Disjoint Allocation) chống đếm trùng môn giao thoa ($CN\_BB, CN\_TC, CN\_TD$):**
+    Với môn $i$ có mặt trong nhiều nhóm tự chọn/tự do $\mathcal{G}_i$, cấp phát biến nhị phân $alloc_{i, g} \in \{0, 1\}$ thỏa mãn:
+    $$\sum_{g \in \mathcal{G}_i} alloc_{i, g} \le y_i$$
+    và đưa $alloc_{i, g}$ vào tổng tín chỉ của nhóm $g$:
+    $$\text{Credits}_g = \sum_{i \in \mathcal{M}_g^{\text{core}}} W_i \cdot y_i + \sum_{i \in \mathcal{E}_g^{\text{alloc}}} W_i \cdot alloc_{i, g} \ge REQ_g$$
+  - **Thác nước ưu tiên tích lũy tín chỉ ($CN\_BB \to CN\_TC \to CN\_TD$):**
+    Thêm hàm phạt mềm vào hàm mục tiêu với trọng số phạt phân tầng:
+    $$\min \sum_i \sum_{g} \text{penalty}_g \cdot alloc_{i, g} \quad \text{với } \text{penalty}_{CN\_BB} = 0 < \text{penalty}_{CN\_TC} = 10 < \text{penalty}_{CN\_TD} = 100$$
+    Solver luôn tự động lấp đầy nhóm bắt buộc chuyên ngành trước, kế tiếp là tự chọn chuyên ngành, và cuối cùng mới tới tự do.
 
 #### Ràng buộc 6: Nhóm môn thay thế loại trừ lẫn nhau SOS1 (`constraints_mutually_exclusive.py`)
 - **Bản chất toán học:** $\sum_{i \in \mathcal{S}_{\text{alt}}} y_i \le 1$.

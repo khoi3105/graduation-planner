@@ -338,7 +338,7 @@
       "ten_nhom": "Chuyên ngành · tự chọn",
       "khoi_kien_thuc": "Chuyên ngành",
       "so_tin_chi_yeu_cau": 8,
-      "tong_so_hoc_phan": 28,
+      "tong_so_hoc_phan": 16,
       "danh_sach_hoc_phan": [
         {
           "ma_hoc_phan": "CSC10102",
@@ -419,10 +419,64 @@
           "ma_hoc_phan": "CSC18106",
           "ten_hoc_phan": "Mô hình ngôn ngữ lớn",
           "so_tin_chi": 4
+        }
+      ]
+    },
+    {
+      "ma_nhom": "CN_TD",
+      "ten_nhom": "Chuyên ngành tự do · tự chọn",
+      "khoi_kien_thuc": "Chuyên ngành",
+      "so_tin_chi_yeu_cau": 10,
+      "tong_so_hoc_phan": 28,
+      "danh_sach_hoc_phan": [
+        {
+          "ma_hoc_phan": "CSC10102",
+          "ten_hoc_phan": "Kiến tập nghề nghiệp",
+          "so_tin_chi": 2
+        },
+        {
+          "ma_hoc_phan": "CSC10103",
+          "ten_hoc_phan": "Khởi nghiệp",
+          "so_tin_chi": 3
+        },
+        {
+          "ma_hoc_phan": "CSC10104",
+          "ten_hoc_phan": "Quy hoạch tuyến tính",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10105",
+          "ten_hoc_phan": "Nhập môn tư duy thuật toán",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10106",
+          "ten_hoc_phan": "Thuật toán tổ hợp và ứng dụng",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10107",
+          "ten_hoc_phan": "Thực tập thực tế",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10121",
+          "ten_hoc_phan": "Kỹ năng mềm",
+          "so_tin_chi": 3
         },
         {
           "ma_hoc_phan": "CSC14007",
           "ten_hoc_phan": "Nhập môn phân tích độ phức tạp thuật toán",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14101",
+          "ten_hoc_phan": "Ẩn dữ liệu và chia sẻ thông tin",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14120",
+          "ten_hoc_phan": "Lập trình song song",
           "so_tin_chi": 4
         },
         {
@@ -466,6 +520,11 @@
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC15010",
+          "ten_hoc_phan": "Blockchain và ứng dụng",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC15011",
           "ten_hoc_phan": "Nhập môn ngôn ngữ học thống kê và ứng dụng",
           "so_tin_chi": 4
@@ -476,8 +535,38 @@
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC15102",
+          "ten_hoc_phan": "Phân tích mạng xã hội",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC15107",
+          "ten_hoc_phan": "Phân tích dữ liệu bảo toàn tính riêng tư",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC15108",
+          "ten_hoc_phan": "Pháp chứng cho dữ liệu số",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC15109",
           "ten_hoc_phan": "Nhập môn tính toán lượng tử",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC15110",
+          "ten_hoc_phan": "Các công nghệ tiên tiến trong xử lý ngôn ngữ tự nhiên",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC16106",
+          "ten_hoc_phan": "Nhập môn lập trình điều khiển thiết bị thông minh",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC18106",
+          "ten_hoc_phan": "Mô hình ngôn ngữ lớn",
           "so_tin_chi": 4
         }
       ]
