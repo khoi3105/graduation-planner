@@ -303,7 +303,7 @@
       "ten_nhom": "Chuyên ngành · tự chọn",
       "khoi_kien_thuc": "Chuyên ngành",
       "so_tin_chi_yeu_cau": 8,
-      "tong_so_hoc_phan": 21,
+      "tong_so_hoc_phan": 16,
       "danh_sach_hoc_phan": [
         {
           "ma_hoc_phan": "CSC10102",
@@ -384,6 +384,55 @@
           "ma_hoc_phan": "CSC17106",
           "ten_hoc_phan": "Xử lý phân tích dữ liệu trực tuyến",
           "so_tin_chi": 4
+        }
+      ]
+    },
+    {
+      "ma_nhom": "CN_TD",
+      "ten_nhom": "Chuyên ngành tự do · tự chọn",
+      "khoi_kien_thuc": "Chuyên ngành",
+      "so_tin_chi_yeu_cau": 10,
+      "tong_so_hoc_phan": 21,
+      "danh_sach_hoc_phan": [
+        {
+          "ma_hoc_phan": "CSC10102",
+          "ten_hoc_phan": "Kiến tập nghề nghiệp",
+          "so_tin_chi": 2
+        },
+        {
+          "ma_hoc_phan": "CSC10103",
+          "ten_hoc_phan": "Khởi nghiệp",
+          "so_tin_chi": 3
+        },
+        {
+          "ma_hoc_phan": "CSC10104",
+          "ten_hoc_phan": "Quy hoạch tuyến tính",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10105",
+          "ten_hoc_phan": "Nhập môn tư duy thuật toán",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10106",
+          "ten_hoc_phan": "Thuật toán tổ hợp và ứng dụng",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10107",
+          "ten_hoc_phan": "Thực tập thực tế",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10108",
+          "ten_hoc_phan": "Trực quan hóa dữ liệu",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10121",
+          "ten_hoc_phan": "Kỹ năng mềm",
+          "so_tin_chi": 3
         },
         {
           "ma_hoc_phan": "CSC12001",
@@ -408,6 +457,46 @@
         {
           "ma_hoc_phan": "CSC12005",
           "ten_hoc_phan": "Phát triển ứng dụng hệ thống thông tin hiện đại",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC12102",
+          "ten_hoc_phan": "Chuyên đề chọn lọc trong Hệ thống thông tin",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC12103",
+          "ten_hoc_phan": "Chuyên đề Hệ quản trị cơ sở dữ liệu nâng cao",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC12105",
+          "ten_hoc_phan": "Thương mại điện tử",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC12106",
+          "ten_hoc_phan": "Tương tác người – máy",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC12109",
+          "ten_hoc_phan": "Hệ thống thông tin doanh nghiệp",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC12110",
+          "ten_hoc_phan": "Phân tích dữ liệu ứng dụng",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC17101",
+          "ten_hoc_phan": "Hệ thống tư vấn",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC17106",
+          "ten_hoc_phan": "Xử lý phân tích dữ liệu trực tuyến",
           "so_tin_chi": 4
         }
       ]

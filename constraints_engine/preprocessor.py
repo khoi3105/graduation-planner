@@ -331,19 +331,29 @@ def build_curriculum_matrices(groups_data, courses_data, course_to_id, group_to_
             target = g_item.get("credits_target", g_item.get("min_credits", g_item.get("so_tin_chi_yeu_cau", 0)))
         REQ[g] = int(target) if target else 0
 
-        # Lọc danh sách môn thuộc nhóm g (dùng c.group.id để chống đếm trùng)
-        g_cids = [
-            getattr(c, "id", None) or c.get("id")
-            for c in courses_data
-            if (hasattr(c, "group") and hasattr(c.group, "id") and c.group.id == gid)
-        ]
-        if not g_cids:
+        # Lọc danh sách môn thuộc nhóm g
+        # Nhóm tự do (CN_TD) lấy trực tiếp toàn bộ danh mục môn quy định trong CTĐT của nhóm
+        if gid == "CN_TD" or "_td" in gid.lower():
             raw_cids = getattr(g_item, "courses", None) or (g_item.get("courses", g_item.get("danh_sach_hoc_phan", [])) if isinstance(g_item, dict) else [])
+            g_cids = []
             for item in raw_cids:
                 if isinstance(item, str):
                     g_cids.append(item)
                 elif isinstance(item, dict):
                     g_cids.append(item.get("ma_hoc_phan", item.get("course_id", item.get("id", ""))))
+        else:
+            g_cids = [
+                getattr(c, "id", None) or c.get("id")
+                for c in courses_data
+                if (hasattr(c, "group") and hasattr(c.group, "id") and c.group.id == gid)
+            ]
+            if not g_cids:
+                raw_cids = getattr(g_item, "courses", None) or (g_item.get("courses", g_item.get("danh_sach_hoc_phan", [])) if isinstance(g_item, dict) else [])
+                for item in raw_cids:
+                    if isinstance(item, str):
+                        g_cids.append(item)
+                    elif isinstance(item, dict):
+                        g_cids.append(item.get("ma_hoc_phan", item.get("course_id", item.get("id", ""))))
 
         total_group_credits = sum(c_credits.get(cid, 0) for cid in g_cids)
         is_strict_mandatory = (total_group_credits <= REQ[g]) or ("_bb" in gid.lower() and total_group_credits == REQ[g])
