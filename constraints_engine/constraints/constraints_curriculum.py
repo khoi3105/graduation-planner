@@ -65,7 +65,7 @@ def add_curriculum_group_constraints(
         target_group = args[7] if len(args) > 7 else kwargs.get("target_group")
         equivalent_index_groups = []
 
-    # --- Biến phân bổ tín chỉ cho học phần tương đương: alloc[i][g'] = a_{i,g'} ---
+    # --- Biến phân bổ tín chỉ cho học phần tương đương & nhóm tự chọn giao nhau ---
     alloc: Dict[int, Dict[int, cp_model.IntVar]] = {}
     for eq in equivalent_index_groups:
         g_target = eq["target_g"]
@@ -80,8 +80,35 @@ def add_curriculum_group_constraints(
                 a = model.NewBoolVar(f"eq_alloc_{i}_to_{g_target}")
                 model.Add(a <= y[i])
                 alloc[i][g_target] = a
+
+    # Phân bổ độc quyền cho các môn thuộc nhiều nhóm tự chọn (ví dụ CN_BB, CN_TC, CN_TD)
+    # đảm bảo mỗi môn chỉ được tính duy nhất vào 1 nhóm và ưu tiên BB -> TC -> TD
+    group_to_id = data.get("group_to_id", {}) if data is not None and isinstance(data, dict) else {}
+    g_bb = group_to_id.get("CN_BB")
+    g_tc = group_to_id.get("CN_TC")
+    g_td = group_to_id.get("CN_TD")
+
+    priority_penalties = []
+    for i in range(Nc):
+        e_groups = [g for g in range(Ng) if (M_must[g, i] == 0 and E_opt[g, i] == 1)]
+        if len(e_groups) > 1:
+            for g in e_groups:
+                if g not in alloc.setdefault(i, {}):
+                    a = model.NewBoolVar(f"alloc_{i}_to_{g}")
+                    model.Add(a <= y[i])
+                    alloc[i][g] = a
+                    # Ưu tiên thứ tự tích lũy: CN_BB (phạt 0) -> CN_TC (phạt 10) -> CN_TD (phạt 100)
+                    if g == g_td:
+                        priority_penalties.append(100 * a)
+                    elif g == g_tc:
+                        priority_penalties.append(10 * a)
+
     for i, targets in alloc.items():
         model.Add(sum(targets.values()) <= y[i])
+
+    if priority_penalties and data is not None and isinstance(data, dict):
+        data.setdefault("soft_penalties", []).extend(priority_penalties)
+        data["alloc_vars"] = alloc
 
     soft_curriculum = data.get("soft_curriculum_requirements", False) if data is not None else kwargs.get("soft_curriculum_requirements", False)
     curriculum_penalty = data.get("curriculum_penalty_weight", 5000) if data is not None else kwargs.get("curriculum_penalty_weight", 5000)
@@ -100,18 +127,21 @@ def add_curriculum_group_constraints(
         core_credits = sum(int(W[i]) * y[i] for i in core_indices) if core_indices else 0
         core_counters[g] = core_credits
 
-        # 2. Môn tự chọn của nhóm & quy đổi học phần tương đương
+        # 2. Môn tự chọn của nhóm & quy đổi học phần
         elective_indices = [i for i in range(Nc) if (M_must[g, i] == 0 and E_opt[g, i] == 1)]
-        incoming = [(i, targets[g]) for i, targets in alloc.items() if g in targets]
+        # Học phần tương đương chuyển vào từ ngoài danh mục E_opt
+        incoming = [(i, targets[g]) for i, targets in alloc.items() if g in targets and i not in elective_indices]
 
-        elective_credits = sum(int(W[i]) * y[i] for i in elective_indices) if elective_indices else 0
-        # Trừ phần tín chỉ của môn gốc đã được quy đổi sang nhóm khác
+        opt_terms = []
         for i in elective_indices:
-            for g_other, a in alloc.get(i, {}).items():
-                elective_credits = elective_credits - int(W[i]) * a
-        # Cộng phần tín chỉ môn tương đương chuyển vào nhóm g
+            if i in alloc and g in alloc[i]:
+                opt_terms.append(int(W[i]) * alloc[i][g])
+            else:
+                opt_terms.append(int(W[i]) * y[i])
         for i, a in incoming:
-            elective_credits = elective_credits + int(W[i]) * a
+            opt_terms.append(int(W[i]) * a)
+
+        elective_credits = sum(opt_terms) if opt_terms else 0
         elective_counters[g] = elective_credits
 
         # 3. Tổng tín chỉ nhóm học phần

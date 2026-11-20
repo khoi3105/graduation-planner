@@ -323,7 +323,7 @@
       "ten_nhom": "Chuyên ngành · tự chọn",
       "khoi_kien_thuc": "Chuyên ngành",
       "so_tin_chi_yeu_cau": 8,
-      "tong_so_hoc_phan": 25,
+      "tong_so_hoc_phan": 16,
       "danh_sach_hoc_phan": [
         {
           "ma_hoc_phan": "CSC10102",
@@ -404,6 +404,50 @@
           "ma_hoc_phan": "CSC18106",
           "ten_hoc_phan": "Mô hình ngôn ngữ lớn",
           "so_tin_chi": 4
+        }
+      ]
+    },
+    {
+      "ma_nhom": "CN_TD",
+      "ten_nhom": "Chuyên ngành tự do · tự chọn",
+      "khoi_kien_thuc": "Chuyên ngành",
+      "so_tin_chi_yeu_cau": 10,
+      "tong_so_hoc_phan": 25,
+      "danh_sach_hoc_phan": [
+        {
+          "ma_hoc_phan": "CSC10102",
+          "ten_hoc_phan": "Kiến tập nghề nghiệp",
+          "so_tin_chi": 2
+        },
+        {
+          "ma_hoc_phan": "CSC10103",
+          "ten_hoc_phan": "Khởi nghiệp",
+          "so_tin_chi": 3
+        },
+        {
+          "ma_hoc_phan": "CSC10105",
+          "ten_hoc_phan": "Nhập môn tư duy thuật toán",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10107",
+          "ten_hoc_phan": "Thực tập thực tế",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10121",
+          "ten_hoc_phan": "Kỹ năng mềm",
+          "so_tin_chi": 3
+        },
+        {
+          "ma_hoc_phan": "CSC11007",
+          "ten_hoc_phan": "Nhập môn DevOps",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC13001",
+          "ten_hoc_phan": "Lập trình Windows",
+          "so_tin_chi": 4
         },
         {
           "ma_hoc_phan": "CSC13003",
@@ -441,13 +485,58 @@
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC13101",
+          "ten_hoc_phan": "Các chủ đề nâng cao trong Công nghệ phần mềm",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC13102",
+          "ten_hoc_phan": "Lập trình ứng dụng Java",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC13103",
+          "ten_hoc_phan": "Nhập môn hệ thống phân tán",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC13106",
           "ten_hoc_phan": "Kiến trúc phần mềm",
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC13107",
+          "ten_hoc_phan": "Mẫu thiết kế hướng đối tượng và ứng dụng",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC13112",
           "ten_hoc_phan": "Thiết kế giao diện",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC13117",
+          "ten_hoc_phan": "Phát triển game nâng cao",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14005",
+          "ten_hoc_phan": "Nhập môn học máy",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC16106",
+          "ten_hoc_phan": "Nhập môn lập trình điều khiển thiết bị thông minh",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC16115",
+          "ten_hoc_phan": "Triển khai và vận hành hệ thống học máy",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC18106",
+          "ten_hoc_phan": "Mô hình ngôn ngữ lớn",
           "so_tin_chi": 4
         }
       ]
