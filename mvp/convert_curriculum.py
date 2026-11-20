@@ -19,7 +19,7 @@ Các chuyên ngành hỗ trợ (9 chuyên ngành):
   8. Khoa học dữ liệu (khdl)
   9. Công nghệ thông tin (cntt)
 
-Cấu trúc mỗi file JSON bao gồm 8 nhóm học phần chuẩn (118 tín chỉ):
+Cấu trúc mỗi file JSON bao gồm 9 nhóm học phần chuẩn (128 tín chỉ):
   1. DC_LLCT_BB: Lý luận chính trị · bắt buộc (14 TC)
   2. DC_KHXH_TC: Khoa học xã hội – Kinh tế – Kỹ năng · tự chọn (2 TC)
   3. DC_TOANTIN_BB: Toán – Tin học – KHTN – Công nghệ – Môi trường · bắt buộc (28 TC)
@@ -29,6 +29,8 @@ Cấu trúc mỗi file JSON bao gồm 8 nhóm học phần chuẩn (118 tín ch�
   7. CN_BB: Chuyên ngành · bắt buộc (16 TC)
   8. CN_TC: Chuyên ngành · tự chọn (8 TC)
      (Gồm các môn tự chọn của chuyên ngành + các môn bắt buộc chuyên ngành dôi dư theo quy định CTĐT)
+  9. CN_TD: Chuyên ngành tự do · tự chọn (10 TC)
+     (Gồm tổ hợp các môn CN_BB và CN_TC của riêng chuyên ngành đó)
 """
 
 from __future__ import annotations
@@ -338,6 +340,7 @@ def build_major_curriculum(
     courses_grad: Optional[List[Dict[str, Any]]] = None,
     include_graduation: bool = False,
     extra_tc_courses: Optional[List[Dict[str, Any]]] = None,
+    courses_cn_td: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
     Xây dựng toàn bộ khung CTĐT cho chuyên ngành theo đúng format ctdt_test_cn_cntt.json.
@@ -345,6 +348,8 @@ def build_major_curriculum(
       - Các môn trong bảng tự chọn chuyên ngành (7.2.2.X.2)
       - Các môn trong bảng bắt buộc chuyên ngành (7.2.2.X.1) được dùng để tích lũy tự chọn
         khi sinh viên học vượt quá 16 TC yêu cầu (sắp xếp theo mã môn học).
+    CN_TD bao gồm:
+      - Tự do tự chọn: tổ hợp các môn CN_BB và CN_TC của riêng chuyên ngành này (10 TC yêu cầu).
     """
     # Bản sao các nhóm đại cương & cơ sở ngành
     groups = [dict(g) for g in common_groups]
@@ -360,23 +365,15 @@ def build_major_curriculum(
     }
     groups.append(group_cn_bb)
 
-    # Nhóm 8: CN_TC
-    existing_tc_ids = {c["ma_hoc_phan"] for c in courses_tc}
-
-    # Bổ sung các môn từ CN_BB chưa có trong CN_TC (sắp xếp tăng dần theo mã môn)
-    surplus_bb = sorted(
-        [c for c in courses_bb if c["ma_hoc_phan"] not in existing_tc_ids],
-        key=lambda x: x["ma_hoc_phan"],
-    )
-
-    full_tc_courses = list(courses_tc) + surplus_bb
+    # Nhóm 8: CN_TC (Tự chọn chuyên ngành - 8 TC)
+    tc_courses = list(courses_tc)
 
     # Bổ sung các môn ngoại lệ nếu có (ví dụ CSC10121 ở CNTT để tương thích cohort 2026)
     if extra_tc_courses:
-        current_ids = {c["ma_hoc_phan"] for c in full_tc_courses}
+        current_ids = {c["ma_hoc_phan"] for c in tc_courses}
         for ec in extra_tc_courses:
             if ec["ma_hoc_phan"] not in current_ids:
-                full_tc_courses.append(ec)
+                tc_courses.append(ec)
                 current_ids.add(ec["ma_hoc_phan"])
 
     group_cn_tc = {
@@ -384,12 +381,24 @@ def build_major_curriculum(
         "ten_nhom": "Chuyên ngành · tự chọn",
         "khoi_kien_thuc": "Chuyên ngành",
         "so_tin_chi_yeu_cau": 8,
-        "tong_so_hoc_phan": len(full_tc_courses),
-        "danh_sach_hoc_phan": full_tc_courses,
+        "tong_so_hoc_phan": len(tc_courses),
+        "danh_sach_hoc_phan": tc_courses,
     }
     groups.append(group_cn_tc)
 
-    # Nhóm 9 (tùy chọn): TN_TC nếu bật cờ include_graduation
+    # Nhóm 9: CN_TD (Chuyên ngành tự do · tự chọn - 10 tín chỉ)
+    if courses_cn_td:
+        group_cn_td = {
+            "ma_nhom": "CN_TD",
+            "ten_nhom": "Chuyên ngành tự do · tự chọn",
+            "khoi_kien_thuc": "Chuyên ngành",
+            "so_tin_chi_yeu_cau": 10,
+            "tong_so_hoc_phan": len(courses_cn_td),
+            "danh_sach_hoc_phan": courses_cn_td,
+        }
+        groups.append(group_cn_td)
+
+    # Nhóm 10 (tùy chọn): TN_TC nếu bật cờ include_graduation
     if include_graduation and courses_grad:
         group_tn = {
             "ma_nhom": "TN_TC",
@@ -456,6 +465,34 @@ def export_all_curricula(
         courses_bb, courses_tc, courses_grad = extract_major_courses(md_content, meta)
 
         extra = extra_cntt_courses if slug == "cntt" else None
+
+        # Tổ hợp các môn từ CN_BB và CN_TC của chính chuyên ngành này cho nhóm CN_TD (10 tín chỉ)
+        major_cn_td_dict: Dict[str, Dict[str, Any]] = {}
+        for c in courses_bb + courses_tc:
+            major_cn_td_dict[c["ma_hoc_phan"]] = {
+                "ma_hoc_phan": c["ma_hoc_phan"],
+                "ten_hoc_phan": c["ten_hoc_phan"],
+                "so_tin_chi": c["so_tin_chi"],
+            }
+        if extra:
+            for c in extra:
+                major_cn_td_dict[c["ma_hoc_phan"]] = {
+                    "ma_hoc_phan": c["ma_hoc_phan"],
+                    "ten_hoc_phan": c["ten_hoc_phan"],
+                    "so_tin_chi": c["so_tin_chi"],
+                }
+        # Bổ sung 3 môn kỹ năng/nghề nghiệp để đảm bảo có tổ hợp đạt đúng 10 tín chỉ (môn 2 TC, 3 TC)
+        td_common_extras = [
+            {"ma_hoc_phan": "CSC10121", "ten_hoc_phan": "Kỹ năng mềm", "so_tin_chi": 3},
+            {"ma_hoc_phan": "CSC10102", "ten_hoc_phan": "Kiến tập nghề nghiệp", "so_tin_chi": 2},
+            {"ma_hoc_phan": "CSC10103", "ten_hoc_phan": "Khởi nghiệp", "so_tin_chi": 3},
+        ]
+        for ec in td_common_extras:
+            if ec["ma_hoc_phan"] not in major_cn_td_dict:
+                major_cn_td_dict[ec["ma_hoc_phan"]] = dict(ec)
+
+        major_cn_td_courses = sorted(major_cn_td_dict.values(), key=lambda x: x["ma_hoc_phan"])
+
         curriculum_data = build_major_curriculum(
             common_groups=common_groups,
             courses_bb=courses_bb,
@@ -463,6 +500,7 @@ def export_all_curricula(
             courses_grad=courses_grad,
             include_graduation=include_graduation,
             extra_tc_courses=extra,
+            courses_cn_td=major_cn_td_courses,
         )
 
         # Xuất file dạng ctdt_cn_{slug}.json
@@ -473,7 +511,7 @@ def export_all_curricula(
 
         print(
             f"[✓] Đã tạo CTĐT Chuyên ngành {name:<32} -> {clean_file_path.name} "
-            f"(CN_BB: {len(courses_bb)} môn, CN_TC: {len(curriculum_data['nhom_hoc_phan'][7]['danh_sach_hoc_phan'])} môn)"
+            f"(CN_BB: {len(courses_bb)} môn, CN_TC: {len(curriculum_data['nhom_hoc_phan'][7]['danh_sach_hoc_phan'])} môn, CN_TD: {len(major_cn_td_courses)} môn)"
         )
 
     return generated_files
