@@ -39,6 +39,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Dict, List, Tuple, Optional, Any, Union
+from collections import defaultdict
 import numpy as np
 from ortools.sat.python import cp_model
 
@@ -383,32 +384,89 @@ def solve_academic_plan(
     # 4. Đóng gói kết quả đầu ra theo schema.py
     # 4.1. Trường hợp tìm thấy nghiệm tối ưu hoặc khả thi
     if status_code in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        schedule_list = []
-        for t in range(Ns):
-            term_courses = []
-            term_total_credits = 0
+        alloc_vars = bundle.get("alloc_vars", {})
+        id_to_group = bundle.get("id_to_group", {})
+        group_to_id = bundle.get("group_to_id", {})
 
+        scheduled_courses_info = []
+        for t in range(Ns):
             for i in range(Nc):
                 if solver.Value(x[i, t]) == 1:
                     cid = id_to_course[i]
                     c_obj = course_obj_map.get(cid)
-                    c_name = getattr(c_obj, "name", cid) if c_obj else cid
                     c_cred = int(W[i])
-                    g_id = getattr(getattr(c_obj, "group", None), "id", "") if c_obj else ""
+                    g_id = ""
+                    if i in alloc_vars:
+                        for g_idx, a_var in alloc_vars[i].items():
+                            if solver.Value(a_var) == 1:
+                                g_id = id_to_group.get(g_idx, "")
+                                break
+                    if not g_id:
+                        g_id = getattr(getattr(c_obj, "group", None), "id", "") if c_obj else ""
 
-                    sc = ScheduledCourse(
-                        course_id=cid,
-                        name=c_name,
-                        credits=c_cred,
-                        group_id=g_id
-                    )
-                    term_courses.append(sc)
-                    term_total_credits += c_cred
+                    scheduled_courses_info.append({
+                        "t": t,
+                        "i": i,
+                        "cid": cid,
+                        "c_obj": c_obj,
+                        "credits": c_cred,
+                        "group_id": g_id,
+                    })
 
+        # Chuẩn hóa thứ tự thời gian (Chronological Waterfall Priority):
+        # Nếu môn i1 (học kỳ sớm hơn t1) bị gán nhóm ưu tiên thấp hơn môn i2 (học kỳ trễ hơn t2)
+        # trong khi cả 2 môn có cùng số tín chỉ và đều thuộc danh mục của cả 2 nhóm,
+        # hoán đổi nhãn nhóm để môn sớm hơn tích lũy cho nhóm ưu tiên cao hơn (BB -> TC -> TD).
+        def get_priority(g_name):
+            if g_name == "CN_BB":
+                return 0
+            elif g_name == "CN_TC":
+                return 1
+            elif g_name == "CN_TD":
+                return 2
+            return 3
+
+        changed = True
+        while changed:
+            changed = False
+            for idx1 in range(len(scheduled_courses_info)):
+                for idx2 in range(idx1 + 1, len(scheduled_courses_info)):
+                    item1 = scheduled_courses_info[idx1]
+                    item2 = scheduled_courses_info[idx2]
+                    t1, t2 = item1["t"], item2["t"]
+                    if t1 >= t2:
+                        continue
+                    g1, g2 = item1["group_id"], item2["group_id"]
+                    if g1 == g2:
+                        continue
+                    p1, p2 = get_priority(g1), get_priority(g2)
+                    if p1 > p2 and item1["credits"] == item2["credits"]:
+                        i1, i2 = item1["i"], item2["i"]
+                        cands1 = {id_to_group.get(g) for g in alloc_vars.get(i1, {})}
+                        cands2 = {id_to_group.get(g) for g in alloc_vars.get(i2, {})}
+                        if g1 in cands1 and g2 in cands1 and g1 in cands2 and g2 in cands2:
+                            item1["group_id"] = g2
+                            item2["group_id"] = g1
+                            changed = True
+
+        term_map_courses = defaultdict(list)
+        for item in scheduled_courses_info:
+            sc = ScheduledCourse(
+                course_id=item["cid"],
+                name=getattr(item["c_obj"], "name", item["cid"]) if item["c_obj"] else item["cid"],
+                credits=item["credits"],
+                group_id=item["group_id"]
+            )
+            term_map_courses[item["t"]].append(sc)
+
+        schedule_list = []
+        for t in range(Ns):
+            t_courses = term_map_courses.get(t, [])
+            t_credits = sum(c.credits for c in t_courses)
             ts = TermSchedule(
                 term=t + 1,
-                total_credits=term_total_credits,
-                courses=term_courses
+                total_credits=t_credits,
+                courses=t_courses
             )
             schedule_list.append(ts)
 
