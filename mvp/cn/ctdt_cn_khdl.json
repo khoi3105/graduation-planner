@@ -308,7 +308,7 @@
       "ten_nhom": "Chuyên ngành · tự chọn",
       "khoi_kien_thuc": "Chuyên ngành",
       "so_tin_chi_yeu_cau": 8,
-      "tong_so_hoc_phan": 18,
+      "tong_so_hoc_phan": 12,
       "danh_sach_hoc_phan": [
         {
           "ma_hoc_phan": "CSC14117",
@@ -369,11 +369,35 @@
           "ma_hoc_phan": "CSC18107",
           "ten_hoc_phan": "Các chủ đề chọn lọc trong Trí tuệ nhân tạo",
           "so_tin_chi": 4
+        }
+      ]
+    },
+    {
+      "ma_nhom": "CN_TD",
+      "ten_nhom": "Chuyên ngành tự do · tự chọn",
+      "khoi_kien_thuc": "Chuyên ngành",
+      "so_tin_chi_yeu_cau": 10,
+      "tong_so_hoc_phan": 21,
+      "danh_sach_hoc_phan": [
+        {
+          "ma_hoc_phan": "CSC10102",
+          "ten_hoc_phan": "Kiến tập nghề nghiệp",
+          "so_tin_chi": 2
+        },
+        {
+          "ma_hoc_phan": "CSC10103",
+          "ten_hoc_phan": "Khởi nghiệp",
+          "so_tin_chi": 3
         },
         {
           "ma_hoc_phan": "CSC10108",
           "ten_hoc_phan": "Trực quan hóa dữ liệu",
           "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10121",
+          "ten_hoc_phan": "Kỹ năng mềm",
+          "so_tin_chi": 3
         },
         {
           "ma_hoc_phan": "CSC14004",
@@ -386,8 +410,38 @@
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC14117",
+          "ten_hoc_phan": "Nhập môn lập trình kết nối vạn vật",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14118",
+          "ten_hoc_phan": "Nhập môn dữ liệu lớn",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC14119",
           "ten_hoc_phan": "Nhập môn khoa học dữ liệu",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14120",
+          "ten_hoc_phan": "Lập trình song song",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC15004",
+          "ten_hoc_phan": "Học thống kê",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC15007",
+          "ten_hoc_phan": "Thống kê máy tính và ứng dụng",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC15102",
+          "ten_hoc_phan": "Phân tích mạng xã hội",
           "so_tin_chi": 4
         },
         {
@@ -396,8 +450,38 @@
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC17103",
+          "ten_hoc_phan": "Khai thác dữ liệu đồ thị",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC17104",
           "ten_hoc_phan": "Lập trình cho khoa học dữ liệu",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC17106",
+          "ten_hoc_phan": "Xử lý phân tích dữ liệu trực tuyến",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC18001",
+          "ten_hoc_phan": "Nhập môn học sâu",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC18002",
+          "ten_hoc_phan": "Nhập môn Trí tuệ nhân tạo tạo sinh",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC18106",
+          "ten_hoc_phan": "Mô hình ngôn ngữ lớn",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC18107",
+          "ten_hoc_phan": "Các chủ đề chọn lọc trong Trí tuệ nhân tạo",
           "so_tin_chi": 4
         }
       ]
