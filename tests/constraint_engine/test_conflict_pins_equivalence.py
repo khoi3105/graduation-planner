@@ -16,7 +16,7 @@ from constraints_engine.preprocessor import (
     load_raw_mvp_data,
     prepare_academic_data,
 )
-from constraints_engine.solver import RootCauseType
+from constraints_engine.solver import DiagnosticReport, RootCauseType, SolverOutput
 from mvp.schema import Course, EquivalentGroup, Group, SolverConfig
 
 from tests.constraint_engine.support import solve_sample
@@ -40,6 +40,12 @@ def _terms(output):
         for term in output.schedule
         for course in term.courses
     }
+
+
+def _diagnostic_report(output: SolverOutput) -> DiagnosticReport:
+    report = output.diagnostic_report
+    assert isinstance(report, DiagnosticReport)
+    return report
 
 
 def _chain(length, terms=((1, 2025), (2, 2025))):
@@ -119,9 +125,10 @@ def test_invalid_pin_is_rejected_before_the_solver_runs():
     courses[1].terms_offered = [(2, 2025)]
 
     output = solve_sample(groups, courses, _config(pinned_courses={"C2": 1}))
-    report = output.diagnostic_report
+    report = _diagnostic_report(output)
 
     assert output.status == "INFEASIBLE"
+    assert report is not None
     assert report.root_cause_type == RootCauseType.PINNED_COURSE_CONFLICT
     assert report.solver_skipped
     assert report.phase == PHASE_PRE_CHECK
@@ -133,12 +140,14 @@ def test_pin_breaking_a_prerequisite_is_diagnosed_and_rescued():
     config = _config(pinned_courses={"C1": 2, "C2": 2})
 
     output = solve_sample(groups, courses, config, auto_fallback=True)
-    report = output.diagnostic_report
+    report = _diagnostic_report(output)
 
     assert output.status == "INFEASIBLE"
+    assert report is not None
     assert report.root_cause_type == RootCauseType.PINNED_COURSE_CONFLICT
     assert not report.solver_skipped
     assert report.phase == PHASE_POST_SOLVE
+    assert report.fallback_output is not None
     assert report.fallback_output.status in SOLVED
     assert _terms(output) == {"C1": 1, "C2": 2}
 
@@ -156,6 +165,7 @@ def test_pre_check_detects_credit_capacity_overflow():
 
     report = fast_pre_check(_bundle(groups, courses, _config(max_credits=2)))
 
+    assert report is not None
     assert report.is_infeasible
     assert report.root_cause_type == RootCauseType.CAPACITY_OVERFLOW
     assert report.solver_skipped
@@ -168,6 +178,7 @@ def test_pre_check_detects_required_courses_overloading_their_only_term():
 
     report = fast_pre_check(_bundle(groups, courses, _config(max_credits=4)))
 
+    assert report is not None
     assert report.root_cause_type == RootCauseType.OFFERING_CONFLICT
     assert any("Kỳ 1" in line and "6 TC" in line for line in report.culprits)
 
@@ -177,6 +188,7 @@ def test_pre_check_detects_prerequisite_chain_longer_than_horizon():
 
     report = fast_pre_check(_bundle(groups, courses, _config(max_credits=9)))
 
+    assert report is not None
     assert report.root_cause_type == RootCauseType.HORIZON_TOO_SHORT
     assert any("C1 -> [C2] C2 -> [C3] C3" in line for line in report.culprits)
 
@@ -193,11 +205,13 @@ def test_solver_returns_pre_check_report_without_solving():
     groups, courses = _independent_pair()
 
     output = solve_sample(groups, courses, _config(max_credits=2), pre_check=True)
-    report = output.diagnostic_report
+    report = _diagnostic_report(output)
 
     assert output.status == "INFEASIBLE"
+    assert report is not None
     assert report.root_cause_type == RootCauseType.CAPACITY_OVERFLOW
     assert report.solver_skipped
+    assert output.error_message is not None
     assert "DUNG LƯỢNG TÍN CHỈ KHÔNG ĐỦ" in output.error_message
 
 
@@ -205,9 +219,10 @@ def test_auto_fallback_merges_pre_check_findings_into_the_diagnosis():
     groups, courses = _independent_pair()
 
     output = solve_sample(groups, courses, _config(max_credits=2), auto_fallback=True)
-    report = output.diagnostic_report
+    report = _diagnostic_report(output)
 
     assert output.status == "INFEASIBLE"
+    assert report is not None
     assert report.phase == PHASE_BOTH
     assert report.pre_check_findings
     assert not report.solver_skipped
@@ -270,8 +285,9 @@ def test_pinning_two_equivalent_courses_is_rejected():
     config = _config(max_credits=9, max_terms=1, equivalent_groups=[equivalent],
                      pinned_courses={"E1": 1, "E2": 1})
 
-    report = solve_sample(groups, courses, config).diagnostic_report
+    report = _diagnostic_report(solve_sample(groups, courses, config))
 
+    assert report is not None
     assert report.root_cause_type == RootCauseType.PINNED_COURSE_CONFLICT
     assert any("EQ_TEST" in line for line in report.culprits)
 
@@ -281,8 +297,9 @@ def test_pinning_a_course_whose_equivalent_is_already_passed_is_rejected():
     config = _config(max_credits=9, max_terms=1, equivalent_groups=[equivalent],
                      completed_courses=["E1"], pinned_courses={"E2": 1})
 
-    report = solve_sample(groups, courses, config).diagnostic_report
+    report = _diagnostic_report(solve_sample(groups, courses, config))
 
+    assert report is not None
     assert report.root_cause_type == RootCauseType.PINNED_COURSE_CONFLICT
     assert any("[E1]" in line and "đã hoàn thành" in line for line in report.culprits)
 

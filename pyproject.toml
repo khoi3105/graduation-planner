@@ -2,14 +2,13 @@
 name = "computationalthinking-group3"
 version = "0.1.0"
 description = "Curriculum scheduling with CP-SAT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "hypothesis>=6.168.5",
     "networkx>=3.4.2",
     "numpy>=2.2.6",
     "ortools>=9.10",
-    "playwright>=1.64.1",
-    "pyrefly>=0.60.0",
+    "pyrefly==1.4.1",
     "pytest>=9.2.0",
 ]
 
