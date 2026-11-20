@@ -28,14 +28,14 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Run constraint-engine checks
+      - name: Run constraint-engine and curriculum checks
         env:
           # Lean by default; opt in to the heavy diagnostics from the Actions UI.
           PYTEST_FLAGS: ${{ inputs.verbose && '-vv --tb=long --showlocals --show-capture=all' || '-q --tb=short --show-capture=no' }}
         run: |
           mkdir -p test-results
           set -o pipefail
-          uv run pytest tests/constraint_engine $PYTEST_FLAGS -ra --durations=5 \
+          uv run pytest tests/constraint_engine tests/test_courses_detail.py test_all_cn.py $PYTEST_FLAGS -ra --durations=5 \
             --junitxml=test-results/constraint-engine.xml \
             2>&1 | tee test-results/constraint-engine.log
 

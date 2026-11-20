@@ -1,8 +1,18 @@
 import json
 from pathlib import Path
+from typing import NotRequired, TypedDict
 
 
-def validate_input(curriculum_data, dependencies_data):
+class ValidationResult(TypedDict):
+    valid: bool
+    errors: list[str]
+    warnings: list[str]
+    course_count: NotRequired[int]
+    dependency_count: NotRequired[int]
+    cycle: NotRequired[list[str] | None]
+
+
+def validate_input(curriculum_data: object, dependencies_data: object) -> ValidationResult:
     errors = []
     warnings = []
     course_info = {}
