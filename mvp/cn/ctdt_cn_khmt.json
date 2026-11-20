@@ -353,7 +353,7 @@
       "ten_nhom": "Chuyên ngành · tự chọn",
       "khoi_kien_thuc": "Chuyên ngành",
       "so_tin_chi_yeu_cau": 8,
-      "tong_so_hoc_phan": 32,
+      "tong_so_hoc_phan": 17,
       "danh_sach_hoc_phan": [
         {
           "ma_hoc_phan": "CSC10102",
@@ -439,6 +439,40 @@
           "ma_hoc_phan": "CSC18107",
           "ten_hoc_phan": "Các chủ đề chọn lọc trong Trí tuệ nhân tạo",
           "so_tin_chi": 4
+        }
+      ]
+    },
+    {
+      "ma_nhom": "CN_TD",
+      "ten_nhom": "Chuyên ngành tự do · tự chọn",
+      "khoi_kien_thuc": "Chuyên ngành",
+      "so_tin_chi_yeu_cau": 10,
+      "tong_so_hoc_phan": 33,
+      "danh_sach_hoc_phan": [
+        {
+          "ma_hoc_phan": "CSC10102",
+          "ten_hoc_phan": "Kiến tập nghề nghiệp",
+          "so_tin_chi": 2
+        },
+        {
+          "ma_hoc_phan": "CSC10103",
+          "ten_hoc_phan": "Khởi nghiệp",
+          "so_tin_chi": 3
+        },
+        {
+          "ma_hoc_phan": "CSC10104",
+          "ten_hoc_phan": "Quy hoạch tuyến tính",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10108",
+          "ten_hoc_phan": "Trực quan hóa dữ liệu",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10121",
+          "ten_hoc_phan": "Kỹ năng mềm",
+          "so_tin_chi": 3
         },
         {
           "ma_hoc_phan": "CSC14001",
@@ -466,8 +500,18 @@
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC14008",
+          "ten_hoc_phan": "Phương pháp nghiên cứu khoa học",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC14101",
           "ten_hoc_phan": "Ẩn dữ liệu và chia sẻ thông tin",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14105",
+          "ten_hoc_phan": "Khoa học về web",
           "so_tin_chi": 4
         },
         {
@@ -476,8 +520,28 @@
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC14112",
+          "ten_hoc_phan": "Sinh trắc học",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14113",
+          "ten_hoc_phan": "Trình biên dịch",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14117",
+          "ten_hoc_phan": "Nhập môn lập trình kết nối vạn vật",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC14118",
           "ten_hoc_phan": "Nhập môn dữ liệu lớn",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14119",
+          "ten_hoc_phan": "Nhập môn khoa học dữ liệu",
           "so_tin_chi": 4
         },
         {
@@ -493,6 +557,31 @@
         {
           "ma_hoc_phan": "CSC16004",
           "ten_hoc_phan": "Thị giác máy tính",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC16005",
+          "ten_hoc_phan": "Xử lý ảnh số và video số",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC17001",
+          "ten_hoc_phan": "Phân tích dữ liệu thông minh",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC17103",
+          "ten_hoc_phan": "Khai thác dữ liệu đồ thị",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC18001",
+          "ten_hoc_phan": "Nhập môn học sâu",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC18002",
+          "ten_hoc_phan": "Nhập môn Trí tuệ nhân tạo tạo sinh",
           "so_tin_chi": 4
         },
         {
@@ -513,6 +602,16 @@
         {
           "ma_hoc_phan": "CSC18104",
           "ten_hoc_phan": "Nhập môn hệ thống đa tác nhân",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC18106",
+          "ten_hoc_phan": "Mô hình ngôn ngữ lớn",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC18107",
+          "ten_hoc_phan": "Các chủ đề chọn lọc trong Trí tuệ nhân tạo",
           "so_tin_chi": 4
         }
       ]

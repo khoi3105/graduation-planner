@@ -363,7 +363,7 @@
       "ten_nhom": "Chuyên ngành · tự chọn",
       "khoi_kien_thuc": "Chuyên ngành",
       "so_tin_chi_yeu_cau": 8,
-      "tong_so_hoc_phan": 46,
+      "tong_so_hoc_phan": 28,
       "danh_sach_hoc_phan": [
         {
           "ma_hoc_phan": "CSC11003",
@@ -504,10 +504,64 @@
           "ma_hoc_phan": "CSC16109",
           "ten_hoc_phan": "Ứng dụng xử lý ảnh số và video số",
           "so_tin_chi": 4
+        }
+      ]
+    },
+    {
+      "ma_nhom": "CN_TD",
+      "ten_nhom": "Chuyên ngành tự do · tự chọn",
+      "khoi_kien_thuc": "Chuyên ngành",
+      "so_tin_chi_yeu_cau": 10,
+      "tong_so_hoc_phan": 48,
+      "danh_sach_hoc_phan": [
+        {
+          "ma_hoc_phan": "CSC10102",
+          "ten_hoc_phan": "Kiến tập nghề nghiệp",
+          "so_tin_chi": 2
+        },
+        {
+          "ma_hoc_phan": "CSC10103",
+          "ten_hoc_phan": "Khởi nghiệp",
+          "so_tin_chi": 3
+        },
+        {
+          "ma_hoc_phan": "CSC10108",
+          "ten_hoc_phan": "Trực quan hóa dữ liệu",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC10121",
+          "ten_hoc_phan": "Kỹ năng mềm",
+          "so_tin_chi": 3
+        },
+        {
+          "ma_hoc_phan": "CSC11003",
+          "ten_hoc_phan": "Lập trình mạng",
+          "so_tin_chi": 4
         },
         {
           "ma_hoc_phan": "CSC11004",
           "ten_hoc_phan": "Mạng máy tính nâng cao",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC11006",
+          "ten_hoc_phan": "Nhập môn điện toán đám mây",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC11106",
+          "ten_hoc_phan": "Truyền thông không dây",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC11117",
+          "ten_hoc_phan": "Hệ điều hành Linux và ứng dụng",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC12001",
+          "ten_hoc_phan": "An toàn và bảo mật dữ liệu trong hệ thống thông tin",
           "so_tin_chi": 4
         },
         {
@@ -521,13 +575,48 @@
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC12105",
+          "ten_hoc_phan": "Thương mại điện tử",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC12109",
+          "ten_hoc_phan": "Hệ thống thông tin doanh nghiệp",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC12110",
+          "ten_hoc_phan": "Phân tích dữ liệu ứng dụng",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC13003",
           "ten_hoc_phan": "Kiểm thử phần mềm",
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC13006",
+          "ten_hoc_phan": "Quản lý dự án phần mềm",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC13008",
+          "ten_hoc_phan": "Phát triển ứng dụng web",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC13010",
+          "ten_hoc_phan": "Thiết kế phần mềm",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC13106",
           "ten_hoc_phan": "Kiến trúc phần mềm",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC13112",
+          "ten_hoc_phan": "Thiết kế giao diện",
           "so_tin_chi": 4
         },
         {
@@ -541,13 +630,43 @@
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC14101",
+          "ten_hoc_phan": "Ẩn dữ liệu và chia sẻ thông tin",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14111",
+          "ten_hoc_phan": "Nhập môn thiết kế và phân tích giải thuật",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14117",
+          "ten_hoc_phan": "Nhập môn lập trình kết nối vạn vật",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC14118",
+          "ten_hoc_phan": "Nhập môn dữ liệu lớn",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC14119",
           "ten_hoc_phan": "Nhập môn khoa học dữ liệu",
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC14120",
+          "ten_hoc_phan": "Lập trình song song",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC15001",
           "ten_hoc_phan": "An ninh máy tính",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC15002",
+          "ten_hoc_phan": "Bảo mật cơ sở dữ liệu",
           "so_tin_chi": 4
         },
         {
@@ -576,8 +695,28 @@
           "so_tin_chi": 4
         },
         {
+          "ma_hoc_phan": "CSC15010",
+          "ten_hoc_phan": "Blockchain và ứng dụng",
+          "so_tin_chi": 4
+        },
+        {
           "ma_hoc_phan": "CSC15011",
           "ten_hoc_phan": "Nhập môn ngôn ngữ học thống kê và ứng dụng",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC15012",
+          "ten_hoc_phan": "Ứng dụng xử lý ngôn ngữ tự nhiên trong doanh nghiệp",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC15107",
+          "ten_hoc_phan": "Phân tích dữ liệu bảo toàn tính riêng tư",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC16003",
+          "ten_hoc_phan": "Phân tích thống kê dữ liệu nhiều biến",
           "so_tin_chi": 4
         },
         {
@@ -591,9 +730,29 @@
           "so_tin_chi": 4
         },
         {
-          "ma_hoc_phan": "CSC10121",
-          "ten_hoc_phan": "Kỹ năng mềm",
-          "so_tin_chi": 3
+          "ma_hoc_phan": "CSC16106",
+          "ten_hoc_phan": "Nhập môn lập trình điều khiển thiết bị thông minh",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC16107",
+          "ten_hoc_phan": "Ứng dụng thị giác máy tính",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC16109",
+          "ten_hoc_phan": "Ứng dụng xử lý ảnh số và video số",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC17001",
+          "ten_hoc_phan": "Phân tích dữ liệu thông minh",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC17104",
+          "ten_hoc_phan": "Lập trình cho khoa học dữ liệu",
+          "so_tin_chi": 4
         }
       ]
     }
