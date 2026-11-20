@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import re
+import tempfile
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -28,6 +30,48 @@ def expand_offered_terms(offered_slots, num_terms, terms_per_year=3):
         for term in range(1, num_terms + 1)
         if ((term - 1) % terms_per_year) + 1 in slots
     ]
+
+
+_COHORT_PLAN_CACHE: dict = {}
+
+
+def cohort_year(cohort):
+    match = re.search(r"\d+", str(cohort))
+    if not match:
+        return None
+    year = int(match.group())
+    return year + 2000 if year < 100 else year
+
+
+def cohort_offerings_path(src: Path, cohort) -> Path:
+    """Offerings file restricted to what the plan opens for this student's cohort.
+
+    ke_hoach_mo_hp.json lists offerings per (cohort, term). Loading it unfiltered merges every
+    cohort's slots into one set per course, so a course gets offered in terms that cohort never
+    sees. For each course we use the student's own cohort's slots; only if the plan lists the
+    course for no row of that cohort do we fall back to the other cohorts' rows, so the course
+    stays schedulable instead of silently disappearing.
+    """
+    match = re.search(r"\d+", str(cohort))
+    if not match:
+        return src
+    year = int(match.group())
+    year += 2000 if year < 100 else 0
+    key = (str(src), year)
+    if key in _COHORT_PLAN_CACHE:
+        return _COHORT_PLAN_CACHE[key]
+
+    rows = json.loads(src.read_text(encoding="utf-8"))
+    own = [r for r in rows if r.get("cohort") == year]
+    if not own:
+        return src
+    own_ids = {r["course_id"] for r in own}
+    kept = own + [r for r in rows if r.get("cohort") != year and r["course_id"] not in own_ids]
+
+    out = Path(tempfile.gettempdir()) / f"ke_hoach_mo_hp_cohort_{year}.json"
+    out.write_text(json.dumps(kept, ensure_ascii=False), encoding="utf-8")
+    _COHORT_PLAN_CACHE[key] = out
+    return out
 
 
 PROGRAM_DEFAULTS = {
@@ -80,16 +124,19 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
     min_credits = horizon["min_credits"]
     max_credits = horizon["max_credits"]
     mvp = ROOT / "mvp"
+    completed, case_name, cohort = get_test_case(str(case))
+    mo_hp_path = cohort_offerings_path(mvp / "ke_hoach_mo_hp.json", cohort)
+    # Terms that are already over can't host an offering, so grey copies skip them.
+    last_done = max(completed.values(), default=0)
     groups, courses = load_curriculum_and_offerings(
         ctdt_path=mvp / "ctdt_test_cn_cntt.json",
-        mo_hp_path=mvp / "ke_hoach_mo_hp.json",
+        mo_hp_path=mo_hp_path,
         dependencies_path=mvp / "dependencies.json",
         filter_no_offerings=True,
     )
     _, all_courses = load_curriculum_and_offerings(ctdt_path=mvp / "ctdt_test_cn_cntt.json",
-                                                   mo_hp_path=mvp / "ke_hoach_mo_hp.json",
+                                                   mo_hp_path=mo_hp_path,
                                                    dependencies_path=mvp / "dependencies.json")
-    completed, case_name, cohort = get_test_case(str(case))
     config = SolverConfig(
         min_credits_per_term=min_credits,
         max_credits_per_term=max_credits,
@@ -196,7 +243,10 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
             "credits": course.credits,
             "group_id": getattr(course.group, "id", "Other"),
             "term": term,
-            "offered_terms": expand_offered_terms(course.terms, num_terms, terms_per_year),
+            "offered_terms": [
+                t for t in expand_offered_terms(course.terms, num_terms, terms_per_year)
+                if t > last_done
+            ],
             "es": term or 1,
             "ls": term or num_terms,
             "slack": 0 if term is not None else num_terms,
