@@ -40,7 +40,8 @@ class TestPrechecks(unittest.TestCase):
             [edge("UNKNOWN", "A")],
         )
         self.assertFalse(result["valid"])
-        self.assertIn("UNKNOWN", " ".join(result["errors"]))
+        errors = result["errors"]
+        self.assertIn("UNKNOWN", " ".join(errors))
 
     def test_target_outside_curriculum_is_ignored(self):
         result = validate_input(
@@ -100,7 +101,8 @@ class TestPrechecks(unittest.TestCase):
             [edge("A", "B"), edge("A", "B")],
         )
         self.assertTrue(result["valid"])
-        self.assertEqual(len(result["warnings"]), 1)
+        warnings = result["warnings"]
+        self.assertEqual(len(warnings), 1)
         self.assertEqual(result["dependency_count"], 1)
 
     def test_same_course_in_multiple_groups(self):
