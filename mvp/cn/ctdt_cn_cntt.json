@@ -755,6 +755,30 @@
           "so_tin_chi": 4
         }
       ]
+    },
+    {
+      "ma_nhom": "TN_TC",
+      "ten_nhom": "Khối kiến thức tốt nghiệp · chọn 1 trong 3 phương án",
+      "khoi_kien_thuc": "Tốt nghiệp",
+      "so_tin_chi_yeu_cau": 10,
+      "tong_so_hoc_phan": 3,
+      "danh_sach_hoc_phan": [
+        {
+          "ma_hoc_phan": "CSC10251",
+          "ten_hoc_phan": "Khóa luận tốt nghiệp",
+          "so_tin_chi": 10
+        },
+        {
+          "ma_hoc_phan": "CSC10252",
+          "ten_hoc_phan": "Thực tập tốt nghiệp",
+          "so_tin_chi": 10
+        },
+        {
+          "ma_hoc_phan": "CSC10204",
+          "ten_hoc_phan": "Thực tập dự án tốt nghiệp (gồm 6 TC thực tập + 6 TC học phần mục 7.2.3)",
+          "so_tin_chi": 12
+        }
+      ]
     }
   ]
 }
