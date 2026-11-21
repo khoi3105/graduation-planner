@@ -164,6 +164,15 @@ def load_curriculum_and_offerings(
                 )
                 offering_type_code = rows[0].get("course_type", "BB")
                 offering_type_desc = rows[0].get("course_type_desc", "Bắt buộc")
+            elif grp.id == "TN_TC":
+                # Khối tốt nghiệp (hard-code, không có trong ke_hoach_mo_hp.json): coi như mở ở mọi kỳ,
+                # việc "đủ 110 TC mới được đăng ký" do ràng buộc mốc tín chỉ (Bit 6) đảm nhiệm.
+                # Dùng khóa cũ nhất để không bị coi là "môn nợ" của các kỳ đã qua (xem detect_past_debt_courses).
+                _all = [r for rs in mo_map.values() for r in rs if "term" in r and "cohort" in r]
+                _oldest = min(int(r["cohort"]) for r in _all) if _all else 0
+                terms_offered = sorted({(int(r["term"]), _oldest) for r in _all}) if _all else []
+                offering_type_code = "TC"
+                offering_type_desc = "Tự chọn"
             else:
                 terms_offered = list(default_offerings)
                 offering_type_code = "BB" if "_BB" in grp.id else "TC"

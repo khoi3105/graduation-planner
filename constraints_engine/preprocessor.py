@@ -634,6 +634,30 @@ def parse_prerequisites_dag(courses_or_deps, course_to_id):
     return dag_edges, G, d
 
 
+# Khối tốt nghiệp (TN_TC): mỗi phương án xếp trọn 1 học kỳ, chỉ được đăng ký khi đã tích lũy đủ số TC này
+GRADUATION_GROUP_ID = "TN_TC"
+GRADUATION_MIN_CREDITS = 110
+
+
+def build_graduation_milestones(groups_data, course_to_id: Dict[str, int], min_credits: int = GRADUATION_MIN_CREDITS):
+    """
+    Sinh danh sách mốc [(chỉ_số_môn, min_tín_chỉ_tích_lũy)] cho các môn trong nhóm TN_TC,
+    để constraints_milestones ép: x[v, t] = 1 => tín chỉ tích lũy trước kỳ t >= min_credits.
+    Trả về [] nếu CTĐT không có nhóm TN_TC.
+    """
+    milestones = []
+    for g in groups_data:
+        gid = getattr(g, "id", None) or (g.get("id") or g.get("ma_nhom", "") if isinstance(g, dict) else str(g))
+        if gid != GRADUATION_GROUP_ID:
+            continue
+        raw = getattr(g, "courses", None) or (g.get("courses", g.get("danh_sach_hoc_phan", [])) if isinstance(g, dict) else [])
+        for item in raw:
+            cid = item if isinstance(item, str) else item.get("ma_hoc_phan", item.get("course_id", item.get("id", "")))
+            if cid in course_to_id:
+                milestones.append((course_to_id[cid], int(min_credits)))
+    return milestones
+
+
 # =============================================================================
 # 7. TRÍCH XUẤT CỤM MÔN THAY THẾ (SOS1 MUTUAL EXCLUSION)
 # =============================================================================
@@ -649,7 +673,8 @@ def extract_mutually_exclusive_groups(
 
     for g in groups_data:
         gid = getattr(g, "id", None) or (g.get("id") or g.get("ma_nhom", "") if isinstance(g, dict) else str(g))
-        if "khxh" in gid.lower() or "dc_khxh_tc" in gid.lower():
+        # TN_TC: khối tốt nghiệp chọn đúng 1 trong 3 phương án (Khóa luận / Thực tập / Thực tập dự án)
+        if "khxh" in gid.lower() or "dc_khxh_tc" in gid.lower() or gid == GRADUATION_GROUP_ID:
             cids = [
                 getattr(c, "id", None) or c.get("id")
                 for c in courses_data
@@ -972,6 +997,7 @@ def prepare_academic_data(
 
     dag_edges, G, d = parse_prerequisites_dag(courses, course_to_id)
     exclusive_groups = extract_mutually_exclusive_groups(groups, courses, course_to_id)
+    graduation_milestones = build_graduation_milestones(groups, course_to_id)
 
     debt_schedule, debt_info_list = detect_past_debt_courses(
         courses=courses,
@@ -1018,6 +1044,7 @@ def prepare_academic_data(
         "G": G,
         "d": d,
         "exclusive_groups": exclusive_groups,
+        "milestones": graduation_milestones,
         "terms_per_year": terms_per_year,
         "equivalent_groups": equivalent_groups,
         "equivalent_index_groups": equivalent_index_groups,
