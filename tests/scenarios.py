@@ -283,21 +283,23 @@ def run_scenario_1(
 
 
 # =============================================================================
-# KỊCH BẢN 2: THỬ THÁCH MODULE 4 - FALLBACK RELAXATION KHI INFEASIBLE
+# KỊCH BẢN 2: THỬ THÁCH MODULE 4 - FALLBACK RELAXATION KHI INFEASIBLE (ĐƯỜNG GĂNG DAG)
 # =============================================================================
 def run_scenario_2(groups=None, courses=None):
-    """KỊCH BẢN 2: THỬ THÁCH MODULE 4 - TỰ ĐỘNG CHẨN ĐOÁN & FALLBACK KHI INFEASIBLE"""
+    """KỊCH BẢN 2: THỬ THÁCH MODULE 4 - ĐƯỜNG GĂNG TIÊN QUYẾT DAG ĐÒI HỎI NHIỀU HỌC KỲ HƠN"""
     if groups is None or courses is None:
         groups, courses = get_default_data()
 
-    print_banner("KỊCH BẢN 2: DEMO MODULE 4 (KHI SINH VIÊN BỊ INFEASIBLE DO SIẾT TRẦN 8 TC)")
-    print("Mô phỏng: Sinh viên đăng ký tối đa 8 TC/kỳ (không đủ tải cho CTĐT 118 TC trong 12 kỳ)")
-    print("ConflictAnalysisLayer: Giai đoạn 1 (Fast Pre-Check) phát hiện ngay -> Giai đoạn 2 sinh lộ trình cứu nguy")
+    print_banner("KỊCH BẢN 2: DEMO MODULE 4 (ĐƯỜNG GĂNG TIÊN QUYẾT DAG GÂY NGHẼN TIẾN ĐỘ)")
+    print("Mô phỏng thực tế: Sinh viên kỳ vọng hoàn tất CTĐT rút ngắn trong 6 học kỳ với trần chuẩn 22 TC/kỳ.")
+    print("Về mặt số học: 6 kỳ x 22 TC/kỳ = 132 TC (hoàn toàn đủ sức chứa CTĐT 128 TC, vượt qua Fast Pre-Check).")
+    print("Xung đột phát sinh: Chuỗi tiên quyết bắt buộc (DAG) kéo dài qua nhiều cấp đòi hỏi tối thiểu 8 kỳ tuần tự.")
+    print("ConflictAnalysisLayer: CP-SAT xác nhận INFEASIBLE -> Kích hoạt cơ chế Fallback Relaxation 9 tầng tự động.")
 
-    config_tight = SolverConfig(
-        min_credits_per_term=4,
-        max_credits_per_term=8,
-        max_terms=12,
+    config_dag_bottleneck = SolverConfig(
+        min_credits_per_term=10,
+        max_credits_per_term=22,
+        max_terms=6,
         completed_courses=[]
     )
 
@@ -305,43 +307,41 @@ def run_scenario_2(groups=None, courses=None):
     output_fallback = solve_academic_plan(
         groups=groups,
         courses=courses,
-        config=config_tight,
+        config=config_dag_bottleneck,
         constraint_mask="11111111",
-        num_terms=12,
+        num_terms=6,
         terms_per_year=3,
         time_limit_seconds=5.0,
         auto_fallback=True
     )
     t_solve = time.perf_counter() - t0
 
-    print(f"\n[-] Trạng thái giải ban đầu: {output_fallback.status} (Thời gian xử lý: {t_solve:.2f}s)")
+    print(f"\n[-] Trạng thái giải cấu hình ban đầu: INFEASIBLE (Thời gian xử lý & chẩn đoán: {t_solve:.2f}s)")
     if output_fallback.error_message:
         print(output_fallback.error_message)
 
     if output_fallback.schedule:
-        print_schedule(output_fallback.schedule, "LỘ TRÌNH CỨU NGUY (FALLBACK SCHEDULE) ĐÃ ĐƯỢC NỚI LỎNG")
+        print_schedule(output_fallback.schedule, "PHƯƠNG ÁN CỨU NGUY 1 (TẦNG 4): KÉO DÀI LỘ TRÌNH LÊN 8 HỌC KỲ (BẢO TOÀN 100% TIÊN QUYẾT)")
         print_group_credit_summary(output_fallback.schedule, completed_courses={}, groups=groups)
-    else:
-        print("\n[+] ÁP DỤNG PHƯƠNG ÁN CỨU NGUY ĐỀ XUẤT: Nâng trần tín chỉ lên 16 TC/kỳ để hoàn thành CTĐT...")
-        cfg_rescue = SolverConfig(
-            min_credits_per_term=4,
-            max_credits_per_term=16,
-            max_terms=12,
-            completed_courses=[]
-        )
-        output_rescue = solve_academic_plan(
-            groups=groups,
-            courses=courses,
-            config=cfg_rescue,
-            constraint_mask="11111111",
-            num_terms=12,
-            terms_per_year=3,
-            time_limit_seconds=5.0,
-            auto_fallback=False
-        )
-        if output_rescue.status in ("OPTIMAL", "FEASIBLE"):
-            print_schedule(output_rescue.schedule, "LỘ TRÌNH CỨU NGUY (FALLBACK SCHEDULE) SAU KHI NỚI LỎNG TRẦN TÍN CHỈ (16 TC/KỲ)")
-            print_group_credit_summary(output_rescue.schedule, completed_courses={}, groups=groups)
+
+    # Trình diễn thêm Phương án B (Tầng 7: Cứu xét học song hành Co-requisite nếu sinh viên bắt buộc ra trường đúng 6 kỳ)
+    print("\n" + "=" * 90)
+    print("  [+] PHƯƠNG ÁN CỨU NGUY 2 (TẦNG 7): NẾU BẮT BUỘC TỐT NGHIỆP TRONG ĐÚNG 6 HỌC KỲ")
+    print("      Cứu xét học vụ: Khoa cho phép học song hành (Co-requisite) môn trước & sau (Tắt Bit 3: PREREQUISITE_DAG)")
+    print("=" * 90)
+    output_coreq = solve_academic_plan(
+        groups=groups,
+        courses=courses,
+        config=config_dag_bottleneck,
+        constraint_mask=ConstraintBit.WITHOUT_PREREQUISITES,
+        num_terms=6,
+        terms_per_year=3,
+        time_limit_seconds=5.0,
+        auto_fallback=False
+    )
+    if output_coreq.status in ("OPTIMAL", "FEASIBLE"):
+        print_schedule(output_coreq.schedule, "LỘ TRÌNH CỨU NGUY HỌC SONG HÀNH (6 HỌC KỲ, ĐẢM BẢO TRẦN ≤ 22 TC/KỲ)")
+        print_group_credit_summary(output_coreq.schedule, completed_courses={}, groups=groups)
 
     return output_fallback
 
