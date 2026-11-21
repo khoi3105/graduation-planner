@@ -275,6 +275,22 @@ def load_common_groups(
     return common_groups
 
 
+# ---------------------------------------------------------------------------
+# KHỐI KIẾN THỨC TỐT NGHIỆP (hard-code, chọn 1 trong 3 phương án, tối thiểu 10 TC)
+# Quy ước đơn giản hoá của nhóm: mỗi phương án được xếp trọn trong 1 học kỳ và chỉ được
+# đăng ký khi đã tích lũy >= GRADUATION_MIN_CREDITS tín chỉ (xem constraints_engine/preprocessor.py).
+#   PA1: CSC10251 Khóa luận tốt nghiệp (10 TC)
+#   PA2: CSC10252 Thực tập tốt nghiệp (10 TC)
+#   PA3: CSC10204 Thực tập dự án tốt nghiệp (6 TC) + 1 học phần 6 TC mục 7.2.3 -> gộp thành 1 học phần ảo 12 TC
+# ---------------------------------------------------------------------------
+GRADUATION_MIN_CREDITS = 110
+GRADUATION_OPTIONS: List[Dict[str, Any]] = [
+    {"ma_hoc_phan": "CSC10251", "ten_hoc_phan": "Khóa luận tốt nghiệp", "so_tin_chi": 10},
+    {"ma_hoc_phan": "CSC10252", "ten_hoc_phan": "Thực tập tốt nghiệp", "so_tin_chi": 10},
+    {"ma_hoc_phan": "CSC10204", "ten_hoc_phan": "Thực tập dự án tốt nghiệp (gồm 6 TC thực tập + 6 TC học phần mục 7.2.3)", "so_tin_chi": 12},
+]
+
+
 def extract_major_courses(
     md_content: str, major_meta: Dict[str, Any]
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
@@ -399,14 +415,16 @@ def build_major_curriculum(
         groups.append(group_cn_td)
 
     # Nhóm 10 (tùy chọn): TN_TC nếu bật cờ include_graduation
-    if include_graduation and courses_grad:
+    if include_graduation:
+        # Hard-code 3 phương án tốt nghiệp giống nhau cho mọi chuyên ngành (không dùng courses_grad đã parse)
+        grad_options = [dict(c) for c in GRADUATION_OPTIONS]
         group_tn = {
             "ma_nhom": "TN_TC",
-            "ten_nhom": "Khối kiến thức tốt nghiệp · tự chọn",
+            "ten_nhom": "Khối kiến thức tốt nghiệp · chọn 1 trong 3 phương án",
             "khoi_kien_thuc": "Tốt nghiệp",
             "so_tin_chi_yeu_cau": 10,
-            "tong_so_hoc_phan": len(courses_grad),
-            "danh_sach_hoc_phan": courses_grad,
+            "tong_so_hoc_phan": len(grad_options),
+            "danh_sach_hoc_phan": grad_options,
         }
         groups.append(group_tn)
 

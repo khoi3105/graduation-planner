@@ -7,7 +7,8 @@ def test_mvp_curriculum_has_valid_group_membership():
     groups, courses = load_raw_mvp_data()
     course_ids = {course.id for course in courses}
 
-    assert len(groups) == 9
+    # 9 nhóm cũ + nhóm tốt nghiệp TN_TC (chọn 1 trong 3 phương án)
+    assert len(groups) == 10
     assert len(course_ids) == len(courses)
     assert all(group.credits_target > 0 for group in groups)
     assert all(set(group.courses) <= course_ids for group in groups)
@@ -77,3 +78,31 @@ def test_mvp_solution_has_no_empty_term_before_a_loaded_term(mvp_solution):
     )
 
     assert all(load > 0 for load in loads[: last_loaded + 1])
+
+
+GRADUATION_OPTIONS = {"CSC10251", "CSC10252", "CSC10204"}
+
+
+def test_mvp_graduation_block_keeps_all_three_options():
+    groups, courses = load_raw_mvp_data()
+    graduation = next(group for group in groups if group.id == "TN_TC")
+
+    assert set(graduation.courses) == GRADUATION_OPTIONS
+    assert {course.id for course in courses} >= GRADUATION_OPTIONS
+
+
+def test_mvp_solution_picks_exactly_one_graduation_option(mvp_solution):
+    _, _, output = mvp_solution
+    scheduled = {course.course_id for term in output.schedule for course in term.courses}
+
+    assert len(scheduled & GRADUATION_OPTIONS) == 1
+
+
+def test_mvp_graduation_option_starts_after_110_credits(mvp_solution):
+    _, _, output = mvp_solution
+    earned = 0
+    for term in output.schedule:
+        ids = {course.course_id for course in term.courses}
+        if ids & GRADUATION_OPTIONS:
+            assert earned >= 110
+        earned += term.total_credits
