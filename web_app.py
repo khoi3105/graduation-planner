@@ -9,6 +9,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from mvp.convert_data import load_curriculum_and_offerings
 from mvp.schema import SolverConfig
@@ -80,6 +81,64 @@ PROGRAM_DEFAULTS = {
     "tieng_anh": {"terms": 12, "terms_per_year": 3, "min_credits": 10, "max_credits": 20},
 }
 
+MAJOR_MAP = {
+    "cntt": "ctdt_test_cn_cntt.json",
+    "ktpm": "cn/ctdt_cn_ktpm.json",
+    "khmt": "cn/ctdt_cn_khmt.json",
+    "attt": "cn/ctdt_cn_attt.json",
+    "httt": "cn/ctdt_cn_httt.json",
+    "khdl": "cn/ctdt_cn_khdl.json",
+    "cngt": "cn/ctdt_cn_cngt.json",
+    "mmt": "cn/ctdt_cn_mmt_vt.json",
+    "mmt_vt": "cn/ctdt_cn_mmt_vt.json",
+    "tgmt": "cn/ctdt_cn_tgmt.json",
+}
+
+
+def resolve_curriculum_path(major: str | None = None, ctdt: str | None = None) -> tuple[Path, str]:
+    """Resolve the curriculum JSON file from a major alias or direct path."""
+    mvp = ROOT / "mvp"
+    if ctdt:
+        p = Path(ctdt)
+        if p.is_file():
+            return p, p.stem
+        if (mvp / ctdt).is_file():
+            return (mvp / ctdt), (mvp / ctdt).stem
+        if (mvp / "cn" / ctdt).is_file():
+            return (mvp / "cn" / ctdt), (mvp / "cn" / ctdt).stem
+    if major:
+        key = str(major).lower().strip()
+        if key in MAJOR_MAP:
+            target = mvp / MAJOR_MAP[key]
+            if target.is_file():
+                return target, key
+        cand = mvp / "cn" / f"ctdt_cn_{key}.json"
+        if cand.is_file():
+            return cand, key
+    return (mvp / "ctdt_test_cn_cntt.json"), "cntt"
+
+
+def parse_pinned_courses(pin_raw_list: list[str]) -> dict[str, int]:
+    """Parse pinned course strings from query like 'CSC14003:3,CSC10008:2'."""
+    pins = {}
+    for item in pin_raw_list:
+        parts = re.split(r"[,;]+", str(item).strip())
+        for part in parts:
+            part = part.strip()
+            if not part:
+                continue
+            if ":" in part:
+                cid, term_str = part.split(":", 1)
+            elif "=" in part:
+                cid, term_str = part.split("=", 1)
+            else:
+                continue
+            try:
+                pins[cid.strip()] = int(term_str.strip())
+            except ValueError:
+                pass
+    return pins
+
 
 def resolve_academic_horizon(program="clc", years=None, num_terms=None, terms_per_year=None,
                             min_credits=None, max_credits=None):
@@ -110,7 +169,9 @@ def resolve_academic_horizon(program="clc", years=None, num_terms=None, terms_pe
 
 
 def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None, max_credits=None,
-                                     terms_per_year=None, program="clc", years=None):
+                                     terms_per_year=None, program="clc", years=None,
+                                     major=None, ctdt=None, cohort_override=None,
+                                     fast_track=False, pinned_courses=None, auto_fallback=True):
     horizon = resolve_academic_horizon(
         program=program,
         years=years,
@@ -124,17 +185,19 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
     min_credits = horizon["min_credits"]
     max_credits = horizon["max_credits"]
     mvp = ROOT / "mvp"
-    completed, case_name, cohort = get_test_case(str(case))
+    ctdt_file, major_resolved = resolve_curriculum_path(major=major, ctdt=ctdt)
+    completed, case_name, default_cohort = get_test_case(str(case))
+    cohort = cohort_override if cohort_override is not None else default_cohort
     mo_hp_path = cohort_offerings_path(mvp / "ke_hoach_mo_hp.json", cohort)
     # Terms that are already over can't host an offering, so grey copies skip them.
     last_done = max(completed.values(), default=0)
     groups, courses = load_curriculum_and_offerings(
-        ctdt_path=mvp / "ctdt_test_cn_cntt.json",
+        ctdt_path=ctdt_file,
         mo_hp_path=mo_hp_path,
         dependencies_path=mvp / "dependencies.json",
         filter_no_offerings=True,
     )
-    _, all_courses = load_curriculum_and_offerings(ctdt_path=mvp / "ctdt_test_cn_cntt.json",
+    _, all_courses = load_curriculum_and_offerings(ctdt_path=ctdt_file,
                                                    mo_hp_path=mo_hp_path,
                                                    dependencies_path=mvp / "dependencies.json")
     config = SolverConfig(
@@ -142,12 +205,14 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
         max_credits_per_term=max_credits,
         max_terms=num_terms,
         completed_courses=list(completed.keys()),
+        pinned_courses=pinned_courses or {},
     )
 
     started = time.perf_counter()
     output = solve_academic_plan(groups=groups, courses=courses, config=config, cohort=cohort,
                                  completed_courses=completed, constraint_mask="111111111", num_terms=num_terms,
-                                 terms_per_year=terms_per_year, allow_fast_track=True)
+                                 terms_per_year=terms_per_year, allow_fast_track=fast_track,
+                                 auto_fallback=auto_fallback)
     elapsed = time.perf_counter() - started
 
     course_by_id = {course.id: course for course in all_courses}
@@ -292,6 +357,9 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
             "max_credits": max_credits,
             "terms": num_terms,
             "terms_per_year": terms_per_year,
+            "fast_track": fast_track,
+            "major": major_resolved,
+            "pinned_courses": pinned_courses or {},
         },
         "unselected_courses": output.unselected_courses,
         "error": output.error_message,
@@ -318,24 +386,43 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         raw_path: object = self.path
         if isinstance(raw_path, bytes):
-            request_path = raw_path.decode("utf-8", "replace")
+            raw_url = raw_path.decode("utf-8", "replace")
         elif isinstance(raw_path, str):
-            request_path = raw_path
+            raw_url = raw_path
         else:
             self.send_json({"error": "Invalid request path"}, 400)
             return
-        if request_path.startswith("/api/run"):
-            from urllib.parse import parse_qs, urlparse
-            query = parse_qs(urlparse(request_path).query)
+
+        parsed_url = urlparse(raw_url)
+        clean_path = parsed_url.path
+
+        if clean_path.startswith("/api/run"):
+            query = parse_qs(parsed_url.query)
             try:
                 case = query.get("case", ["2"])[0]
-                int(query["terms"][0]) if "terms" in query else None
                 min_credits = int(query["min"][0]) if "min" in query else None
                 max_credits = int(query["max"][0]) if "max" in query else None
-                terms_per_year = int(query["terms_per_year"][0]) if "terms_per_year" in query else None
+                terms_per_year = (
+                    int(query["tpy"][0]) if "tpy" in query
+                    else (int(query["terms_per_year"][0]) if "terms_per_year" in query else None)
+                )
                 program = query.get("program", ["clc"])[0]
                 years = int(query["years"][0]) if "years" in query else None
                 terms_arg = int(query["terms"][0]) if "terms" in query else None
+
+                major = query.get("major", query.get("cn", [None]))[0]
+                ctdt = query.get("ctdt", [None])[0]
+                cohort = int(query["cohort"][0]) if "cohort" in query else None
+
+                # fast_track mặc định là False (tắt học vượt)
+                fast_track_val = query.get("fast_track", query.get("fasttrack", ["0"]))[0]
+                fast_track = str(fast_track_val).lower().strip() in ("1", "true", "yes", "on")
+
+                pins = parse_pinned_courses(query.get("pin", []))
+
+                fallback_val = query.get("fallback", ["1"])[0]
+                auto_fallback = str(fallback_val).lower().strip() not in ("0", "false", "no", "off")
+
                 horizon = resolve_academic_horizon(
                     program=program,
                     years=years,
@@ -351,12 +438,18 @@ class Handler(BaseHTTPRequestHandler):
                     max_credits=horizon["max_credits"],
                     terms_per_year=horizon["terms_per_year"],
                     program=program,
+                    major=major,
+                    ctdt=ctdt,
+                    cohort_override=cohort,
+                    fast_track=fast_track,
+                    pinned_courses=pins,
+                    auto_fallback=auto_fallback,
                 ))
             except Exception as error:
                 self.send_json({"status": "ERROR", "error": str(error)}, 500)
             return
 
-        relative = "index.html" if request_path in ("/", "") else request_path.lstrip("/")
+        relative = "index.html" if clean_path in ("/", "") else clean_path.lstrip("/")
         file_path = (FRONTEND_DIR / relative).resolve()
         if FRONTEND_DIR.resolve() not in file_path.parents and file_path != FRONTEND_DIR.resolve():
             self.send_json({"error": "Not found"}, 404)

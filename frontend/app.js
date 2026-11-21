@@ -8,14 +8,14 @@ let switching = false; // ignore scroll events caused by the switch itself
 
 async function loadData() {
   const query = new URLSearchParams(window.location.search);
-  const params = new URLSearchParams({
-    case: query.get("case") || "2",
-    program: query.get("program") || "clc",
-  });
-  for (const key of ["years", "terms", "terms_per_year", "min", "max"]) {
-    if (query.has(key)) params.set(key, query.get(key));
+  const params = new URLSearchParams();
+  for (const [key, value] of query.entries()) {
+    params.append(key, value);
   }
-  const response = await fetch(`/api/run?${params}`);
+  if (!params.has("case")) params.set("case", "2");
+  if (!params.has("program")) params.set("program", "clc");
+
+  const response = await fetch(`/api/run?${params.toString()}`);
   data = await response.json();
   renderCategories();
   setupRevealAnimation();
@@ -24,7 +24,13 @@ async function loadData() {
 }
 
 function renderCategories() {
-  $("#courseCount").textContent = `${data.courses.length} courses`;
+  const meta = [];
+  if (data.case_name) meta.push(data.case_name);
+  if (data.limits?.major) meta.push(data.limits.major.toUpperCase());
+  if (data.limits?.max_credits) meta.push(`Max ${data.limits.max_credits} TC`);
+  if (data.limits?.fast_track) meta.push("Fast-track");
+  const metaStr = meta.length ? ` · ${meta.join(" | ")}` : "";
+  $("#courseCount").textContent = `${data.courses.length} courses${metaStr}`;
   const groups = new Map();
 
   data.courses.forEach((course) => {
