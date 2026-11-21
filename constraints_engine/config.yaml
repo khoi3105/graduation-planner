@@ -1,5 +1,7 @@
 # =============================================================================
 # CẤU HÌNH THAM SỐ TOÀN CỤC BỘ RÀNG BUỘC (CONSTRAINTS ENGINE CONFIGURATION)
+# LƯU Ý: file này hiện CHƯA được code nạp tự động; chỉ là bảng tham chiếu giá trị mặc định.
+# Tên khoá ghi theo đúng tên tham số code đang đọc (truyền qua **options / data) để khỏi nhầm.
 # =============================================================================
 
 academic:
@@ -14,12 +16,10 @@ credit_load:
   allow_zero_load_after_grad: true
 
 soft_penalties:
-  underload_penalty: 500
-  offering_slack_penalty: 1000
-  prerequisite_slack_penalty: 1500
-  conflict_slack_penalty: 2000
-  curriculum_slack_penalty: 5000
-  cohort_flex_penalty: 500
+  soft_underload_penalty: 500
+  soft_offering_penalty: 1000
+  prereq_penalty_weight: 1500
+  curriculum_penalty_weight: 5000
 
 objective_weights:
   M1_main: 10000
