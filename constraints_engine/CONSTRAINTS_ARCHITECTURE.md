@@ -1,5 +1,5 @@
 # KIẾN TRÚC MÔ-ĐUN RÀNG BUỘC & HỆ THỐNG ĐIỀU KHIỂN BẰNG MÃ NHỊ PHÂN 10-BIT
-## (CONSTRAINTS ARCHITECTURE & 10-BITMASK CONTROLLER)
+## (CONSTRAINTS ARCHITECTURE & 9-BITMASK CONTROLLER)
 
 > **Dự án:** Trợ lý ảo Quy hoạch Lộ trình Tốt nghiệp Cá nhân hóa  
 > **Môn học:** Tư duy tính toán (CSC10014) -- Nhóm 3  
@@ -9,9 +9,9 @@
 
 ## MỤC LỤC
 1. [Sơ đồ cấu trúc thư mục \& tệp chi tiết](#1-sơ-đồ-cấu-trúc-thư-mục--tệp-chi-tiết)
-2. [Hệ thống Ràng buộc 10-Bitmask (Constraints Architecture)](#2-hệ-thống-ràng-buộc-10-bitmask-constraints-architecture)
+2. [Hệ thống Ràng buộc 9-Bitmask (Constraints Architecture)](#2-hệ-thống-ràng-buộc-9-bitmask-constraints-architecture)
    - [2.1. Bảng chỉ số nhị phân điều khiển 10-Bit Mask](#21-bảng-chỉ-số-nhị-phân-điều-khiển-10-bit-mask)
-   - [2.2. Chi tiết 10 ràng buộc toán học & Mô-đun phụ trợ](#22-chi-tiết-10-ràng-buộc-toán-học--mô-đun-phụ-trợ)
+   - [2.2. Chi tiết 9 ràng buộc toán học & Mô-đun phụ trợ](#22-chi-tiết-9-ràng-buộc-toán-học--mô-đun-phụ-trợ)
 3. [Hàm Mục Tiêu Phân Tầng Tuyến Tính (Hierarchical Objective) & Cơ Sở Định Lượng Trọng Số](#3-hàm-mục-tiêu-phân-tầng-tuyến-tính-hierarchical-objective--cơ-sở-định-lượng-trọng-số)
    - [3.1. Cấu trúc mục tiêu tích hợp hàm phạt mềm (Unified Soft Penalties)](#31-cấu-trúc-mục-tiêu-tích-hợp-hàm-phạt-mềm-unified-soft-penalties)
    - [3.2. Cơ sở Định lượng Trọng số & Định lý Chặn (Bounding Theorem)](#32-cơ-sở-định-lượng-trọng-số--định-lý-chặn-bounding-theorem)
@@ -53,7 +53,7 @@ ComputationalThinking_Group3/
 │   ├── solver.py                               # Bộ giải CP-SAT và động cơ Fallback Relaxation tự động khi Infeasible
 │   ├── exporter.py                             # Xuất bản lộ trình học tập ra định dạng JSON chuẩn hóa
 │   │
-│   └── constraints/                            # Thư mục chứa 10 ràng buộc nguyên tử & Helper
+│   └── constraints/                            # Thư mục chứa 9 ràng buộc nguyên tử & Helper
 │       ├── __init__.py                         # Khởi tạo gói constraints, export toàn bộ các hàm add_*_constraints
 │       ├── constraints_uniqueness.py           # Bit 0 (2^0 = 1)   : Môn đã đỗ và xếp duy nhất 1 lần học toàn khóa
 │       ├── constraints_offering.py             # Bit 1 (2^1 = 2)   : Khử miền theo lịch mở môn, O_must & nới lỏng phạt mềm
@@ -65,7 +65,6 @@ ComputationalThinking_Group3/
 │       ├── constraints_continuity.py           # Bit 6 (2^6 = 64)  : Tính liên tục của lộ trình, allow_summer_gap & min_consecutive
 │       ├── constraints_milestones.py           # Bit 7 (2^7 = 128) : Mốc tín chỉ tích lũy tối thiểu (Khóa luận / Thực tập)
 │       ├── constraints_cohort_schedule.py      # Bit 8 (2^8 = 256) : Niên chế khóa đào tạo, ghim nợ môn & auto-enforce cohort
-│       └── constraints_time_conflicts.py       # Bit 9 (2^9 = 512) : Ràng buộc chống trùng lịch & nới lỏng phạt mềm xung đột
 │
 ├── tests/                                      # [BỘ KIỂM THỬ TOÀN DIỆN - PYTEST TEST SUITE]
 │   └── constraint_engine/
@@ -82,7 +81,7 @@ ComputationalThinking_Group3/
 
 ---
 
-## 2. HỆ THỐNG RÀNG BUỘC 10-BITMASK (CONSTRAINTS ARCHITECTURE)
+## 2. HỆ THỐNG RÀNG BUỘC 9-BITMASK (CONSTRAINTS ARCHITECTURE)
 
 Toàn bộ các quy chế đào tạo, điều kiện học thuật và lịch sử sinh viên được ánh xạ vào hai tập biến quyết định cốt lõi:
 - $x_{i, t} \in \{0, 1\}$: Môn học $i$ được đăng ký vào học kỳ $t$.
@@ -93,9 +92,8 @@ $$\text{Bitmask} = \mathbf{b}_9 \, \mathbf{b}_8 \, \mathbf{b}_7 \, \mathbf{b}_6 
 
 ```mermaid
 flowchart LR
-    subgraph CONTROLLER["BỘ ĐIỀU PHỐI 10-BITMASK (1023 = 1111111111)"]
+    subgraph CONTROLLER["BỘ ĐIỀU PHỐI 9-BITMASK (511 = 111111111)"]
         direction TB
-        B9["Bit 9 (512): TIME_CONFLICTS"] --> C9["constraints_time_conflicts.py"]
         B8["Bit 8 (256): COHORT_SCHEDULE"] --> C8["constraints_cohort_schedule.py"]
         B7["Bit 7 (128): CREDIT_MILESTONES"] --> C7["constraints_milestones.py"]
         B6["Bit 6 (64): CONTIGUOUS_STUDY"] --> C6["constraints_continuity.py"]
@@ -121,11 +119,10 @@ flowchart LR
 | **Bit 6** | $2^6 = 64$ | `0001000000` | `CONTIGUOUS_STUDY` | [`constraints_continuity.py`] | Lộ trình liên tục; hỗ trợ nghỉ hè (`allow_summer_gap`) & số kỳ tối thiểu liên tục | Cho phép học ngắt quãng (nghỉ học giữa chừng) |
 | **Bit 7** | $2^7 = 128$ | `0010000000` | `CREDIT_MILESTONES` | [`constraints_milestones.py`] | Chỉ được làm Khóa luận/Thực tập khi tích lũy trước $\ge \text{Milestone}$ TC | Cho phép làm khóa luận từ đầu khóa |
 | **Bit 8** | $2^8 = 256$ | `0100000000` | `COHORT_SCHEDULE` | [`constraints_cohort_schedule.py`] | Cấm xếp lùi quá khứ; ép nợ học lại cùng đàn em; auto-enforce môn khóa & toggle linh hoạt | Xếp môn tùy tiện giữa các kỳ quá khứ và tương lai |
-| **Bit 9** | $2^9 = 512$ | `1000000000` | `TIME_CONFLICTS` | [`constraints_time_conflicts.py`] | Ngăn ngừa trùng lịch giữa các cặp môn; hỗ trợ phạt mềm giải phóng xung đột | Bỏ qua kiểm tra trùng lịch học giữa các môn |
 
 ---
 
-### 2.2. Chi tiết 10 ràng buộc toán học & Mô-đun phụ trợ
+### 2.2. Chi tiết 9 ràng buộc toán học & Mô-đun phụ trợ
 
 #### Ràng buộc 1: Trạng thái môn học \& Tính duy nhất (`constraints_uniqueness.py`)
 - **Bản chất toán học:** Tuyến tính hóa trạng thái môn học và bảo toàn lịch sử học tập:
@@ -202,13 +199,6 @@ flowchart LR
   - Cấm môn chưa học lùi về quá khứ: $x_{i, t} = 0 \quad \forall P_i = 0, \forall t < t_{\text{current}}$.
   - Ép nợ học lại cùng đàn em: $\sum_{k=0}^{\text{target\_t}} x_{i, k} = 1$.
   - **Auto-enforce môn bắt buộc của khóa:** Ép $x_{c, \text{des\_t}} \ge 1$ theo đúng tiến độ thiết kế.
-  - **Cờ linh hoạt (`cohort_flexibility`):** Cho phép sinh viên liên thông/chuyển ngành giãn tiến độ sang các kỳ khác kèm phạt mềm.
-
-#### Ràng buộc 10: Xung đột thời khóa biểu & Phạt mềm (`constraints_time_conflicts.py`)
-- **Bản chất toán học:**
-  - Ngăn ngừa trùng thời khóa biểu giữa hai môn $(i, j)$ trong cùng học kỳ $t$:
-    $$x_{i, t} + x_{j, t} \le 1 + \text{slack}_{i, j, t}^{\text{conflict}}$$
-  - Khi bật `soft_time_conflicts` (mặc định True), solver được phép phá vỡ xung đột ít nghiêm trọng bằng cách chịu một chi phí phạt trong hàm mục tiêu.
 
 ---
 
@@ -218,14 +208,14 @@ flowchart LR
 
 Hàm mục tiêu tổng quát kết hợp 4 thành phần tuyến tính hóa có trọng số phân tầng ($M_1 \gg M_2 \gg M_3$):
 $$\min Z = M_1 \cdot Z_{\text{chính}} + M_2 \cdot Z_{\text{balance}} + Z_{\text{tie-breaker}} + Z_{\text{soft\_penalties}}$$
-*(với $M_1 = 10000, M_2 = 100, M_3 = 1$ theo cấu hình chuẩn trong `config.yaml`)*
+*(với $M_1 = 10000, M_2 = 100, M_3 = 1$ là giá trị mặc định trong `objective.py`; `config.yaml` chỉ để tham khảo, chưa được nạp tự động)*
 
 ```mermaid
 flowchart TD
     Z1["TẦNG 1 (M1 = 10,000): Z_chính\n- Phạt dời môn chuỗi găng dài d_i (w1 = 10)\n- Phạt dời môn hiếm mở rarity_i (w2 = 5)\n-> Ép học sớm nhất các môn nút thắt topo"]
     Z2["TẦNG 2 (M2 = 100): Z_balance\n- Phạt độ lệch so với trần lý tưởng C_ideal = 20 TC\n- Gom môn sát trần 15-18 TC trong giai đoạn đầu\n- Miễn trừ phạt (dev_t = 0) khi sinh viên đã đạt >= 100 TC"]
     Z3["TẦNG 3 (M3 = 1): Z_tie-breaker\n- Phá vỡ tính đối xứng hoán vị giữa các môn tự chọn\n- Đảm bảo kết quả ổn định và tất định 100%"]
-    ZS["THÀNH PHẦN PHẠT MỀM: Z_soft_penalties\n- Phạt thiếu tải học kỳ (underload_penalty = 500)\n- Phạt dời mở môn trái lịch (offering_slack = 1000)\n- Phạt trễ tiên quyết (prereq_slack = 1500)\n- Phạt xung đột TKB (conflict_slack = 2000)"]
+    ZS["THÀNH PHẦN PHẠT MỀM: Z_soft_penalties\n- Phạt thiếu tải học kỳ (underload_penalty = 500)\n- Phạt dời mở môn trái lịch (offering_slack = 1000)\n- Phạt trễ tiên quyết (prereq_slack = 1500)"]
     Z1 --> Z2 --> Z3 --> ZS
 ```
 
@@ -344,7 +334,6 @@ flowchart TD
     L5 --> L6["Tầng 6: Tắt MUTUALLY_EXCLUSIVE (Bit 5 - Bỏ loại trừ SOS1)"]
     L6 --> L7["Tầng 7: Tắt PREREQUISITE_DAG (Bit 3 - Bỏ chuỗi tiên quyết)"]
     L7 --> L8["Tầng 8: Tắt CURRICULUM_REQUIREMENTS (Bit 4 - Bỏ chuẩn đầu ra)"]
-    L8 --> L9["Tầng 9: Tắt TIME_CONFLICTS (Bit 9 - Bỏ kiểm tra trùng lịch)"]
     
     L4 -->|"Khả thi khi mở tự do"| R_OFF["Kết luận: NGHẼN DO CHU KỲ MỞ LỚP\n-> Đề xuất: Mở thêm lớp học kỳ phụ"]
     L2 -->|"Khả thi khi nâng trần"| R_CAP["Kết luận: NGHẼN DO TRẦN TẢI THẤP\n-> Đề xuất: Nộp đơn xin nâng trần tín chỉ"]
@@ -364,7 +353,6 @@ flowchart TD
 
 | Tên Bộ Preset | Mã Nhị Phân | Giá trị Số | Mục đích sử dụng |
 | :--- | :---: | :---: | :--- |
-| **ALL_WITH_TIME_CONFLICTS** | `1111111111` | `1023` | **Chế độ kiểm tra toàn diện cao nhất:** Kích hoạt trọn vẹn cả 10 ràng buộc (kèm kiểm tra trùng lịch). |
 | **ALL_STRICT_WITH_COHORT** | `0111111111` | `511` | **Chế độ sản xuất tiêu chuẩn (Khuyến nghị):** Kích hoạt 9 ràng buộc cốt lõi (khóa đào tạo, nợ môn, ghim quá khứ). |
 | **ALL_STRICT** | `0011111111` | `255` | **Chế độ 8 luật cơ sở:** Không khống chế mốc khóa sinh viên. |
 | **WITHOUT_OFFERING** | `0111111101` | `509` | **Chẩn đoán Lịch mở:** Tắt Bit 1 để kiểm tra nếu trường mở đủ môn thì bài toán có giải được hay không. |
@@ -385,10 +373,10 @@ REGISTRY.append(add_custom_rule, name="CUSTOM_RULE", description="Mô tả luậ
 
 ### 5.3. Cấu hình tham số tập trung (`config.yaml`) & Truyền tham số động (`**options`)
 Hệ thống hỗ trợ cấu hình tách biệt qua tệp [`constraints_engine/config.yaml`]- Điều chỉnh ngưỡng tín chỉ (`min_credits_per_term`, `max_credits_per_term`, `senior_credit_threshold`).
-- Điều chỉnh trọng số phạt mềm (`underload_penalty`, `offering_slack_penalty`, `conflict_slack_penalty`...).
+- Điều chỉnh trọng số phạt mềm (`soft_underload_penalty`, `soft_offering_penalty`, `prereq_penalty_weight`, `curriculum_penalty_weight`...).
 - Mọi tham số động (`allow_summer_gap=True`, `soft_min_load=True`, `O_must={...}`) đều được truyền trực tiếp qua hàm facade:
   ```python
-  output = solve_academic_plan(groups, courses, config, constraint_mask=1023, allow_summer_gap=True)
+  output = solve_academic_plan(groups, courses, config, constraint_mask=511, allow_summer_gap=True)
   ```
 
 ---
@@ -405,7 +393,5 @@ Hệ thống hỗ trợ cấu hình tách biệt qua tệp [`constraints_engine/
 2. **Sàn tín chỉ mềm (Soft Credit Load Objective) & Khởi tạo biến lười (Lazy Senior Exemption):** Sàn tín chỉ mềm phạt thiếu tải thay vì vô nghiệm; tách riêng helper `constraints_senior_exemption.py` chỉ tạo biến khi cần thiết.
 3. **Nới lỏng trật tự tiên quyết DAG (`allow_prereq_retake` & `relax_elective_prereqs`):** Hỗ trợ học lại môn tiên quyết và nới lỏng thứ tự tiên quyết cho nhóm tự chọn.
 4. **Hỗ trợ Kỳ nghỉ Hè (`allow_summer_gap`) & Số kỳ liên tục tối thiểu (`min_consecutive_semesters`):** Cho phép sinh viên chủ động nghỉ kỳ hè mà không bị vi phạm tính liên tục.
-5. **Tự động ép buộc tiến độ khóa đào tạo (`mandatory_cohort_schedule`) & Cờ linh hoạt (`cohort_flexibility`):** Tự động ghim môn theo tiến độ chuẩn của khóa và hỗ trợ nới lỏng cho sinh viên chuyển tiếp.
-6. **Ràng buộc Xung đột Thời khóa biểu & Phạt mềm (`constraints_time_conflicts.py`):** Bổ sung Bit 9 (`TIME_CONFLICTS`) với cơ chế phạt mềm.
-7. **Tích hợp Hàm phạt mềm đồng nhất trong Hàm mục tiêu (Unified Soft Penalties):** Tự động tích lũy toàn bộ danh sách `soft_penalties` vào hàm mục tiêu tổng thể.
-8. **Tham số hóa tập trung (`config.yaml`):** Quản lý tập trung mọi ngưỡng số học và trọng số phạt mà không cần hard-code vào từnán Tư duy tính toán (CSC10014) -- Nhóm 3.*
+5. **Tích hợp Hàm phạt mềm đồng nhất trong Hàm mục tiêu (Unified Soft Penalties):** Tự động tích lũy toàn bộ danh sách `soft_penalties` vào hàm mục tiêu tổng thể.
+6. **Bảng tham số mặc định (`config.yaml`, chưa nạp tự động):** Tập hợp mọi ngưỡng số học và trọng số phạt mà không cần hard-code vào từnán Tư duy tính toán (CSC10014) -- Nhóm 3.*

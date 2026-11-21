@@ -744,44 +744,46 @@ def diagnose_and_relax(
     # TẦNG 2: NỚI LỎNG MỐC TÍN CHỈ KHÓA LUẬN / THỰC TẬP (BIT 6: CREDIT_MILESTONES)
     # (Chỉ ảnh hưởng điều kiện xếp Khóa luận, vẫn hoàn thành đủ 118 TC)
     # -------------------------------------------------------------------------
-    mask_no_milestone = ConstraintBit.ALL_STRICT & ~ConstraintBit.CREDIT_MILESTONES
-    out_no_milestone = solve_academic_plan(
-        groups=groups, courses=courses, config=config,
-        num_terms=num_terms, terms_per_year=terms_per_year,
-        constraint_mask=mask_no_milestone,
-        time_limit_seconds=time_limit_per_trial,
-        num_workers=num_workers,
-        auto_fallback=False, **options
-    )
-    step_milestone_ok = out_no_milestone.status in ("OPTIMAL", "FEASIBLE")
-    history.append(RelaxationStep(
-        level=2,
-        rule_name="Bỏ mốc tín chỉ Khóa luận/Thực tập (Bit 6)",
-        description="Cho phép làm Khóa luận khi chưa đủ 100 TC",
-        status=out_no_milestone.status,
-        is_feasible=step_milestone_ok
-    ))
-
-    if step_milestone_ok:
-        return DiagnosticReport(
-            is_infeasible=True,
-            root_cause_type=RootCauseType.MILESTONE_RESTRICTION,
-            root_cause_title="VƯỚNG MỐC TÍN CHỈ TÍCH LŨY KHÓA LUẬN TỐT NGHIỆP",
-            culprits=["Mốc tích lũy trước Khóa luận (Bit 6: CREDIT_MILESTONES)"],
-            explanation=(
-                "Sinh viên chưa tích lũy đủ mốc tín chỉ quy định (thường là 100 TC) trước kỳ mở Khóa luận tốt nghiệp, "
-                "dẫn đến việc Khóa luận không thể xếp vào kỳ mong muốn."
-            ),
-            relaxed_condition="Nới lỏng mốc tín chỉ tiên quyết của Khóa luận tốt nghiệp (Bit 6)",
-            relaxation_reason="Cho phép đăng ký Khóa luận song song với một số môn cơ sở cuối cùng.",
-            diagnostic_limitations="Sinh viên vẫn bắt buộc hoàn thành đủ chỉ tiêu tín chỉ toàn khóa để tốt nghiệp.",
-            actionable_recommendations=[
-                "Làm đơn xin phép Bộ môn cho đăng ký Khóa luận tốt nghiệp song song với 1-2 môn còn lại."
-            ],
-            relaxation_history=history,
-            fallback_output=out_no_milestone,
-            relaxed_mask=mask_no_milestone
+    # Chỉ có ý nghĩa khi dữ liệu thực sự có mốc tín chỉ (milestones); JSON hiện tại không có.
+    if options.get("milestones"):
+        mask_no_milestone = ConstraintBit.ALL_STRICT & ~ConstraintBit.CREDIT_MILESTONES
+        out_no_milestone = solve_academic_plan(
+            groups=groups, courses=courses, config=config,
+            num_terms=num_terms, terms_per_year=terms_per_year,
+            constraint_mask=mask_no_milestone,
+            time_limit_seconds=time_limit_per_trial,
+            num_workers=num_workers,
+            auto_fallback=False, **options
         )
+        step_milestone_ok = out_no_milestone.status in ("OPTIMAL", "FEASIBLE")
+        history.append(RelaxationStep(
+            level=2,
+            rule_name="Bỏ mốc tín chỉ Khóa luận/Thực tập (Bit 6)",
+            description="Cho phép làm Khóa luận khi chưa đủ 100 TC",
+            status=out_no_milestone.status,
+            is_feasible=step_milestone_ok
+        ))
+
+        if step_milestone_ok:
+            return DiagnosticReport(
+                is_infeasible=True,
+                root_cause_type=RootCauseType.MILESTONE_RESTRICTION,
+                root_cause_title="VƯỚNG MỐC TÍN CHỈ TÍCH LŨY KHÓA LUẬN TỐT NGHIỆP",
+                culprits=["Mốc tích lũy trước Khóa luận (Bit 6: CREDIT_MILESTONES)"],
+                explanation=(
+                    "Sinh viên chưa tích lũy đủ mốc tín chỉ quy định (thường là 100 TC) trước kỳ mở Khóa luận tốt nghiệp, "
+                    "dẫn đến việc Khóa luận không thể xếp vào kỳ mong muốn."
+                ),
+                relaxed_condition="Nới lỏng mốc tín chỉ tiên quyết của Khóa luận tốt nghiệp (Bit 6)",
+                relaxation_reason="Cho phép đăng ký Khóa luận song song với một số môn cơ sở cuối cùng.",
+                diagnostic_limitations="Sinh viên vẫn bắt buộc hoàn thành đủ chỉ tiêu tín chỉ toàn khóa để tốt nghiệp.",
+                actionable_recommendations=[
+                    "Làm đơn xin phép Bộ môn cho đăng ký Khóa luận tốt nghiệp song song với 1-2 môn còn lại."
+                ],
+                relaxation_history=history,
+                fallback_output=out_no_milestone,
+                relaxed_mask=mask_no_milestone
+            )
 
     # -------------------------------------------------------------------------
     # TẦNG 3: NỚI LỎNG TRẦN TÍN CHỈ MỖI KỲ (CREDIT LOAD RELAXATION - BIT 2)
