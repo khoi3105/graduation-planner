@@ -916,7 +916,7 @@ def prepare_academic_data(
     Ng = len(group_to_id)
 
     allow_fast_track = extra_data.get("allow_fast_track", True)
-    W, W_theory, W_lab, is_mandatory = extract_course_attributes(courses, course_to_id)
+    W, W_theory, W_lab, _ = extract_course_attributes(courses, course_to_id)
     O = build_availability_matrix(
         courses,
         course_to_id,
@@ -1008,7 +1008,6 @@ def prepare_academic_data(
         "W": W,
         "W_theory": W_theory,
         "W_lab": W_lab,
-        "is_mandatory": is_mandatory,
         "O": O,
         "M_must": M_must,
         "E_opt": E_opt,

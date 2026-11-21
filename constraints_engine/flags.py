@@ -21,7 +21,6 @@ class ConstraintBit(IntFlag):
       - Bit 6 (64) : CREDIT_MILESTONES        (Mốc tích lũy tín chỉ - KLTN/TTDN)
       - Bit 7 (128): CONTIGUOUS_STUDY         (Tính liên tục của lộ trình & Summer gap)
       - Bit 8 (256): COHORT_SCHEDULE          (Ràng buộc khóa đào tạo & Ghim nợ môn & Auto-enforce)
-      - Bit 9 (512): TIME_CONFLICTS          (Tránh trùng lịch học & Phạt mềm xung đột)
     """
     NONE                    = 0
     PASS_AND_UNIQUENESS     = 1 << 0  # Bit 0 (1)  : P_i=1 -> y_i=1, x_it=0; P_i=0 -> sum x_it = y_i <= 1
@@ -33,14 +32,12 @@ class ConstraintBit(IntFlag):
     CREDIT_MILESTONES       = 1 << 6  # Bit 6 (64) : Tích lũy trước kỳ t >= Milestone
     CONTIGUOUS_STUDY        = 1 << 7  # Bit 7 (128): active_t <= active_{t-1}
     COHORT_SCHEDULE         = 1 << 8  # Bit 8 (256): Phân định khóa sinh viên & ghim môn đã học
-    TIME_CONFLICTS          = 1 << 9  # Bit 9 (512): Tránh trùng lịch học giữa các môn
 
     # =========================================================================
     # CÁC BỘ PRESET NHỊ PHÂN TIÊU CHUẨN (STANDARD PRESETS)
     # =========================================================================
     ALL_STRICT              = 0b11111111   # 255: Bật toàn bộ 8 ràng buộc cơ sở
     ALL_STRICT_WITH_COHORT  = 0b111111111  # 511: Bật toàn bộ 9 ràng buộc (Bao gồm khóa sinh viên)
-    ALL_WITH_TIME_CONFLICTS = 0b1111111111 # 1023: Toàn bộ 10 ràng buộc bao gồm xung đột thời khóa biểu
     WITHOUT_OFFERING        = 0b11111101   # 253: Tắt lịch mở môn (chẩn đoán Infeasible do trường)
     WITHOUT_CREDIT_LOAD     = 0b11111011   # 251: Tắt tải tín chỉ (chẩn đoán nghẽn trần tín chỉ)
     WITHOUT_PREREQUISITES   = 0b11110111   # 247: Tắt tiên quyết DAG (chẩn đoán chuỗi găng)
