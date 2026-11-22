@@ -90,11 +90,38 @@ body.graph-phase #graphGroups { display: block; }
 .graph-col { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 18px; width: 240px; padding-top: 40px; }
 .graph-col-title { position: absolute; top: 0; left: 0; margin: 0; font-size: 12px; font-weight: 900; letter-spacing: 1px; color: var(--muted); }
 
+.heading-right { display: flex; align-items: center; gap: 14px; }
+
+#graphBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  text-transform: none;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #dce2ee;
+  border-radius: 10px;
+  padding: 7px 12px 7px 10px;
+  cursor: pointer;
+  transition: border-color .15s, color .15s, background-color .15s, transform .12s;
+}
+#graphBtn svg { color: var(--blue); }
+@media (hover: hover) and (pointer: fine) {
+  #graphBtn:hover { border-color: var(--blue); color: var(--blue); background: #f6f8ff; }
+}
+#graphBtn:active { transform: scale(.97); }
+#graphBtn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+body.graph-phase #graphBtn { display: none; }
+
 .category-band {
   position: relative;
   min-height: 420px;
   height: auto;
-  padding: 86px 36px 54px;
+  padding: calc(clamp(52px, 8vw, 128px) * .82 + 44px) 36px 54px; /* keep the big title clear of the cards */
   border-bottom: 1px solid var(--line);
   overflow: visible;
 }
@@ -105,10 +132,11 @@ body.graph-phase #graphGroups { display: block; }
   top: 18px;
   margin: 0;
   max-width: calc(100% - 60px);
-  color: rgba(23,33,60,.055);
+  color: rgba(49,87,213,.26);
   font-size: clamp(52px, 8vw, 128px);
+  font-weight: 800;
   line-height: .82;
-  letter-spacing: -6px;
+  letter-spacing: -4px;
   white-space: nowrap;
   pointer-events: none;
   text-transform: uppercase;
