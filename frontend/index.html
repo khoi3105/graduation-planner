@@ -15,7 +15,13 @@
   <main>
     <div class="canvas-heading">
       <span id="courseCount">0 courses</span>
-      <span>Categories · scroll to the top for terms</span>
+      <span class="heading-right">
+      <span id="phaseHint">Categories · scroll to the top for terms · drag right for graph</span>
+      <button type="button" id="graphBtn">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4.2 4.6 11.3 7.4M4.2 11.4l7.1-2.8"/><circle cx="3.2" cy="4" r="1.9" fill="currentColor" stroke="none"/><circle cx="3.2" cy="12" r="1.9" fill="currentColor" stroke="none"/><circle cx="12.8" cy="8" r="1.9" fill="currentColor" stroke="none"/></svg>
+        Prerequisite graph
+      </button>
+    </span>
     </div>
     <div class="course-canvas" id="courseCanvas">
       <div id="categoryGroups"></div>
