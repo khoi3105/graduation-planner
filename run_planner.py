@@ -35,6 +35,7 @@ if sys.platform == "win32":
         pass
 
 from mvp.convert_data import load_curriculum_and_offerings
+from constraints_engine.flags import ConstraintBit
 
 # Nạp các Test Cases từ thư mục chuẩn tests/cases/
 from tests.cases import (
@@ -133,6 +134,12 @@ def main():
         type=int,
         default=None,
         help="Trần tín chỉ tối đa mỗi kỳ",
+    )
+    config_group.add_argument(
+        "--bitmask",
+        type=str,
+        default=f"{ConstraintBit.ALL_STRICT_WITH_COHORT.value:09b}",
+        help="Mã bitmask nhị phân hoặc giá trị int của các ràng buộc (Mặc định: 111111111 - đủ 9 ràng buộc).",
     )
     config_group.add_argument(
         "--cohort-strict",
@@ -237,6 +244,7 @@ def main():
             min_credits=min_credits,
             max_credits=max_credits,
             program_name=prog_name,
+            constraint_mask=args.bitmask,
             allow_fast_track=allow_fast_track,
         )
     # 2. Chế độ chỉ Demo Fallback (khi có --demo / --fallback)
@@ -256,6 +264,7 @@ def main():
             max_credits=max_credits,
             program_name=prog_name,
             allow_fast_track=allow_fast_track,
+            constraint_mask=args.bitmask,
         )
 
 

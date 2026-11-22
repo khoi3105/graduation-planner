@@ -14,11 +14,12 @@ Bao gồm 6 kịch bản kiểm chứng toàn diện năng lực của Hệ th�
 import sys
 import time
 from pathlib import Path
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Union
 
 from constraints_engine import (
     solve_academic_plan,
     ConstraintBit,
+    parse_mask,
     diagnose_infeasibility,
     export_schedule_to_json,
     load_equivalent_courses,
@@ -81,23 +82,27 @@ def _render_plan_output(
     scheduled_course_ids = {c.course_id for t in output.schedule for c in t.courses}
     past_passed = set()
     cum_credits_so_far = sum(c.credits for c in courses if c.id in completed_courses)
+    current_total_credits = 0
 
     for term in output.schedule:
         term_num = term.term
         year_num = (term_num - 1) // terms_per_year + 1
         term_in_year = (term_num - 1) % terms_per_year + 1
-        is_senior_term = cum_credits_so_far >= 100 and term_num > current_term
+        # is_senior_term = cum_credits_so_far >= 100 and term_num > current_term
 
+        current_total_credits += term.total_credits
         if term_num <= current_term:
             tag = f"[ĐÃ HOÀN THÀNH - NĂM {year_num} HK{term_in_year}]"
             prefix = "  ✓"
         elif term.total_credits > 0:
-            senior_note = " [★ GIAI ĐOẠN ĐỦ >= 100 TC: ĐĂNG KÝ LINH HOẠT < 6 TC]" if is_senior_term else ""
-            tag = f"[KẾ HOẠCH QUY HOẠCH - NĂM {year_num} HK{term_in_year}]{senior_note}"
+            # senior_note = " [★ GIAI ĐOẠN ĐỦ >= 100 TC: ĐĂNG KÝ LINH HOẠT < 6 TC]" if is_senior_term else ""
+            # tag = f"[KẾ HOẠCH QUY HOẠCH - NĂM {year_num} HK{term_in_year}]{senior_note}"
+            tag = f"[KẾ HOẠCH QUY HOẠCH - NĂM {year_num} HK{term_in_year}]"            
             prefix = "  →"
         else:
             tag = "[ĐÃ ĐỦ ĐIỀU KIỆN TỐT NGHIỆP]"
             prefix = "   "
+
 
         print(f"--- HỌC KỲ {term_num:02d} ({term.total_credits:2d} TC) {tag} ---")
         if term.courses:
@@ -105,6 +110,7 @@ def _render_plan_output(
                 is_debt = any(d["course_id"] == c.course_id for d in debt_info_list) and term_num > current_term
                 debt_suffix = " [★ HỌC LẠI CÙNG KHÓA ĐÀN EM]" if is_debt else ""
                 print(f"{prefix} [{c.course_id:<10}] {c.name:<38} ({c.credits} TC) [Nhóm: {c.group_id}]{debt_suffix}")
+            print(f"      [✓ Tín chỉ đã tích lũy]: {current_total_credits} TC")
 
             # Phân tích cơ chế chọn môn & xem xét bỏ môn nếu vượt trần max_credits
             if term_num > current_term:
@@ -128,9 +134,7 @@ def _render_plan_output(
                 dropped = [c for c in eligible if c.id not in selected_ids]
                 tot_open_cr = sum(c.credits for c in eligible)
 
-                if not dropped:
-                    print(f"      [✓ Cơ chế chọn môn]: Chọn toàn bộ {len(eligible)} môn có mở ({tot_open_cr} TC ≤ Trần {max_credits} TC). Bỏ: 0 môn.")
-                else:
+                if dropped:
                     drop_desc = ", ".join(f"{c.name} ({c.credits} TC)" for c in dropped)
                     if tot_open_cr > max_credits:
                         print(f"      [! Cơ chế chọn môn]: Tổng môn mở phù hợp: {len(eligible)} môn ({tot_open_cr} TC) > Trần {max_credits} TC.")
@@ -171,6 +175,7 @@ def run_scenario_1(
     min_credits: int = 10,
     max_credits: int = 20,
     program_name: str = "Chương trình Chất lượng cao (CLC)",
+    constraint_mask: Union[str, int, ConstraintBit] = ConstraintBit.ALL_STRICT_WITH_COHORT,
     allow_fast_track: bool = True,
 ):
     """KỊCH BẢN 1: QUY HOẠCH TOÀN KHÓA VỚI 100% RÀNG BUỘC NGHIÊM NGẶT & TỰ ĐỘNG FALLBACK"""
@@ -181,6 +186,9 @@ def run_scenario_1(
 
     completed_courses, case_name, default_cohort = get_test_case(case_num)
     student_cohort = cohort_override if cohort_override is not None else default_cohort
+
+    mask_val = parse_mask(constraint_mask)
+    mask_str = f"{mask_val:09b}"
 
     config_std = SolverConfig(
         min_credits_per_term=min_credits,
@@ -193,13 +201,7 @@ def run_scenario_1(
     print(f"[i] Hồ sơ sinh viên: {case_name}")
     print(f"[i] Khóa đào tạo   : K{student_cohort}")
     print(f"[i] Đã hoàn thành  : {len(completed_courses)} môn")
-    mode_str = (
-        "Niên chế từng năm (Cohort-strict: Tuân thủ tuyệt đối mở môn cho từng khóa)"
-        if not allow_fast_track
-        else "Học vượt tối đa tải tín chỉ (Fast-track)"
-    )
-    print(f"[i] Chế độ niên chế : {mode_str}")
-    print(f"[i] Bộ giải CP-SAT : 9-bitmask (8 ràng buộc cơ sở + Phân định khóa sinh viên & Chu kỳ mở môn)\n")
+    print(f"[i] Bitmask        : {mask_str}\n")
 
     c_to_id = {c.id: idx for idx, c in enumerate(courses)}
     cur_term_val = max(completed_courses.values()) if completed_courses else 0
@@ -247,7 +249,7 @@ def run_scenario_1(
         config=config_std,
         cohort=student_cohort,
         completed_courses=completed_courses,
-        constraint_mask="111111111",
+        constraint_mask=mask_val,
         num_terms=num_terms,
         terms_per_year=terms_per_year,
         allow_fast_track=allow_fast_track,
@@ -480,6 +482,7 @@ def run_showcase(
     min_credits: int = 10,
     max_credits: int = 20,
     program_name: str = "Chương trình Chất lượng cao (CLC)",
+    constraint_mask: Union[str, int, ConstraintBit] = ConstraintBit.ALL_STRICT_WITH_COHORT,
     allow_fast_track: bool = True,
 ):
     """
@@ -501,6 +504,7 @@ def run_showcase(
         min_credits=min_credits,
         max_credits=max_credits,
         program_name=program_name,
+        constraint_mask=constraint_mask,
         allow_fast_track=allow_fast_track,
     )
     run_scenario_2(groups, courses)
