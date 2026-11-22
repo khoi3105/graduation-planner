@@ -574,6 +574,7 @@ function startFloating() {
 }
 
 function setGraphPhase() {
+  setHint("graph");
   switching = true;
   termPhase = false;
   graphPhase = true;
@@ -747,7 +748,24 @@ function setGraphPhase() {
   requestAnimationFrame(() => requestAnimationFrame(build));
 }
 
+const PHASE_HINTS = {
+  categories: "Categories · scroll to the top for terms · drag right for graph",
+  terms: "Terms · scroll down for categories · drag right for graph",
+  graph: "",
+};
+
+$("#graphBtn").addEventListener("click", () => {
+  if (graphPhase || switching) return;
+  flashTransition();
+  setGraphPhase();
+});
+
+function setHint(phase) {
+  $("#phaseHint").textContent = PHASE_HINTS[phase];
+}
+
 function setPhase(toTerms) {
+  setHint(toTerms ? "terms" : "categories");
   switching = true;
   graphPhase = false;
   graphBuildToken++;
