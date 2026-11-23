@@ -1,0 +1,151 @@
+"""Parsing and validation of the /api/run query string.
+
+All query handling lives here so the HTTP layer stays thin and bad input becomes a
+`BadRequest` (HTTP 400) instead of an unhandled `ValueError` (HTTP 500).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Mapping, Sequence
+
+Query = Mapping[str, Sequence[str]]
+
+DEFAULT_PROGRAM = "clc"
+PROGRAM_DEFAULTS = {
+    "clc": {"terms": 12, "terms_per_year": 3, "min_credits": 10, "max_credits": 20},
+    "dai_tra": {"terms": 8, "terms_per_year": 2, "min_credits": 14, "max_credits": 25},
+    "tieng_anh": {"terms": 12, "terms_per_year": 3, "min_credits": 10, "max_credits": 20},
+}
+MAX_TERMS = 40  # guards the solver against absurd horizons
+
+_TRUE = {"1", "true", "yes", "on"}
+_FALSE = {"0", "false", "no", "off"}
+
+
+class BadRequest(ValueError):
+    """The query string is invalid; maps to HTTP 400."""
+
+
+@dataclass(frozen=True)
+class Horizon:
+    terms: int
+    terms_per_year: int
+    min_credits: int
+    max_credits: int
+
+
+@dataclass(frozen=True)
+class PlanRequest:
+    """Immutable and hashable, so it doubles as a result-cache key."""
+
+    case: str = "2"
+    program: str = DEFAULT_PROGRAM
+    years: int | None = None
+    terms: int | None = None
+    terms_per_year: int | None = None
+    min_credits: int | None = None
+    max_credits: int | None = None
+    major: str | None = None
+    ctdt: str | None = None
+    cohort: int | None = None
+    fast_track: bool = False
+    auto_fallback: bool = True
+    pinned: tuple[tuple[str, int], ...] = ()
+
+    @classmethod
+    def from_query(cls, query: Query) -> "PlanRequest":
+        return cls(
+            case=_first(query, "case") or "2",
+            program=_first(query, "program") or DEFAULT_PROGRAM,
+            years=_int(query, "years"),
+            terms=_int(query, "terms"),
+            terms_per_year=_int(query, "tpy", "terms_per_year"),
+            min_credits=_int(query, "min"),
+            max_credits=_int(query, "max"),
+            major=_first(query, "major", "cn"),
+            ctdt=_first(query, "ctdt"),
+            cohort=_int(query, "cohort"),
+            fast_track=_flag(query, ("fast_track", "fasttrack"), default=False),
+            auto_fallback=_flag(query, ("fallback",), default=True),
+            pinned=parse_pins(query.get("pin", [])),
+        )
+
+    @property
+    def pins(self) -> dict[str, int]:
+        return dict(self.pinned)
+
+
+def resolve_horizon(request: PlanRequest) -> Horizon:
+    """Combine program defaults with explicit overrides and validate the result."""
+    defaults = PROGRAM_DEFAULTS.get(request.program.lower(), PROGRAM_DEFAULTS[DEFAULT_PROGRAM])
+
+    per_year = request.terms_per_year if request.terms_per_year is not None else defaults["terms_per_year"]
+    if per_year < 1:
+        raise BadRequest("terms_per_year must be at least 1")
+
+    if request.terms is not None:
+        terms = request.terms
+    elif request.years is not None:
+        if request.years < 1:
+            raise BadRequest("years must be at least 1")
+        terms = request.years * per_year
+    else:
+        terms = defaults["terms"]
+    if not 1 <= terms <= MAX_TERMS:
+        raise BadRequest(f"terms must be between 1 and {MAX_TERMS}")
+
+    min_credits = request.min_credits if request.min_credits is not None else defaults["min_credits"]
+    max_credits = request.max_credits if request.max_credits is not None else defaults["max_credits"]
+    if min_credits > max_credits:
+        raise BadRequest("min credits cannot exceed max credits")
+
+    return Horizon(terms, per_year, min_credits, max_credits)
+
+
+def parse_pins(raw_values: Sequence[str]) -> tuple[tuple[str, int], ...]:
+    """Parse 'CSC14003:3,CSC10008=2' style values. Malformed items are skipped."""
+    pins: dict[str, int] = {}
+    for raw in raw_values:
+        for part in str(raw).replace(";", ",").split(","):
+            part = part.strip()
+            for separator in (":", "="):
+                if separator in part:
+                    course_id, term = part.split(separator, 1)
+                    break
+            else:
+                continue
+            try:
+                pins[course_id.strip()] = int(term.strip())
+            except ValueError:
+                continue
+    return tuple(sorted(pins.items()))
+
+
+def _first(query: Query, *names: str) -> str | None:
+    for name in names:
+        values = query.get(name)
+        if values:
+            return values[0]
+    return None
+
+
+def _int(query: Query, *names: str) -> int | None:
+    raw = _first(query, *names)
+    if raw is None:
+        return None
+    try:
+        return int(raw.strip())
+    except ValueError:
+        raise BadRequest(f"'{names[0]}' must be an integer, got {raw!r}") from None
+
+
+def _flag(query: Query, names: tuple[str, ...], default: bool) -> bool:
+    raw = _first(query, *names)
+    if raw is None:
+        return default
+    value = raw.strip().lower()
+    if value in _TRUE:
+        return True
+    if value in _FALSE:
+        return False
+    return default
