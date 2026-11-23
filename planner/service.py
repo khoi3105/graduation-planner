@@ -1,0 +1,232 @@
+"""Load -> solve -> analyse -> serialise.
+
+`solve_plan(request)` is the only entry point. Results are cached per (request, input-file
+stamp) and the number of simultaneous CP-SAT solves is capped.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from constraints_engine import solve_academic_plan
+from mvp.convert_data import load_curriculum_and_offerings
+from mvp.schema import SolverConfig
+from tests.cases import get_test_case
+
+from .explain import ExplainContext, explain_course
+from .graph import CourseGraph
+from .request import Horizon, PlanRequest, resolve_horizon
+from .sources import (
+    DEPENDENCIES_FILE,
+    OFFERINGS_FILE,
+    cohort_offerings_path,
+    expand_offered_terms,
+    file_stamp,
+    resolve_curriculum_path,
+)
+
+# One flag per constraint implemented by constraints_engine; "1" enables it.
+ENABLE_ALL_CONSTRAINTS = "1" * 9
+MAX_CONCURRENT_SOLVES = 2
+RESULT_CACHE_SIZE = 32
+
+
+@dataclass(frozen=True)
+class PlanInputs:
+    groups: list
+    courses: list        # only courses that have an offering (what the solver sees)
+    all_courses: list    # every course in the curriculum (what the UI shows)
+    completed: dict[str, int]
+    case_name: str
+    cohort: Any
+    major: str
+
+    @property
+    def last_done_term(self) -> int:
+        return max(self.completed.values(), default=0)
+
+
+class _LruCache:
+    def __init__(self, size: int):
+        self._size = size
+        self._items: OrderedDict = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key):
+        with self._lock:
+            if key not in self._items:
+                return None
+            self._items.move_to_end(key)
+            return self._items[key]
+
+    def put(self, key, value) -> None:
+        with self._lock:
+            self._items[key] = value
+            self._items.move_to_end(key)
+            while len(self._items) > self._size:
+                self._items.popitem(last=False)
+
+
+_results = _LruCache(RESULT_CACHE_SIZE)
+_solve_slots = threading.BoundedSemaphore(MAX_CONCURRENT_SOLVES)
+
+
+def solve_plan(request: PlanRequest) -> dict:
+    horizon = resolve_horizon(request)
+    curriculum, major = resolve_curriculum_path(request.major, request.ctdt)
+    key = (request, file_stamp(curriculum, OFFERINGS_FILE, DEPENDENCIES_FILE))
+
+    cached = _results.get(key)
+    if cached is not None:
+        return cached
+
+    with _solve_slots:
+        inputs = load_inputs(request, curriculum, major)
+        output, elapsed = run_solver(inputs, request, horizon)
+    payload = serialize_plan(request, horizon, inputs, output, elapsed)
+    _results.put(key, payload)
+    return payload
+
+
+def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInputs:
+    completed, case_name, default_cohort = get_test_case(request.case)
+    cohort = request.cohort if request.cohort is not None else default_cohort
+    offerings = cohort_offerings_path(OFFERINGS_FILE, cohort)
+    paths = dict(ctdt_path=curriculum, mo_hp_path=offerings, dependencies_path=DEPENDENCIES_FILE)
+
+    # convert_data owns the "has an offering" filter, so it is asked twice rather than
+    # re-implemented here.
+    groups, courses = load_curriculum_and_offerings(**paths, filter_no_offerings=True)
+    _, all_courses = load_curriculum_and_offerings(**paths)
+    return PlanInputs(groups, courses, all_courses, completed, case_name, cohort, major)
+
+
+def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon):
+    config = SolverConfig(
+        min_credits_per_term=horizon.min_credits,
+        max_credits_per_term=horizon.max_credits,
+        max_terms=horizon.terms,
+        completed_courses=list(inputs.completed),
+        pinned_courses=request.pins,
+    )
+    started = time.perf_counter()
+    output = solve_academic_plan(
+        groups=inputs.groups,
+        courses=inputs.courses,
+        config=config,
+        cohort=inputs.cohort,
+        completed_courses=inputs.completed,
+        constraint_mask=ENABLE_ALL_CONSTRAINTS,
+        num_terms=horizon.terms,
+        terms_per_year=horizon.terms_per_year,
+        allow_fast_track=request.fast_track,
+        auto_fallback=request.auto_fallback,
+    )
+    return output, time.perf_counter() - started
+
+
+def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, output, elapsed: float) -> dict:
+    completed = inputs.completed
+    course_by_id = {course.id: course for course in inputs.all_courses}
+    graph = CourseGraph(course_by_id.values(), completed)
+
+    placed_term = dict(completed)
+    term_credits: dict[int, int] = {}
+    for term in output.schedule:
+        term_credits[term.term] = term.total_credits
+        for scheduled in term.courses:
+            placed_term[scheduled.course_id] = term.term
+
+    explain_ctx = ExplainContext(
+        graph=graph,
+        completed=completed,
+        placed_term=placed_term,
+        term_credits=term_credits,
+        offered_ids=frozenset(course.id for course in inputs.courses),
+        horizon=horizon,
+    )
+    critical_length = graph.longest_chain()
+    last_done = inputs.last_done_term
+
+    nodes, edges = [], []
+    for course in course_by_id.values():
+        cid = course.id
+        passed = cid in completed
+        term = completed[cid] if passed else placed_term.get(cid)
+        es, ls = _schedule_window(graph, cid, completed, critical_length)
+        slack = ls - es
+        nodes.append({
+            "id": cid,
+            "name": course.name,
+            "credits": course.credits,
+            "group_id": getattr(course.group, "id", "Other"),
+            "term": term,
+            "passed": passed,
+            "offered_terms": [
+                t for t in expand_offered_terms(course.terms, horizon.terms, horizon.terms_per_year)
+                if t > last_done
+            ],
+            "es": es,
+            "ls": ls,
+            "slack": slack,
+            "critical": not passed and critical_length > 0 and slack == 0,
+            "unlock": graph.unlock_count(cid),
+            "reasons": explain_course(course, explain_ctx),
+        })
+        edges.extend({"source": p, "target": cid} for p in graph.prerequisites[cid])
+
+    nodes.sort(key=lambda node: (node["term"] or 0, node["id"]))
+
+    warnings = []
+    if graph.cycle_edges:
+        warnings.append({"code": "prerequisite_cycle", "edges": sorted(graph.cycle_edges)})
+
+    return {
+        "status": output.status,
+        "elapsed_ms": round(elapsed * 1000, 2),
+        "case_name": inputs.case_name,
+        "cohort": inputs.cohort,
+        "completed_count": len(completed),
+        "courses": nodes,
+        "edges": edges,
+        "timeline": [_timeline_entry(term) for term in output.schedule],
+        "limits": {
+            "min_credits": horizon.min_credits,
+            "max_credits": horizon.max_credits,
+            "terms": horizon.terms,
+            "terms_per_year": horizon.terms_per_year,
+            "fast_track": request.fast_track,
+            "major": inputs.major,
+            "pinned_courses": request.pins,
+        },
+        "unselected_courses": output.unselected_courses,
+        "warnings": warnings,
+        "error": output.error_message,
+    }
+
+
+def _schedule_window(graph: CourseGraph, cid: str, completed: dict[str, int], critical_length: int):
+    """Critical-path window (earliest, latest term) from prerequisite chains alone.
+
+    Completed courses are pinned to the term they were passed in. Otherwise slack is how much
+    shorter the longest chain through the course is than the plan's critical path, so
+    slack == 0 means "on the critical path".
+    """
+    if cid in completed:
+        return completed[cid], completed[cid]
+    return graph.earliest(cid), critical_length - graph.tail(cid) + 1
+
+
+def _timeline_entry(term) -> dict:
+    return {
+        "term": term.term,
+        "credits": term.total_credits,
+        "courses": [
+            {"id": c.course_id, "name": c.name, "credits": c.credits, "group_id": c.group_id}
+            for c in term.courses
+        ],
+    }
