@@ -1,0 +1,80 @@
+"""Why a course sits where it does.
+
+Returns structured reasons (`{"code": ..., **params}`) instead of English sentences, so the
+presentation layer owns wording and language. The frontend formats them in `js/reasons.js`.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Mapping
+
+from .graph import CourseGraph
+from .request import Horizon
+
+Reason = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ExplainContext:
+    graph: CourseGraph
+    completed: Mapping[str, int]
+    placed_term: Mapping[str, int]
+    term_credits: Mapping[int, int]
+    offered_ids: frozenset[str]  # courses that have an offering in the course plan
+    horizon: Horizon
+
+
+def explain_course(course, ctx: ExplainContext) -> list[Reason]:
+    cid = course.id
+    if cid in ctx.completed:
+        return [{"code": "already_passed", "term": ctx.completed[cid]}]
+
+    prereqs = ctx.graph.prerequisites.get(cid, ())
+    term = ctx.placed_term.get(cid)
+    if term is None:
+        return _explain_unscheduled(cid, prereqs, ctx)
+
+    reasons = [_prerequisite_reason(prereqs, ctx)]
+
+    floor = ctx.graph.earliest(cid)
+    if term <= floor:
+        reasons.append({"code": "earliest_possible", "term": term})
+    else:
+        reasons.append({
+            "code": "delayed",
+            "term": term,
+            "earliest": floor,
+            "terms_later": term - floor,
+            "term_credits": ctx.term_credits.get(term, 0),
+            "min_credits": ctx.horizon.min_credits,
+            "max_credits": ctx.horizon.max_credits,
+        })
+
+    if course.terms_offered:
+        slot = (term - 1) % ctx.horizon.terms_per_year + 1
+        reasons.append({"code": "offered_slot", "term": term, "slot": slot})
+
+    unlocks = ctx.graph.unlock_count(cid)
+    if unlocks:
+        reasons.append({"code": "unlocks", "count": unlocks})
+    return reasons
+
+
+def _explain_unscheduled(cid: str, prereqs, ctx: ExplainContext) -> list[Reason]:
+    reasons: list[Reason] = [
+        {"code": "not_needed"} if cid in ctx.offered_ids else {"code": "no_offering"}
+    ]
+    missing = [p for p in prereqs if p not in ctx.placed_term]
+    if missing:
+        reasons.append({"code": "prereqs_unscheduled", "courses": missing})
+    return reasons
+
+
+def _prerequisite_reason(prereqs, ctx: ExplainContext) -> Reason:
+    if not prereqs:
+        return {"code": "no_prereqs"}
+    latest = max(prereqs, key=lambda p: ctx.placed_term.get(p, 0))
+    when = ctx.placed_term.get(latest)
+    if when:
+        return {"code": "after_prereq", "course": latest, "term": when}
+    return {"code": "prereq_unscheduled", "course": latest}
