@@ -1,9 +1,9 @@
 // The prerequisite graph: a Cytoscape map with category circles, focus-on-tap, a zoom HUD and
 // trackpad-friendly panning. One instance lives for the page; open()/close() build and tear
 // down the Cytoscape instance, so listeners attached in the constructor are added exactly once.
-import { GRAPH, REDUCED_MOTION } from "../config.js";
+import { GRAPH, REDUCED_MOTION, STATUS_LABELS } from "../config.js";
 import { el } from "../dom.js";
-import { describeGroups, groupOf, shortCategory, shortName, statusColorOf } from "../model.js";
+import { describeGroups, groupOf, shortCategory, shortName, statusColorOf, statusOf } from "../model.js";
 import { Floating } from "./floating.js";
 import { layoutCategories } from "./layout.js";
 import { buildStyle } from "./style.js";
@@ -28,7 +28,8 @@ function buildElements(data, { ids, colorOf }) {
         statusColor: statusColorOf(course),
         critical: course.critical ? 1 : 0,
         passed: course.passed ? 1 : 0,
-        scheduled: course.term ? 1 : 0,
+        scheduled: statusOf(course) === "scheduled" ? 1 : 0,
+        status: statusOf(course),
         term: course.term,
         credits: course.credits,
       },
@@ -202,7 +203,7 @@ export class GraphView {
     cy.on("mouseover", "node", (event) => {
       const n = event.target.data();
       if (!this.host) return;
-      this.host.title = `${n.label.replace("\n", " - ")} | ${n.credits} TC | ${n.term ? `Term ${n.term}` : "Unavailable"}`;
+      this.host.title = `${n.label.replace("\n", " - ")} | ${n.credits} TC | ${n.term ? `Term ${n.term}` : STATUS_LABELS[n.status]}`;
     });
   }
 

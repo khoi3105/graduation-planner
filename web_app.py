@@ -62,7 +62,6 @@ class Handler(BaseHTTPRequestHandler):
             mime += "; charset=utf-8"
         self._send(200, file_path.read_bytes(), mime)
 
-
     def send_json(self, payload: Any, status: int = 200) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self._send(status, body, "application/json; charset=utf-8")

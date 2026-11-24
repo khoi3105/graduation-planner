@@ -4,10 +4,9 @@ import { CATEGORY_LABELS, GROUP_COLORS, STATUS_COLORS } from "./config.js";
 export const hasTerm = (course) => Boolean(course.term);
 export const groupOf = (course) => course.group_id || "Other";
 
-/** "passed" | "scheduled" | "unavailable" */
+/** "passed" | "scheduled" | "unselected" | "unavailable" (decided by the backend). */
 export function statusOf(course) {
-  if (course.passed) return "passed";
-  return hasTerm(course) ? "scheduled" : "unavailable";
+  return course.status ?? (course.passed ? "passed" : hasTerm(course) ? "scheduled" : "unavailable");
 }
 
 export const statusColorOf = (course) => STATUS_COLORS[statusOf(course)];
@@ -45,12 +44,14 @@ export function usedTerms(courses) {
 
 /**
  * Where each course appears in the term view: scheduled/passed courses once in their term,
- * unavailable ones once in every later term they are offered. Terms without a band are skipped.
+ * unselected ones once in every later term they are offered (so they can be pinned there). Terms without a band are skipped.
  */
 export function termPlacements(courses, bandTerms) {
   const placements = [];
   for (const course of courses) {
-    const terms = hasTerm(course) ? [course.term] : course.offered_terms ?? [];
+    const status = statusOf(course);
+    if (status === "unavailable") continue; // nothing to show: it cannot be taken in any term
+    const terms = status === "unselected" ? course.offered_terms ?? [] : hasTerm(course) ? [course.term] : [];
     for (const term of terms) {
       if (bandTerms.has(term)) placements.push({ course, term });
     }
