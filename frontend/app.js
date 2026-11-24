@@ -17,6 +17,14 @@ async function loadData() {
 
   const response = await fetch(`/api/run?${params.toString()}`);
   data = await response.json();
+
+  if (data.summary_text) {
+    console.log(data.summary_text);
+  }
+  if (data.error) {
+    console.warn(data.error);
+  }
+
   renderCategories();
   setupRevealAnimation();
   setupTermPhase();
