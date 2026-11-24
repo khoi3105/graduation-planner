@@ -124,39 +124,29 @@ def build_config(inputs: PlanInputs, request: PlanRequest, horizon: Horizon) -> 
 def engine_offered_terms(inputs: PlanInputs, config, horizon: Horizon, request: PlanRequest) -> dict[str, list[int]] | None:
     """Terms each course can be taken in, read from the engine's own availability matrix.
 
-    The engine validates pins against this matrix (`O[course, term - 1]`), so using it for the
-    UI keeps "offered here" and "can be pinned here" identical. Returns None if the matrix cannot
-    be built, in which case the slot-based estimate in sources.expand_offered_terms is used.
+    Availability depends on the student's cohort and on fast-track, and the engine validates
+    pins against this matrix (`O[course, term - 1]`), so using it for the UI keeps "offered
+    here" and "can be pinned here" identical. Returns None if the matrix cannot be built, in
+    which case the slot-based estimate in sources.expand_offered_terms is used.
     """
     try:
-        from constraints_engine.preprocessor import prepare_academic_data
-    except ImportError:
-        log.warning("constraints_engine.preprocessor not importable; using slot-based offered terms")
-        return None
+        from constraints_engine.preprocessor import build_availability_matrix
 
-    base = dict(groups=inputs.groups, courses=inputs.courses, config=config,
-                num_terms=horizon.terms, terms_per_year=horizon.terms_per_year)
-    extras = dict(cohort=inputs.cohort, completed_courses=inputs.completed,
-                  constraint_mask=ENABLE_ALL_CONSTRAINTS, allow_fast_track=request.fast_track)
-    bundle = None
-    for kwargs in ({**base, **extras}, base):  # the second form covers a narrower signature
-        try:
-            bundle = prepare_academic_data(**kwargs)
-            break
-        except TypeError:
-            continue
-        except Exception:  # noqa: BLE001 - never let a diagnostics helper break the plan
-            log.warning("prepare_academic_data failed; using slot-based offered terms", exc_info=True)
-            return None
-    if bundle is None:
-        log.warning("prepare_academic_data signature not recognised; using slot-based offered terms")
+        index = {course.id: i for i, course in enumerate(inputs.courses)}
+        semesters = {f"HK{i + 1}": i for i in range(horizon.terms)}
+        matrix = build_availability_matrix(
+            inputs.courses, index, semesters,
+            terms_per_year=horizon.terms_per_year,
+            cohort=inputs.cohort,
+            allow_fast_track=request.fast_track,
+        )
+        return {
+            cid: [t + 1 for t in range(horizon.terms) if matrix[i, t] == 1]
+            for cid, i in index.items()
+        }
+    except Exception:  # noqa: BLE001 - a diagnostics helper must never break the plan
+        log.warning("Could not read the engine's availability matrix; using slot-based offered terms", exc_info=True)
         return None
-
-    availability, index = bundle["O"], bundle["course_to_id"]
-    return {
-        cid: [t + 1 for t in range(horizon.terms) if availability[i][t]]
-        for cid, i in index.items()
-    }
 
 
 def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon, config):
