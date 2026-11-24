@@ -16,7 +16,7 @@ PROGRAM_DEFAULTS = {
     "dai_tra": {"terms": 8, "terms_per_year": 2, "min_credits": 14, "max_credits": 25},
     "tieng_anh": {"terms": 12, "terms_per_year": 3, "min_credits": 10, "max_credits": 20},
 }
-MAX_TERMS = 40  # guards the solver against absurd horizons
+MAX_TERMS = 120  # guards the solver against absurd horizons (e.g. 40 years x 3 terms)
 
 _TRUE = {"1", "true", "yes", "on"}
 _FALSE = {"0", "false", "no", "off"}
