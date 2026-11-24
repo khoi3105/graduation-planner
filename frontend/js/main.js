@@ -83,14 +83,14 @@ function bindControls() {
       if (button) togglePin(button.closest(".course-card"));
     });
   }
-  ui.terms.addEventListener("click", (event) => {
+  document.addEventListener("click", (event) => {
     const addCard = event.target.closest(".add-course-card");
     if (addCard) {
       const term = Number(addCard.dataset.term);
       if (term > 0) openAddCourseModal(term);
     }
   });
-  ui.terms.addEventListener("keydown", (event) => {
+  document.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
       const addCard = event.target.closest(".add-course-card");
       if (addCard) {
@@ -263,7 +263,9 @@ function openAddCourseModal(term) {
       `;
       item.addEventListener("click", () => {
         backdrop.remove();
-        togglePin({ dataset: { id: course.id } }, term);
+        const pins = currentPins();
+        pins[course.id] = term;
+        applyPins(pins, { subject: `${course.id} in term ${term}` });
       });
       listContainer.appendChild(item);
     });
@@ -377,12 +379,13 @@ function togglePin(card, targetTerm = null) {
  */
 async function applyPins(next, { card = null, subject = "that pin" } = {}) {
   if (state.refreshing) return;
+  const isElement = card instanceof Element;
   const url = new URL(window.location.href);
   if (Object.keys(next).length) url.searchParams.set("pin", pinParam(next));
   else url.searchParams.delete("pin");
 
   state.refreshing = true;
-  card?.classList.add("pending");
+  if (isElement) card.classList.add("pending");
   try {
     const data = await fetchPlan(url.search);
     if (data?.summary_text) {
@@ -404,7 +407,6 @@ async function applyPins(next, { card = null, subject = "that pin" } = {}) {
         raw: info.raw,
         actions: [{ label: "Dismiss", onClick: renderStatus }],
       });
-      card?.classList.remove("pending");
       return;
     }
     state.data = data;
@@ -416,8 +418,8 @@ async function applyPins(next, { card = null, subject = "that pin" } = {}) {
       headline: error.message,
       actions: [{ label: "Dismiss", onClick: renderStatus }],
     });
-    card?.classList.remove("pending");
   } finally {
+    if (isElement) card.classList.remove("pending");
     state.refreshing = false;
   }
 }
