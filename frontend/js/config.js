@@ -84,8 +84,16 @@ export const GROUP_COLORS = ["#3157d5", "#20a86b", "#f0a43a", "#d54a7a", "#8a56d
 export const STATUS_COLORS = Object.freeze({
   passed: "#20a86b",
   scheduled: "#3157d5",
+  unselected: "#8fa3e8",
   unavailable: "#abb5ca",
   critical: "#f0a43a",
+});
+
+export const STATUS_LABELS = Object.freeze({
+  passed: "Passed",
+  scheduled: "Scheduled",
+  unselected: "Not selected",
+  unavailable: "Unavailable",
 });
 
 export const CATEGORY_LABELS = Object.freeze({

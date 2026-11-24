@@ -72,7 +72,7 @@ def test_explain_uses_terms_per_year_for_slot():
     courses = [course("A"), course("B", ["A"])]
     g = CourseGraph(courses, completed=[])
     horizon = resolve_horizon(PlanRequest(program="dai_tra"))  # 2 terms per year
-    ctx = ExplainContext(g, {}, {"A": 1, "B": 3}, {3: 12}, frozenset("AB"), horizon)
+    ctx = ExplainContext(g, {}, {"A": 1, "B": 3}, {3: 12}, frozenset("AB"), {}, horizon)
     codes = {r["code"]: r for r in explain_course(courses[1], ctx)}
     assert codes["offered_slot"]["slot"] == 1          # term 3 with 2/yr -> slot 1 (the old "% 3" said 3)
     assert codes["after_prereq"] == {"code": "after_prereq", "course": "A", "term": 1}
@@ -82,11 +82,13 @@ def test_explain_uses_terms_per_year_for_slot():
 def test_explain_unscheduled_reasons():
     courses = [course("A"), course("B", ["A"])]
     g = CourseGraph(courses, completed=[])
-    ctx = ExplainContext(g, {}, {}, {}, frozenset({"B"}), resolve_horizon(PlanRequest()))
+    ctx = ExplainContext(g, {}, {}, {}, frozenset({"B", "C"}), {"B": [2, 5]}, resolve_horizon(PlanRequest()))
     assert explain_course(courses[0], ctx) == [{"code": "no_offering"}]
     assert explain_course(courses[1], ctx) == [
-        {"code": "not_needed"}, {"code": "prereqs_unscheduled", "courses": ["A"]},
+        {"code": "not_selected", "offered_terms": [2, 5]}, {"code": "prereqs_unscheduled", "courses": ["A"]},
     ]
+    only_past = course("C")
+    assert explain_course(only_past, ctx) == [{"code": "no_remaining_offering"}]
 
 
 # --- sources -------------------------------------------------------------------------------
@@ -95,3 +97,33 @@ def test_offered_terms_and_cohort_year():
     assert expand_offered_terms([2], 6, 3) == [2, 5]
     assert expand_offered_terms([], 6, 3) == []
     assert cohort_year("K22") == 2022 and cohort_year(2019) == 2019 and cohort_year("x") is None
+
+
+# --- diagnostics ---------------------------------------------------------------------------
+
+SAMPLE_REPORT = (
+    "!!!!!!!!!!!!!!!!!!!! [MODULE 4: BÁO CÁO CHẨN ĐOÁN INFEASIBLE] !!!!!!!!!!!!!!!!!!!!\n"
+    "* GIAI ĐOẠN CHẨN ĐOÁN : GIAI ĐOẠN 1 - FAST PRE-CHECK\n"
+    "* NGUYÊN NHÂN CHÍNH : MÔN SINH VIÊN GHIM KHÔNG HỢP LỆ\n"
+    "* DANH SÁCH YẾU TỐ GÂY NGHẼN: [-] Môn [CSC11117] Hệ điều hành Linux: trường KHÔNG mở lớp ở Kỳ 6\n"
+    "[-] Môn [CSC10001] Khác: lỗi thứ hai\n"
+    "* ĐỀ XUẤT HÀNH ĐỘNG CỤ THỂ: [+] Sửa hoặc bỏ các môn ghim nêu trên\n"
+    "----------------------------------------\n"
+    "!!!!!!!!!!!!!!!!!!!!"
+)
+
+
+def test_summarize_engine_report():
+    from planner.diagnostics import summarize_error
+    d = summarize_error(SAMPLE_REPORT)
+    assert d["headline"] == "MÔN SINH VIÊN GHIM KHÔNG HỢP LỆ"
+    assert len(d["items"]) == 2 and d["items"][0].startswith("Môn [CSC11117]")
+    assert d["suggestions"] == ["Sửa hoặc bỏ các môn ghim nêu trên"]
+    assert "!!!!" not in d["headline"] and d["raw"].startswith("!!!!")
+
+
+def test_summarize_unknown_format_and_empty():
+    from planner.diagnostics import summarize_error
+    assert summarize_error(None) is None and summarize_error("") is None
+    d = summarize_error("something went wrong " * 40)
+    assert d["items"] == [] and d["headline"].endswith("…")
