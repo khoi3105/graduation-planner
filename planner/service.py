@@ -174,8 +174,8 @@ def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon, confi
         )
         elapsed = time.perf_counter() - started
         if output and output.schedule:
-            print_schedule(output, case_title=inputs.case_name, max_terms=horizon.terms)
-            print_group_credit_summary(inputs.groups, inputs.courses, output, completed_dict=inputs.completed)
+            print_schedule(output.schedule, title=f"LỘ TRÌNH HỌC TẬP - {inputs.case_name}")
+            print_group_credit_summary(output.schedule, completed_courses=inputs.completed, groups=inputs.groups)
 
     summary_text = buf.getvalue()
     if summary_text:
