@@ -52,12 +52,19 @@ def get_senior_exemption_variables(
     Ns = data["Ns"]
     W = data["W"]
     P = data.get("P")
+    completed_term_map = data.get("completed_term_map", {})
 
-    passed_credits = sum(int(W[i]) for i in range(Nc) if P is not None and P[i] == 1)
+    # Tín chỉ các môn đã hoàn thành nhưng KHÔNG được ghim vào kỳ cụ thể nào trong biến x.
+    # Với các môn đã có trong completed_term_map, x[i, t_past] == 1 nên sum_{k<t} W[i]*x[i,k]
+    # sẽ tự động tính đúng khi t > t_past (tránh cộng trùng 2 lần).
+    passed_without_term = sum(
+        int(W[i]) for i in range(Nc)
+        if P is not None and P[i] == 1 and (i not in completed_term_map or not (0 <= completed_term_map[i] < Ns))
+    )
 
     for t in range(Ns):
         is_senior[t] = model.NewBoolVar(f"is_senior_{t}")
-        earned_before_t = passed_credits + sum(int(W[i]) * x[i, k] for i in range(Nc) for k in range(t))
+        earned_before_t = passed_without_term + sum(int(W[i]) * x[i, k] for i in range(Nc) for k in range(t))
         model.Add(earned_before_t >= int(senior_threshold)).OnlyEnforceIf(is_senior[t])
         model.Add(earned_before_t <= int(senior_threshold) - 1).OnlyEnforceIf(is_senior[t].Not())
 

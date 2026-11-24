@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import mimetypes
 import re
@@ -15,6 +17,7 @@ from mvp.convert_data import load_curriculum_and_offerings
 from mvp.schema import SolverConfig
 from constraints_engine import solve_academic_plan
 from tests.cases import get_test_case
+from tests.cases.display import print_schedule, print_group_credit_summary
 
 
 ROOT = Path(__file__).resolve().parent
@@ -365,6 +368,16 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
             ],
         })
 
+    summary_text = ""
+    if output.schedule:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            print_schedule(output.schedule, title=f"LỘ TRÌNH HỌC TẬP - {case_name}")
+            print_group_credit_summary(output.schedule, completed, groups)
+        summary_text = buf.getvalue()
+        # In trực tiếp ra terminal server
+        print(summary_text)
+
     return {
         "status": output.status,
         "elapsed_ms": round(elapsed * 1000, 2),
@@ -387,6 +400,7 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
         },
         "unselected_courses": output.unselected_courses,
         "error": output.error_message,
+        "summary_text": summary_text,
     }
 
 
