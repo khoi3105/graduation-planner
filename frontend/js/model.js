@@ -143,6 +143,6 @@ export function getEligibleCoursesForTerm(term, data) {
   }
 
   return eligible.sort(
-    (a, b) => (a.group_id || "").localeCompare(b.group_id || "") || a.name.localeCompare(b.name)
+    (a, b) => (a.group_id || "").localeCompare(b.group_id || "") || (a.name || "").localeCompare(b.name || "")
   );
 }

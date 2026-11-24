@@ -348,6 +348,9 @@ body[data-phase="graph"] .pill-btn { display: none; }
 /* ---- add course card (Option A) ---------------------------------------------------------- */
 
 .course-card.add-course-card {
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: auto !important;
   border: 2px dashed #b9c7e2;
   background: rgba(240, 244, 255, 0.4);
   display: flex;
