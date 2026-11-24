@@ -6,9 +6,13 @@
   --blue: #3157d5;
   --green: #20a86b;
   --orange: #f0a43a;
+  --grey: #abb5ca;
+  --pale-blue: #8fa3e8;
+  --shadow-sm: 0 8px 20px rgba(31,44,84,.1);
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html { scroll-behavior: smooth; }
 
@@ -25,6 +29,8 @@ main {
   padding: 20px;
 }
 
+/* ---- heading ------------------------------------------------------------------------- */
+
 .canvas-heading {
   height: 48px;
   display: flex;
@@ -37,6 +43,106 @@ main {
   letter-spacing: 1px;
   text-transform: uppercase;
 }
+
+.heading-right { display: flex; align-items: center; gap: 14px; }
+
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  text-transform: none;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #dce2ee;
+  border-radius: 10px;
+  padding: 7px 12px 7px 10px;
+  cursor: pointer;
+  transition: border-color .15s, color .15s, background-color .15s, transform .12s;
+}
+.pill-btn svg { color: var(--blue); }
+@media (hover: hover) and (pointer: fine) {
+  .pill-btn:hover { border-color: var(--blue); color: var(--blue); background: #f6f8ff; }
+}
+.pill-btn:active { transform: scale(.97); }
+.pill-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.status-banner {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border: 1px solid #f3c9a0;
+  border-radius: 10px;
+  background: #fff6ea;
+  color: #7a4a10;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.status-banner p { margin: 4px 0 0; }
+.status-banner ul { margin: 6px 0 0; padding-left: 20px; }
+.banner-title { display: block; font-size: 14px; font-weight: 800; }
+.banner-hint { color: #8a6a3a; }
+.status-banner details { margin-top: 8px; }
+.status-banner summary { cursor: pointer; font-weight: 800; }
+.status-banner pre {
+  max-height: 220px;
+  margin: 6px 0 0;
+  padding: 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: rgba(255,255,255,.7);
+  font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+}
+.banner-actions { display: flex; gap: 8px; margin-top: 10px; }
+.banner-btn {
+  padding: 6px 12px;
+  border: 1px solid #e0b27c;
+  border-radius: 8px;
+  background: #fff;
+  color: #7a4a10;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.banner-btn:hover { background: #fff0dc; }
+
+.pin-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.pin-tray-label { color: var(--muted); letter-spacing: 1px; text-transform: uppercase; font-size: 11px; }
+.pin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--blue);
+  border-radius: 99px;
+  background: #f0f3ff;
+  color: var(--blue);
+}
+.pin-chip.unmet { border-color: #e0a15a; background: #fff6ea; color: #9a5b12; }
+.pin-chip button, .pin-clear {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pin-chip button { width: 18px; height: 18px; border-radius: 50%; line-height: 1; }
+.pin-chip button:hover { background: var(--blue); color: #fff; }
+.pin-clear { color: var(--muted); text-decoration: underline; }
+
+/* ---- canvas and phases ----------------------------------------------------------------- */
 
 .course-canvas {
   position: relative;
@@ -55,67 +161,16 @@ main {
 }
 
 #categoryGroups,
-#termGroups { position: relative; z-index: 2; }
+#termGroups,
+#graphGroups { display: none; position: relative; z-index: 2; }
 
-#termGroups { display: none; }
+body[data-phase="categories"] #categoryGroups,
+body[data-phase="terms"] #termGroups,
+body[data-phase="graph"] #graphGroups { display: block; }
 
-body.term-phase #categoryGroups { display: none; }
-body.term-phase #termGroups { display: block; }
-body.graph-phase #categoryGroups,
-body.graph-phase #termGroups { display: none; }
+body[data-phase="graph"] .pill-btn { display: none; }
 
-#graphGroups { display: none; position: relative; z-index: 2; height: calc(100vh - 100px); min-height: 480px; }
-#cyHost { position: absolute; inset: 0; cursor: grab; overscroll-behavior: contain; touch-action: none;
-  background-image: linear-gradient(rgba(49,87,213,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(49,87,213,.07) 1px, transparent 1px);
-  background-size: 48px 48px;
-  box-shadow: inset 0 0 90px rgba(23,33,60,.10); }
-#cyHost:active { cursor: grabbing; }
-/* hide cytoscape's init/layout/first-paint hitch, then fade the finished frame in */
-#cyHost.booting { opacity: 0; pointer-events: none; }
-#cyHost.revealing { animation: cyReveal .8s cubic-bezier(.16,.75,.18,1) both; }
-@keyframes cyReveal {
-  from { opacity: 0; transform: scale(1.05); }
-  to   { opacity: 1; transform: scale(1); }
-}
-#mapHud { position: absolute; right: 16px; bottom: 16px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; background: rgba(255,255,255,.92); padding: 8px; border-radius: 12px; box-shadow: 0 8px 20px rgba(31,44,84,.1); }
-#mapHud button { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font-size: 18px; font-weight: 800; cursor: pointer; }
-#mapHud button:hover { border-color: var(--blue); }
-#mapZoom { font-size: 11px; font-weight: 800; color: var(--muted); }
-#graphBack { position: absolute; left: 16px; top: 16px; z-index: 5; border: 1px solid var(--line); background: #fff; color: var(--ink); font-weight: 800; padding: 9px 14px; border-radius: 10px; cursor: pointer; box-shadow: 0 8px 20px rgba(31,44,84,.1); }
-#graphLegend { position: absolute; right: 16px; top: 16px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px 14px; max-width: 50%; justify-content: flex-end; font-size: 11px; font-weight: 800; color: var(--muted); background: rgba(255,255,255,.85); padding: 8px 12px; border-radius: 10px; }
-#graphLegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
-body.graph-phase #graphGroups { display: block; }
-.graph-inner { position: relative; display: flex; gap: 90px; padding: 70px 40px 60px; width: max-content; min-height: 100vh; }
-#graphEdges { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; overflow: visible; }
-.graph-col { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 18px; width: 240px; padding-top: 40px; }
-.graph-col-title { position: absolute; top: 0; left: 0; margin: 0; font-size: 12px; font-weight: 900; letter-spacing: 1px; color: var(--muted); }
-
-.heading-right { display: flex; align-items: center; gap: 14px; }
-
-#graphBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .2px;
-  text-transform: none;
-  color: var(--ink);
-  background: #fff;
-  border: 1px solid #dce2ee;
-  border-radius: 10px;
-  padding: 7px 12px 7px 10px;
-  cursor: pointer;
-  transition: border-color .15s, color .15s, background-color .15s, transform .12s;
-}
-#graphBtn svg { color: var(--blue); }
-@media (hover: hover) and (pointer: fine) {
-  #graphBtn:hover { border-color: var(--blue); color: var(--blue); background: #f6f8ff; }
-}
-#graphBtn:active { transform: scale(.97); }
-#graphBtn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-body.graph-phase #graphBtn { display: none; }
+/* ---- category / term bands --------------------------------------------------------------- */
 
 .category-band {
   position: relative;
@@ -151,6 +206,8 @@ body.graph-phase #graphBtn { display: none; }
   z-index: 3;
 }
 
+/* ---- course cards ---------------------------------------------------------------------- */
+
 .course-card {
   position: relative;
   min-height: 168px;
@@ -168,66 +225,14 @@ body.graph-phase #graphBtn { display: none; }
     border-color .25s;
   will-change: transform, opacity;
 }
-
-.course-card.visible {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-}
-
-.course-card:hover {
-  border-color: var(--blue);
-  box-shadow: 0 22px 44px rgba(49,87,213,.13);
-}
+.course-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+.course-card:hover { border-color: var(--blue); box-shadow: 0 22px 44px rgba(49,87,213,.13); }
 
 .course-card.passed { border-left: 7px solid var(--green); }
 .course-card.scheduled { border-left: 7px solid var(--blue); }
-.course-card.unavailable { border-left: 7px solid #abb5ca; }
+.course-card.unselected { border-left: 7px dashed var(--pale-blue); }
+.course-card.unavailable { border-left: 7px solid var(--grey); }
 .course-card.critical { border-bottom: 7px solid var(--orange); }
-
-.course-status-guide {
-  position: fixed;
-  left: 28px;
-  bottom: 24px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  max-width: calc(100vw - 56px);
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(255,255,255,.94);
-  box-shadow: 0 8px 24px rgba(31,44,84,.12);
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.course-status-guide strong {
-  color: var(--ink);
-  letter-spacing: .5px;
-  text-transform: uppercase;
-}
-
-.course-status-guide span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.status-swatch {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-}
-
-.status-swatch.passed { background: var(--green); }
-.status-swatch.scheduled { background: var(--blue); }
-.status-swatch.unavailable { background: #abb5ca; }
-.status-swatch.critical { background: var(--orange); }
 
 .course-card .code {
   display: block;
@@ -257,87 +262,109 @@ body.graph-phase #graphBtn { display: none; }
   font-size: 11px;
   font-weight: 800;
 }
+.course-meta strong { color: var(--ink); font-size: 18px; }
 
-.course-meta strong {
-  color: var(--ink);
-  font-size: 18px;
-}
+/* ---- pin button (appears on hover) ---------------------------------------------------------- */
 
-.reference-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 10px;
-  max-width: 150px;
-}
-
-.reference-list i {
-  border-radius: 99px;
-  background: #edf1fa;
-  color: #66718c;
-  padding: 4px 7px;
-  font-size: 9px;
-  font-style: normal;
-  font-weight: 900;
-}
-
-#dependencyEdges {
+.pin-btn {
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: rotate(-20deg);
+  transition: opacity .15s, transform .15s, color .15s, border-color .15s, background-color .15s;
 }
+.course-card:hover .pin-btn,
+.pin-btn:focus-visible,
+.course-card.pinned .pin-btn { opacity: 1; }
+.pin-btn:hover { color: var(--blue); border-color: var(--blue); transform: rotate(0); }
+.pin-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.course-card.pinned .pin-btn { color: #fff; background: var(--blue); border-color: var(--blue); transform: rotate(0); }
+.course-card.pinned { border-color: var(--blue); }
+.course-card.pending { opacity: .6; pointer-events: none; }
+@media (hover: none) { .pin-btn { opacity: 1; } } /* no hover on touch screens */
 
-.dependency-edge {
-  fill: none;
-  stroke: #abb5ca;
-  stroke-width: 2;
-  opacity: .45;
-  transition: stroke .25s, opacity .25s;
+/* ---- status legend ----------------------------------------------------------------------- */
+
+.course-status-guide {
+  position: fixed;
+  left: 28px;
+  bottom: 24px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  max-width: calc(100vw - 56px);
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255,255,255,.94);
+  box-shadow: 0 8px 24px rgba(31,44,84,.12);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
 }
+.course-status-guide strong { color: var(--ink); letter-spacing: .5px; text-transform: uppercase; }
+.course-status-guide span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 
-.dependency-edge.active {
-  stroke: var(--blue);
-  stroke-width: 3;
-  opacity: .9;
-}
+.status-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.status-swatch.passed { background: var(--green); }
+.status-swatch.scheduled { background: var(--blue); }
+.status-swatch.unselected { background: var(--pale-blue); }
+.status-swatch.unavailable { background: var(--grey); }
+.status-swatch.critical { background: var(--orange); }
 
+/* ---- view toggles (term view only) ----------------------------------------- */
 
-/* Scheduled-view toggle: hide grey (unavailable) courses; on by default */
-.unavailable-toggle {
+.toggle-bar {
   position: fixed;
   top: 14px;
   left: 14px;
   z-index: 30;
   display: none;
+  gap: 10px;
+}
+body[data-phase="terms"] .toggle-bar { display: flex; }
+
+.toggle {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: rgba(255,255,255,.94);
-  box-shadow: 0 8px 20px rgba(31,44,84,.1);
+  box-shadow: var(--shadow-sm);
   color: var(--ink);
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
   user-select: none;
 }
-body.term-phase .unavailable-toggle { display: inline-flex; }
-body.term-phase .canvas-heading #courseCount { margin-left: 180px; }
-.unavailable-toggle input { position: absolute; opacity: 0; pointer-events: none; }
-.unavailable-toggle .switch {
+body[data-phase="terms"] .canvas-heading #courseCount { margin-left: 340px; }
+body[data-phase="terms"].hide-unselected .course-card.unselected { display: none; }
+
+.toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.toggle .switch {
   position: relative;
   width: 30px;
   height: 18px;
   border-radius: 99px;
-  background: #abb5ca;
+  background: var(--grey);
   transition: background .2s;
 }
-.unavailable-toggle .switch::after {
+.toggle .switch::after {
   content: "";
   position: absolute;
   top: 2px;
@@ -348,10 +375,105 @@ body.term-phase .canvas-heading #courseCount { margin-left: 180px; }
   background: #fff;
   transition: transform .2s;
 }
-.unavailable-toggle input:checked + .switch { background: var(--blue); }
-.unavailable-toggle input:checked + .switch::after { transform: translateX(12px); }
-.unavailable-toggle input:focus-visible + .switch { outline: 2px solid var(--blue); outline-offset: 2px; }
-body.term-phase.hide-unavailable .course-card.unavailable { display: none; }
+.toggle input:checked + .switch { background: var(--blue); }
+.toggle input:checked + .switch::after { transform: translateX(12px); }
+.toggle input:focus-visible + .switch { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* "Show reasoning" swaps the credits box for the solver's explanation */
+.course-reasons { display: none; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1.35; }
+.course-reasons li + li { margin-top: 5px; }
+body[data-phase="terms"].show-reasons .course-meta { display: none; }
+body[data-phase="terms"].show-reasons .course-reasons { display: block; }
+body[data-phase="terms"].show-reasons .course-card h3 { margin-bottom: 12px; }
+
+/* ---- prerequisite graph ------------------------------------------------------------------ */
+
+#graphGroups { height: calc(100vh - 100px); min-height: 480px; }
+
+#cyHost {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  overscroll-behavior: contain;
+  touch-action: none;
+  background-image:
+    linear-gradient(rgba(49,87,213,.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(49,87,213,.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  box-shadow: inset 0 0 90px rgba(23,33,60,.10);
+}
+#cyHost:active { cursor: grabbing; }
+/* hide cytoscape's init/layout/first-paint hitch, then fade the finished frame in */
+#cyHost.booting { opacity: 0; pointer-events: none; }
+#cyHost.revealing { animation: cyReveal .8s cubic-bezier(.16,.75,.18,1) both; }
+@keyframes cyReveal {
+  from { opacity: 0; transform: scale(1.05); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+#mapHud {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255,255,255,.92);
+  box-shadow: var(--shadow-sm);
+}
+#mapHud button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+#mapHud button:hover { border-color: var(--blue); }
+#mapZoom { font-size: 11px; font-weight: 800; color: var(--muted); }
+
+#graphBack {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  z-index: 5;
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+#graphLegend {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px 14px;
+  max-width: 50%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255,255,255,.85);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+#graphLegend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; }
+
+/* ---- transition flash ---------------------------------------------------------------------- */
 
 .phase-flash {
   position: fixed;
@@ -361,11 +483,12 @@ body.term-phase.hide-unavailable .course-card.unavailable { display: none; }
   pointer-events: none;
   animation: phaseFlash .8s ease-out forwards;
 }
-
 @keyframes phaseFlash {
   0% { opacity: 1; transform: scale(.6); }
   100% { opacity: 0; transform: scale(1.6); }
 }
+
+/* ---- responsive / motion ------------------------------------------------------------------- */
 
 @media (max-width: 700px) {
   main { padding: 8px; }
