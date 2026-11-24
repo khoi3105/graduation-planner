@@ -140,6 +140,24 @@ def parse_pinned_courses(pin_raw_list: list[str]) -> dict[str, int]:
     return pins
 
 
+def parse_course_list(raw_input: Any) -> list[str]:
+    """
+    Phân giải danh sách mã môn từ query URL (ngăn cách bởi dấu phẩy, chấm phẩy hoặc lặp param).
+    Ví dụ:
+      ?exclude=CSC15003,CSC14118
+      ?exclude=CSC15003&exclude=CSC14118
+    """
+    courses: list[str] = []
+    if isinstance(raw_input, str):
+        raw_input = [raw_input]
+    for item in (raw_input or []):
+        for part in str(item).replace(";", ",").split(","):
+            c = part.strip()
+            if c and c not in courses:
+                courses.append(c)
+    return courses
+
+
 def resolve_academic_horizon(program="clc", years=None, num_terms=None, terms_per_year=None,
                             min_credits=None, max_credits=None):
     """Resolve the academic horizon from program defaults and optional overrides."""
@@ -171,7 +189,9 @@ def resolve_academic_horizon(program="clc", years=None, num_terms=None, terms_pe
 def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None, max_credits=None,
                                      terms_per_year=None, program="clc", years=None,
                                      major=None, ctdt=None, cohort_override=None,
-                                     fast_track=False, pinned_courses=None, auto_fallback=True):
+                                     fast_track=False, pinned_courses=None,
+                                     excluded_courses=None, included_courses=None,
+                                     auto_fallback=True):
     horizon = resolve_academic_horizon(
         program=program,
         years=years,
@@ -206,6 +226,8 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
         max_terms=num_terms,
         completed_courses=list(completed.keys()),
         pinned_courses=pinned_courses or {},
+        excluded_courses=excluded_courses or [],
+        included_courses=included_courses or [],
     )
 
     started = time.perf_counter()
@@ -360,6 +382,8 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
             "fast_track": fast_track,
             "major": major_resolved,
             "pinned_courses": pinned_courses or {},
+            "excluded_courses": excluded_courses or [],
+            "included_courses": included_courses or [],
         },
         "unselected_courses": output.unselected_courses,
         "error": output.error_message,
@@ -419,6 +443,8 @@ class Handler(BaseHTTPRequestHandler):
                 fast_track = str(fast_track_val).lower().strip() in ("1", "true", "yes", "on")
 
                 pins = parse_pinned_courses(query.get("pin", []))
+                excluded = parse_course_list(query.get("exclude", query.get("excluded", [])))
+                included = parse_course_list(query.get("include", query.get("included", [])))
 
                 fallback_val = query.get("fallback", ["1"])[0]
                 auto_fallback = str(fallback_val).lower().strip() not in ("0", "false", "no", "off")
@@ -443,6 +469,8 @@ class Handler(BaseHTTPRequestHandler):
                     cohort_override=cohort,
                     fast_track=fast_track,
                     pinned_courses=pins,
+                    excluded_courses=excluded,
+                    included_courses=included,
                     auto_fallback=auto_fallback,
                 ))
             except Exception as error:

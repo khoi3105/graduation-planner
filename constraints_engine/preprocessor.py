@@ -994,6 +994,8 @@ def prepare_academic_data(
 
     # Môn sinh viên tự ghim: {mã_môn: kỳ (từ 1)}
     pinned_courses = dict(getattr(config, "pinned_courses", {}) or {})
+    excluded_courses = list(getattr(config, "excluded_courses", []) or [])
+    included_courses = list(getattr(config, "included_courses", []) or [])
 
     dag_edges, G, d = parse_prerequisites_dag(courses, course_to_id)
     exclusive_groups = extract_mutually_exclusive_groups(groups, courses, course_to_id)
@@ -1050,6 +1052,8 @@ def prepare_academic_data(
         "equivalent_index_groups": equivalent_index_groups,
         "equivalent_notes": transfer_notes + equivalent_warnings,
         "pinned_courses": pinned_courses,
+        "excluded_courses": excluded_courses,
+        "included_courses": included_courses,
     }
     bundle.update(extra_data)
     return bundle
