@@ -83,12 +83,14 @@ function bindControls() {
       if (button) togglePin(button.closest(".course-card"));
     });
   }
-  ui.hideUnselected.addEventListener("change", (event) => {
-    document.body.classList.toggle("hide-unselected", event.target.checked);
-  });
-  ui.showReasons.addEventListener("change", (event) => {
-    document.body.classList.toggle("show-reasons", event.target.checked);
-  });
+  // The checkbox is the single source of truth: body classes are always derived from it.
+  const bindToggle = (input, className) => {
+    const sync = () => document.body.classList.toggle(className, input.checked);
+    input.addEventListener("change", sync);
+    sync(); // apply the initial state, whatever the browser restored
+  };
+  bindToggle(ui.hideUnselected, "hide-unselected");
+  bindToggle(ui.showReasons, "show-reasons");
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && state.phase === Phase.GRAPH) goTo(Phase.CATEGORIES, { force: true });
   });
