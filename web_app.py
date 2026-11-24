@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import logging
 import mimetypes
@@ -12,8 +13,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from planner.request import BadRequest, PlanRequest
+from planner.request import BadRequest, PlanRequest, parse_pins, resolve_horizon
 from planner.service import solve_plan
+from planner.sources import expand_offered_terms  # noqa: F401 - re-exported for existing imports
 
 log = logging.getLogger("planner.web")
 
@@ -21,6 +23,24 @@ FRONTEND_DIR = (Path(__file__).resolve().parent / "frontend").resolve()
 API_RUN_PATH = "/api/run"
 # Raw exception text can leak paths and internals, so it is only sent when explicitly enabled.
 EXPOSE_ERRORS = os.environ.get("PLANNER_DEBUG") == "1"
+
+
+# --- backwards-compatible names -------------------------------------------------------------
+# These used to live in this module and are still imported from here (tests, scripts). New code
+# should use the planner package directly.
+
+def resolve_academic_horizon(program="clc", years=None, num_terms=None, terms_per_year=None,
+                             min_credits=None, max_credits=None) -> dict:
+    """Dict form of planner.request.resolve_horizon; raises ValueError (BadRequest) on bad input."""
+    horizon = resolve_horizon(PlanRequest(
+        program=program, years=years, terms=num_terms, terms_per_year=terms_per_year,
+        min_credits=min_credits, max_credits=max_credits,
+    ))
+    return dataclasses.asdict(horizon)
+
+
+def parse_pinned_courses(pin_raw_list) -> dict:
+    return dict(parse_pins(pin_raw_list))
 
 
 class Handler(BaseHTTPRequestHandler):
