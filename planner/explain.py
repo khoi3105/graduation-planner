@@ -21,6 +21,7 @@ class ExplainContext:
     placed_term: Mapping[str, int]
     term_credits: Mapping[int, int]
     offered_ids: frozenset[str]  # courses that have an offering in the course plan
+    future_terms: Mapping[str, list[int]]  # terms (after the last completed one) each course is offered in
     horizon: Horizon
 
 
@@ -61,9 +62,14 @@ def explain_course(course, ctx: ExplainContext) -> list[Reason]:
 
 
 def _explain_unscheduled(cid: str, prereqs, ctx: ExplainContext) -> list[Reason]:
-    reasons: list[Reason] = [
-        {"code": "not_needed"} if cid in ctx.offered_ids else {"code": "no_offering"}
-    ]
+    future = ctx.future_terms.get(cid, [])
+    if cid not in ctx.offered_ids:
+        first: Reason = {"code": "no_offering"}
+    elif not future:
+        first = {"code": "no_remaining_offering"}
+    else:
+        first = {"code": "not_selected", "offered_terms": future}
+    reasons: list[Reason] = [first]
     missing = [p for p in prereqs if p not in ctx.placed_term]
     if missing:
         reasons.append({"code": "prereqs_unscheduled", "courses": missing})

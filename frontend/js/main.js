@@ -7,6 +7,7 @@ import { installGestures } from "./gestures.js";
 import { GraphView } from "./graph/view.js";
 import { summaryText } from "./model.js";
 import { Revealer } from "./reveal.js";
+import { hideBanner, renderPinTray, showBanner } from "./status.js";
 
 const ui = {
   canvas: $("#courseCanvas"),
@@ -16,15 +17,18 @@ const ui = {
   hint: $("#phaseHint"),
   count: $("#courseCount"),
   banner: $("#statusBanner"),
+  pinTray: $("#pinTray"),
   viewBtn: $("#viewBtn"),
   graphBtn: $("#graphBtn"),
-  hideUnavailable: $("#hideUnavailable"),
+  hideUnselected: $("#hideUnselected"),
+  showReasons: $("#showReasons"),
 };
 
 const state = {
   data: null,
   phase: Phase.CATEGORIES,
   locked: false,   // true while a transition is settling; gestures are ignored
+  refreshing: false, // a pin change is re-solving
   transition: 0,   // id of the latest transition, so a stale one cannot unlock a newer one
 };
 
@@ -70,16 +74,20 @@ function goTo(next, { force = false } = {}) {
   }
 }
 
-function showError(message) {
-  ui.banner.textContent = message;
-  ui.banner.hidden = false;
-}
-
 function bindControls() {
   ui.graphBtn.addEventListener("click", () => goTo(Phase.GRAPH));
   ui.viewBtn.addEventListener("click", () => goTo(state.phase === Phase.TERMS ? Phase.CATEGORIES : Phase.TERMS));
-  ui.hideUnavailable.addEventListener("change", (event) => {
-    document.body.classList.toggle("hide-unavailable", event.target.checked);
+  for (const container of [ui.categories, ui.terms]) {
+    container.addEventListener("click", (event) => {
+      const button = event.target.closest(".pin-btn");
+      if (button) togglePin(button.closest(".course-card"));
+    });
+  }
+  ui.hideUnselected.addEventListener("change", (event) => {
+    document.body.classList.toggle("hide-unselected", event.target.checked);
+  });
+  ui.showReasons.addEventListener("change", (event) => {
+    document.body.classList.toggle("show-reasons", event.target.checked);
   });
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && state.phase === Phase.GRAPH) goTo(Phase.CATEGORIES, { force: true });
@@ -97,18 +105,130 @@ async function init() {
   try {
     state.data = await fetchPlan();
   } catch (error) {
-    showError(error.message);
+    showBanner(ui.banner, { title: "Could not load the plan", headline: error.message });
     return;
   }
+  renderAll();
+}
 
-  const { courses, error } = state.data;
+function renderAll() {
+  const { courses, limits } = state.data;
+  const pins = limits?.pinned_courses ?? {};
   ui.count.textContent = summaryText(state.data);
-  if (error) showError(error);
+  renderStatus();
 
-  renderCategoryView(ui.categories, courses);
-  renderTermView(ui.terms, courses);
+  renderCategoryView(ui.categories, courses, pins);
+  renderTermView(ui.terms, courses, pins);
   revealer.watch(ui.categories.querySelectorAll(".course-card"));
   revealer.watch(ui.terms.querySelectorAll(".course-card"));
+}
+
+// ---- status: banner and pin tray -----------------------------------------------------------
+
+const currentPins = () => ({ ...(state.data?.limits?.pinned_courses ?? {}) });
+
+/** The solver found nothing to schedule and said why. */
+const isFailed = (data) => Boolean(data?.error) && !data.timeline?.length;
+
+/** Pins the returned plan does not keep (the engine may drop one to rescue a plan). */
+function unmetPins(data, pins) {
+  const termOf = new Map(data.courses.map((course) => [course.id, course.term]));
+  return Object.keys(pins).filter((id) => termOf.get(id) !== pins[id]);
+}
+
+function conflictInfo(data) {
+  return data.diagnostics ?? { headline: data.error, items: [], suggestions: [], raw: data.error };
+}
+
+function renderStatus() {
+  const { data } = state;
+  const pins = currentPins();
+  const unmet = new Set(unmetPins(data, pins));
+  renderPinTray(ui.pinTray, pins, {
+    unmet,
+    onUnpin: (id) => {
+      const { [id]: _removed, ...rest } = pins;
+      applyPins(rest);
+    },
+    onClear: () => applyPins({}),
+  });
+
+  if (!data.error) {
+    hideBanner(ui.banner);
+    return;
+  }
+  const info = conflictInfo(data);
+  showBanner(ui.banner, {
+    title: isFailed(data)
+      ? "No plan could be built"
+      : unmet.size ? `The plan does not keep ${[...unmet].join(", ")} as pinned` : "The solver reported a problem",
+    headline: info.headline,
+    items: info.items,
+    hint: info.suggestions?.join(" "),
+    raw: info.raw,
+    actions: Object.keys(pins).length ? [{ label: "Clear all pins", onClick: () => applyPins({}) }] : [],
+  });
+}
+
+// ---- pinning ---------------------------------------------------------------------------------
+// Pins live in the URL (`?pin=CSC14003:3,CSC10008:2`), the same parameter the API reads, so
+// they survive reloads and can be shared. Any change re-solves the plan.
+
+const pinParam = (pins) => Object.entries(pins).map(([id, term]) => `${id}:${term}`).join(",");
+
+function togglePin(card) {
+  const id = card.dataset.id;
+  const pins = currentPins();
+  if (id in pins) delete pins[id];
+  else pins[id] = Number(card.dataset.term);
+  return applyPins(pins, { card, subject: `${id}${id in pins ? ` in term ${pins[id]}` : ""}` });
+}
+
+/**
+ * Re-solve with `next` pins. A newly added pin that the returned plan does not keep (no plan at
+ * all, or the engine dropped it to rescue one) is rejected and the old plan stays on screen, so
+ * a click can never strand the user. Removing pins is always accepted, which lets a link with
+ * several bad pins be cleaned up one at a time.
+ */
+async function applyPins(next, { card = null, subject = "that pin" } = {}) {
+  if (state.refreshing) return;
+  const url = new URL(window.location.href);
+  if (Object.keys(next).length) url.searchParams.set("pin", pinParam(next));
+  else url.searchParams.delete("pin");
+
+  state.refreshing = true;
+  card?.classList.add("pending");
+  try {
+    const data = await fetchPlan(url.search);
+    const before = currentPins();
+    const added = Object.keys(next).filter((id) => before[id] !== next[id]);
+    const broken = unmetPins(data, next).filter((id) => added.includes(id));
+    if (broken.length) {
+      const info = data.error ? conflictInfo(data) : { headline: "The solver left it out of the plan.", items: [], suggestions: [] };
+      showBanner(ui.banner, {
+        title: `Couldn't pin ${subject}: the solver could not keep it`,
+        headline: info.headline,
+        items: info.items,
+        hint: info.suggestions?.join(" "),
+        raw: info.raw,
+        actions: [{ label: "Dismiss", onClick: renderStatus }],
+      });
+      card?.classList.remove("pending");
+      return;
+    }
+    state.data = data;
+    history.replaceState(null, "", url);
+    renderAll();
+  } catch (error) {
+    showBanner(ui.banner, {
+      title: "Could not update the plan",
+      headline: error.message,
+      actions: [{ label: "Dismiss", onClick: renderStatus }],
+    });
+    card?.classList.remove("pending");
+  } finally {
+    state.refreshing = false;
+  }
 }
 
 init();

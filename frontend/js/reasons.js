@@ -1,8 +1,10 @@
 // The API returns structured reasons ({ code, ...params }); wording lives here.
 const FORMATTERS = {
   already_passed: (r) => `Already passed (term ${r.term}), nothing to schedule.`,
-  no_offering: () => "No offering in the course plan, so the solver cannot place it.",
-  not_needed: () => "Not selected: graduation credit requirements are already met without it.",
+  no_offering: () => "Unavailable: the course plan has no offering for it, so the solver cannot place it.",
+  no_remaining_offering: () => "Unavailable: it is only offered in terms that are already over.",
+  not_selected: (r) =>
+    `Not selected: the solver met the graduation requirements without it. Offered in term(s) ${r.offered_terms.join(", ")}; pin it to a term to force it in.`,
   prereqs_unscheduled: (r) => `Its prerequisites are not scheduled: ${r.courses.join(", ")}.`,
   no_prereqs: () => "No prerequisites, so it can be placed in any term it is offered.",
   after_prereq: (r) => `Prerequisite ${r.course} is in term ${r.term}, so this must come after it.`,

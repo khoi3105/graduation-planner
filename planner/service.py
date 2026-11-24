@@ -5,6 +5,7 @@ stamp) and the number of simultaneous CP-SAT solves is capped.
 """
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections import OrderedDict
@@ -17,6 +18,7 @@ from mvp.convert_data import load_curriculum_and_offerings
 from mvp.schema import SolverConfig
 from tests.cases import get_test_case
 
+from .diagnostics import summarize_error
 from .explain import ExplainContext, explain_course
 from .graph import CourseGraph
 from .request import Horizon, PlanRequest, resolve_horizon
@@ -28,6 +30,8 @@ from .sources import (
     file_stamp,
     resolve_curriculum_path,
 )
+
+log = logging.getLogger("planner.service")
 
 # One flag per constraint implemented by constraints_engine; "1" enables it.
 ENABLE_ALL_CONSTRAINTS = "1" * 9
@@ -86,8 +90,10 @@ def solve_plan(request: PlanRequest) -> dict:
 
     with _solve_slots:
         inputs = load_inputs(request, curriculum, major)
-        output, elapsed = run_solver(inputs, request, horizon)
-    payload = serialize_plan(request, horizon, inputs, output, elapsed)
+        config = build_config(inputs, request, horizon)
+        engine_terms = engine_offered_terms(inputs, config, horizon, request)
+        output, elapsed = run_solver(inputs, request, horizon, config)
+    payload = serialize_plan(request, horizon, inputs, output, elapsed, engine_terms)
     _results.put(key, payload)
     return payload
 
@@ -105,14 +111,55 @@ def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInput
     return PlanInputs(groups, courses, all_courses, completed, case_name, cohort, major)
 
 
-def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon):
-    config = SolverConfig(
+def build_config(inputs: PlanInputs, request: PlanRequest, horizon: Horizon) -> SolverConfig:
+    return SolverConfig(
         min_credits_per_term=horizon.min_credits,
         max_credits_per_term=horizon.max_credits,
         max_terms=horizon.terms,
         completed_courses=list(inputs.completed),
         pinned_courses=request.pins,
     )
+
+
+def engine_offered_terms(inputs: PlanInputs, config, horizon: Horizon, request: PlanRequest) -> dict[str, list[int]] | None:
+    """Terms each course can be taken in, read from the engine's own availability matrix.
+
+    The engine validates pins against this matrix (`O[course, term - 1]`), so using it for the
+    UI keeps "offered here" and "can be pinned here" identical. Returns None if the matrix cannot
+    be built, in which case the slot-based estimate in sources.expand_offered_terms is used.
+    """
+    try:
+        from constraints_engine.preprocessor import prepare_academic_data
+    except ImportError:
+        log.warning("constraints_engine.preprocessor not importable; using slot-based offered terms")
+        return None
+
+    base = dict(groups=inputs.groups, courses=inputs.courses, config=config,
+                num_terms=horizon.terms, terms_per_year=horizon.terms_per_year)
+    extras = dict(cohort=inputs.cohort, completed_courses=inputs.completed,
+                  constraint_mask=ENABLE_ALL_CONSTRAINTS, allow_fast_track=request.fast_track)
+    bundle = None
+    for kwargs in ({**base, **extras}, base):  # the second form covers a narrower signature
+        try:
+            bundle = prepare_academic_data(**kwargs)
+            break
+        except TypeError:
+            continue
+        except Exception:  # noqa: BLE001 - never let a diagnostics helper break the plan
+            log.warning("prepare_academic_data failed; using slot-based offered terms", exc_info=True)
+            return None
+    if bundle is None:
+        log.warning("prepare_academic_data signature not recognised; using slot-based offered terms")
+        return None
+
+    availability, index = bundle["O"], bundle["course_to_id"]
+    return {
+        cid: [t + 1 for t in range(horizon.terms) if availability[i][t]]
+        for cid, i in index.items()
+    }
+
+
+def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon, config):
     started = time.perf_counter()
     output = solve_academic_plan(
         groups=inputs.groups,
@@ -129,7 +176,8 @@ def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon):
     return output, time.perf_counter() - started
 
 
-def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, output, elapsed: float) -> dict:
+def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, output, elapsed: float,
+                   engine_terms: dict[str, list[int]] | None = None) -> dict:
     completed = inputs.completed
     course_by_id = {course.id: course for course in inputs.all_courses}
     graph = CourseGraph(course_by_id.values(), completed)
@@ -141,16 +189,25 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
         for scheduled in term.courses:
             placed_term[scheduled.course_id] = term.term
 
+    last_done = inputs.last_done_term
+    offered_ids = frozenset(course.id for course in inputs.courses)
+    def offered(cid, course):
+        terms = (engine_terms.get(cid, []) if engine_terms is not None
+                 else expand_offered_terms(course.terms, horizon.terms, horizon.terms_per_year))
+        return [t for t in terms if t > last_done]
+
+    future_terms = {cid: offered(cid, c) for cid, c in course_by_id.items()}
+
     explain_ctx = ExplainContext(
         graph=graph,
         completed=completed,
         placed_term=placed_term,
         term_credits=term_credits,
-        offered_ids=frozenset(course.id for course in inputs.courses),
+        offered_ids=offered_ids,
+        future_terms=future_terms,
         horizon=horizon,
     )
     critical_length = graph.longest_chain()
-    last_done = inputs.last_done_term
 
     nodes, edges = [], []
     for course in course_by_id.values():
@@ -166,10 +223,8 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
             "group_id": getattr(course.group, "id", "Other"),
             "term": term,
             "passed": passed,
-            "offered_terms": [
-                t for t in expand_offered_terms(course.terms, horizon.terms, horizon.terms_per_year)
-                if t > last_done
-            ],
+            "status": _status(passed, term, cid in offered_ids, future_terms[cid]),
+            "offered_terms": future_terms[cid],
             "es": es,
             "ls": ls,
             "slack": slack,
@@ -201,12 +256,27 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
             "terms_per_year": horizon.terms_per_year,
             "fast_track": request.fast_track,
             "major": inputs.major,
+            "offerings_source": "engine" if engine_terms is not None else "slots",
             "pinned_courses": request.pins,
         },
         "unselected_courses": output.unselected_courses,
         "warnings": warnings,
         "error": output.error_message,
+        "diagnostics": summarize_error(output.error_message),
     }
+
+
+def _status(passed: bool, term, in_plan: bool, future_terms: list[int]) -> str:
+    """passed | scheduled | unselected (could be placed, solver left it out) | unavailable.
+
+    "unavailable" means the plan gives it no term it could still be taken in: no offering at
+    all, or only offerings in terms that are already over.
+    """
+    if passed:
+        return "passed"
+    if term is not None:
+        return "scheduled"
+    return "unselected" if in_plan and future_terms else "unavailable"
 
 
 def _schedule_window(graph: CourseGraph, cid: str, completed: dict[str, int], critical_length: int):

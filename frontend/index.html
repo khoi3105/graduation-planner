@@ -6,12 +6,19 @@
   <title>CP-SAT Course Planner</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body data-phase="categories" class="hide-unavailable">
-  <label class="unavailable-toggle" for="hideUnavailable" title="Hide the grey (unavailable) courses in the scheduled view">
-    <input type="checkbox" id="hideUnavailable" checked>
-    <span class="switch" aria-hidden="true"></span>
-    <span>Hide unavailable</span>
-  </label>
+<body data-phase="categories" class="hide-unselected">
+  <div class="toggle-bar">
+    <label class="toggle" for="hideUnselected" title="Hide courses the solver left out of the plan (they can still be pinned into a term)">
+      <input type="checkbox" id="hideUnselected" checked>
+      <span class="switch" aria-hidden="true"></span>
+      <span>Hide not selected</span>
+    </label>
+    <label class="toggle" for="showReasons" title="Replace the credits box with why each course is placed where it is">
+      <input type="checkbox" id="showReasons">
+      <span class="switch" aria-hidden="true"></span>
+      <span>Show reasoning</span>
+    </label>
+  </div>
   <main>
     <div class="canvas-heading">
       <span id="courseCount">0 courses</span>
@@ -25,6 +32,7 @@
       </span>
     </div>
     <div id="statusBanner" class="status-banner" role="alert" hidden></div>
+    <div id="pinTray" class="pin-tray" role="group" aria-label="Pinned courses" hidden></div>
     <div class="course-canvas" id="courseCanvas">
       <div id="categoryGroups"></div>
       <div id="termGroups"></div>
@@ -34,7 +42,8 @@
       <strong>Course status</strong>
       <span><i class="status-swatch passed"></i>Passed</span>
       <span><i class="status-swatch scheduled"></i>Scheduled</span>
-      <span><i class="status-swatch unavailable"></i>Unavailable</span>
+      <span><i class="status-swatch unselected"></i>Not selected</span>
+      <span title="No offering in the plan, or only in terms already over"><i class="status-swatch unavailable"></i>Unavailable</span>
       <span><i class="status-swatch critical"></i>Critical path</span>
     </aside>
   </main>
