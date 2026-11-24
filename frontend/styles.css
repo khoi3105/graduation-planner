@@ -345,6 +345,229 @@ body[data-phase="graph"] .pill-btn { display: none; }
   border-color: var(--blue);
 }
 
+/* ---- add course card (Option A) ---------------------------------------------------------- */
+
+.course-card.add-course-card {
+  border: 2px dashed #b9c7e2;
+  background: rgba(240, 244, 255, 0.4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  min-height: 160px;
+  padding: 18px 14px;
+  border-radius: 12px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: none;
+}
+.course-card.add-course-card:hover,
+.course-card.add-course-card:focus-visible {
+  border-color: var(--blue);
+  background: rgba(49, 87, 213, 0.08);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(49, 87, 213, 0.12);
+  outline: none;
+}
+.add-course-icon-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(49, 87, 213, 0.1);
+  display: grid;
+  place-items: center;
+  margin-bottom: 10px;
+  transition: all 0.2s;
+}
+.course-card.add-course-card:hover .add-course-icon-wrap {
+  background: var(--blue);
+}
+.add-course-plus {
+  font-size: 22px;
+  font-weight: bold;
+  line-height: 1;
+  color: var(--blue);
+  transition: color 0.2s;
+}
+.course-card.add-course-card:hover .add-course-plus {
+  color: #fff;
+}
+.add-course-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--blue);
+  margin: 0 0 4px;
+}
+.add-course-desc {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 0;
+}
+
+/* ---- add course modal -------------------------------------------------------------------- */
+
+.add-course-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  animation: modalFadeIn 0.15s ease-out;
+}
+.add-course-modal {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 580px;
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modalSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes modalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes modalSlideUp {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  background: #f8fafc;
+}
+.modal-title-group h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.modal-subtitle {
+  font-size: 12px;
+  color: var(--muted);
+}
+.modal-close-btn {
+  background: transparent;
+  border: none;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.modal-close-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--ink);
+}
+.modal-search-wrapper {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.modal-search-input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--ink);
+  outline: none;
+  box-sizing: border-box;
+  transition: all 0.15s;
+}
+.modal-search-input:focus {
+  border-color: var(--blue);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(49, 87, 213, 0.12);
+}
+.modal-course-list {
+  padding: 12px 16px;
+  overflow-y: auto;
+  max-height: 52vh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.modal-course-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.modal-course-item:hover {
+  border-color: var(--blue);
+  background: rgba(49, 87, 213, 0.04);
+  transform: translateX(2px);
+}
+.modal-course-item .item-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.modal-course-item .item-code {
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--blue);
+}
+.modal-course-item .item-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.modal-course-item .item-group {
+  font-size: 11px;
+  color: var(--muted);
+}
+.modal-course-item .item-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.modal-course-item .item-credits {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.modal-course-item .item-add-btn {
+  background: var(--blue);
+  color: #fff;
+  border: none;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.modal-course-item:hover .item-add-btn {
+  opacity: 0.9;
+}
+.modal-empty-hint {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 /* ---- status legend ----------------------------------------------------------------------- */
 
 .course-status-guide {
