@@ -16,7 +16,7 @@ const PIN_ICON =
   '<path d="M9.8 1.4 14.6 6.2l-1.2.5-2.3 2.3.3 3.4-.9.9L7 10.2l-3.9 3.9-.9-.9L6.1 9.3 2.7 5.9l.9-.9 3.4.3 2.3-2.3z"/></svg>';
 
 function createPinButton(course, term, pinned) {
-  const label = pinned ? `Unpin ${course.id}` : `Pin ${course.id} to term ${term}`;
+  const label = pinned ? `Unpin ${course.id}` : `Pin ${course.id}${term ? ` to term ${term}` : ""}`;
   const button = el("button", { class: "pin-btn", attrs: { type: "button", "aria-pressed": String(pinned), "aria-label": label, title: label } });
   button.innerHTML = PIN_ICON; // static markup, no data interpolated
   return button;
@@ -26,16 +26,18 @@ function createPinButton(course, term, pinned) {
  * `term` is the term this card stands for: the course's own term, or the band it sits in
  * for a not-selected course (pinning there asks the solver to take it in that term).
  * `pinned` is true when the solver was told to keep the course in that term.
+ * `showPin` controls whether the pin button/badge should be rendered.
  */
-export function createCard(course, { term = course.term, pinned = false } = {}) {
+export function createCard(course, { term = course.term, pinned = false, showPin = true } = {}) {
   const status = statusOf(course);
-  const pinnable = term && (status === "scheduled" || status === "unselected");
+  const pinnable = showPin && status !== "passed" && status !== "unavailable";
   const tooltip = formatReasons(course.reasons).join("\n");
+  const offered = (course.offered_terms || []).join(",");
   return el(
     "article",
     {
       class: ["course-card", status, course.critical && "critical", pinned && "pinned"],
-      dataset: { id: course.id, term: term || "" },
+      dataset: { id: course.id, term: term || course.term || "", offered },
       attrs: tooltip ? { title: tooltip } : {},
     },
     [
@@ -51,8 +53,12 @@ export function createCard(course, { term = course.term, pinned = false } = {}) 
 export function renderCategoryView(container, courses, pins = {}) {
   const bands = [...groupByCategory(courses)].map(([groupId, items]) => {
     const { section, grid } = createBand(shortCategory(groupId), { group: groupId });
-    // not-selected courses have no single term here; they are pinned from the term view
-    grid.append(...items.map((course) => createCard(course, { pinned: pins[course.id] === course.term, term: statusOf(course) === "unselected" ? null : course.term })));
+    // In category view, pinning is enabled for all unpassed courses!
+    grid.append(...items.map((course) => {
+      const isPinned = course.id in pins;
+      const term = isPinned ? pins[course.id] : (course.term || null);
+      return createCard(course, { pinned: isPinned, term, showPin: true });
+    }));
     return section;
   });
   container.replaceChildren(...bands);
@@ -66,7 +72,9 @@ export function renderTermView(container, courses, pins = {}) {
     return section;
   });
   for (const { course, term } of termPlacements(courses, new Set(grids.keys()))) {
-    grids.get(term).append(createCard(course, { term, pinned: pins[course.id] === term }));
+    const isPinned = pins[course.id] === term;
+    // In term view, ONLY show pin badge if this course is currently pinned by user
+    grids.get(term).append(createCard(course, { term, pinned: isPinned, showPin: isPinned }));
   }
   container.replaceChildren(...bands);
 }
