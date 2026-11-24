@@ -267,6 +267,8 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
             "major": inputs.major,
             "offerings_source": "engine" if engine_terms is not None else "slots",
             "pinned_courses": request.pins,
+            "excluded_courses": request.excluded_courses,
+            "term_excluded_courses": request.term_excluded_courses,
         },
         "unselected_courses": output.unselected_courses,
         "warnings": warnings,

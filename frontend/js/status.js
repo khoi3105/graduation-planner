@@ -61,3 +61,31 @@ export function renderPinTray(tray, pins, { unmet = new Set(), onUnpin, onClear 
   }
   tray.replaceChildren(...children);
 }
+
+/** One removable chip per excluded course (global or term). */
+export function renderExcludeTray(tray, excludes = [], { onUnexclude, onClear }) {
+  if (!tray) return;
+  tray.hidden = excludes.length === 0;
+  if (!excludes.length) {
+    tray.replaceChildren();
+    return;
+  }
+  const chips = excludes.map((token) => {
+    const isTerm = token.includes(":");
+    const [id, term] = isTerm ? token.split(":") : [token, null];
+    const label = isTerm ? `${id} · Kỳ ${term}` : `${id} · Toàn khóa`;
+    const remove = el("button", {
+      attrs: { type: "button", "aria-label": `Bỏ cấm ${id}`, title: `Bỏ cấm ${id}` },
+      text: "×",
+    });
+    remove.addEventListener("click", () => onUnexclude(token));
+    return el("span", { class: "pin-chip" }, [label, remove]);
+  });
+  const children = [el("span", { class: "pin-tray-label", text: "Excluded" }), ...chips];
+  if (excludes.length > 1) {
+    const clear = el("button", { class: "pin-clear", attrs: { type: "button" }, text: "Clear all" });
+    clear.addEventListener("click", onClear);
+    children.push(clear);
+  }
+  tray.replaceChildren(...children);
+}

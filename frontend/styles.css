@@ -119,6 +119,31 @@ main {
   font-size: 12px;
   font-weight: 800;
 }
+.trays-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 12px;
+}
+.trays-wrapper .pin-tray {
+  margin: 0;
+}
+.exclude-tray .pin-chip {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #dc2626;
+}
+.exclude-tray .pin-tray-label {
+  color: #dc2626;
+}
+.exclude-tray .pin-clear {
+  color: #dc2626;
+}
+.exclude-tray .pin-chip button:hover {
+  background: #dc2626;
+  color: #fff;
+}
 .pin-tray-label { color: var(--muted); letter-spacing: 1px; text-transform: uppercase; font-size: 11px; }
 .pin-chip {
   display: inline-flex;
@@ -293,6 +318,51 @@ body[data-phase="graph"] .pill-btn { display: none; }
 .course-card.pinned { border-color: var(--blue); }
 .course-card.pending { opacity: .6; pointer-events: none; }
 @media (hover: none) { .pin-btn { opacity: 1; } } /* no hover on touch screens */
+
+/* ---- exclude button ---------------------------------------------------------------------- */
+
+.exclude-btn {
+  position: absolute;
+  top: 12px;
+  right: 44px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s, color .15s, border-color .15s, background-color .15s;
+}
+.course-card:hover .exclude-btn,
+.exclude-btn:focus-visible,
+.exclude-btn.active {
+  opacity: 1;
+}
+.exclude-btn:hover {
+  color: #ef4444;
+  border-color: #ef4444;
+  background: #fef2f2;
+}
+.exclude-btn.active {
+  color: #fff;
+  background: #ef4444;
+  border-color: #ef4444;
+}
+.course-card.excluded {
+  opacity: 0.55;
+  border-color: #fca5a5;
+  background: #fffafa;
+}
+.course-card.excluded h3 {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+@media (hover: none) { .exclude-btn { opacity: 1; } }
 
 /* ---- term picker popover ----------------------------------------------------------------- */
 
