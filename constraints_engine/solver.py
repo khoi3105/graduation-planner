@@ -235,6 +235,45 @@ def _apply_pinned_courses(
     return applied
 
 
+def _apply_course_selection_preferences(
+    model: cp_model.CpModel,
+    x: Dict[Tuple[int, int], cp_model.IntVar],
+    y: Dict[int, cp_model.IntVar],
+    data: Dict[str, Any],
+) -> List[str]:
+    """
+    Áp dụng tùy chọn chọn môn / xóa môn của sinh viên:
+      - excluded_courses (Xóa môn): y[i] = 0 và x[i, t] = 0 với mọi t.
+      - included_courses (Chọn môn tự do kỳ): y[i] = 1.
+    """
+    course_to_id = data["course_to_id"]
+    Ns = data["Ns"]
+    pinned = set((data.get("pinned_courses") or {}).keys())
+    excluded = set(data.get("excluded_courses") or [])
+    included = set(data.get("included_courses") or [])
+
+    # Nếu môn đã được ghim thì ưu tiên ghim, loại khỏi excluded và included
+    excluded = excluded - pinned - included
+    included = included - pinned
+
+    applied: List[str] = []
+    for course_id in sorted(excluded):
+        i = course_to_id.get(course_id)
+        if i is not None:
+            model.Add(y[i] == 0)
+            for t in range(Ns):
+                model.Add(x[i, t] == 0)
+            applied.append(f"EXCLUDE: {course_id} (y=0)")
+
+    for course_id in sorted(included):
+        i = course_to_id.get(course_id)
+        if i is not None:
+            model.Add(y[i] == 1)
+            applied.append(f"INCLUDE: {course_id} (y=1, kỳ tự do)")
+
+    return applied
+
+
 def build_cpsat_academic_model(
     data: Dict[str, Any],
     constraint_mask: Union[int, str, ConstraintBit] = ConstraintBit.ALL_STRICT,
@@ -275,6 +314,8 @@ def build_cpsat_academic_model(
 
     # 2b. Môn sinh viên ghim (Nhiệm vụ 2): ép cứng x[i, t] = 1, y[i] = 1
     applied_rules.extend(_apply_pinned_courses(model, x, y, data))
+    # 2c. Tùy chọn môn học của sinh viên (exclude: y=0; include: y=1)
+    applied_rules.extend(_apply_course_selection_preferences(model, x, y, data))
 
     # 2c. Thay môn tự chọn A -> B (feature-gated; không đổi bit/preset; mặc định TẮT)
     if data.get("replacement"):
@@ -349,7 +390,7 @@ def solve_academic_plan(
     run_pre_check = auto_fallback if pre_check is None else pre_check
     if run_pre_check:
         pre_report = layer.pre_check(bundle, constraint_mask)
-    elif bundle.get("pinned_courses"):
+    elif bundle.get("pinned_courses") or bundle.get("excluded_courses") or bundle.get("included_courses"):
         pre_report = layer.pins_only_check(bundle)
     else:
         pre_report = None

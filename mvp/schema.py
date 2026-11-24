@@ -69,6 +69,10 @@ class SolverConfig:
     # Môn sinh viên tự ghim vào học kỳ cụ thể (Nhiệm vụ 2): {mã_môn: kỳ (đánh số từ 1)}.
     # Ví dụ: {"CSC14003": 3} -> ghim môn Cơ sở AI vào Kỳ 3.
     pinned_courses: Dict[str, int] = field(default_factory=dict)
+    # Môn sinh viên loại trừ (không muốn học): [mã_môn] -> ép y[i] = 0
+    excluded_courses: List[str] = field(default_factory=list)
+    # Môn sinh viên bắt buộc chọn (muốn học nhưng không ép kỳ): [mã_môn] -> ép y[i] = 1
+    included_courses: List[str] = field(default_factory=list)
 
 
 # --- ĐẦU RA TỪ CỤM 2 CHO CỤM 3 ---
