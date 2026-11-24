@@ -5,7 +5,7 @@ import { Phase, PHASE_HINTS, REDUCED_MOTION } from "./config.js";
 import { $ } from "./dom.js";
 import { installGestures } from "./gestures.js";
 import { GraphView } from "./graph/view.js";
-import { getValidPinTerms, summaryText } from "./model.js";
+import { getEligibleCoursesForTerm, getValidPinTerms, shortCategory, summaryText } from "./model.js";
 import { Revealer } from "./reveal.js";
 import { hideBanner, renderPinTray, showBanner } from "./status.js";
 
@@ -83,6 +83,23 @@ function bindControls() {
       if (button) togglePin(button.closest(".course-card"));
     });
   }
+  ui.terms.addEventListener("click", (event) => {
+    const addCard = event.target.closest(".add-course-card");
+    if (addCard) {
+      const term = Number(addCard.dataset.term);
+      if (term > 0) openAddCourseModal(term);
+    }
+  });
+  ui.terms.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      const addCard = event.target.closest(".add-course-card");
+      if (addCard) {
+        event.preventDefault();
+        const term = Number(addCard.dataset.term);
+        if (term > 0) openAddCourseModal(term);
+      }
+    }
+  });
   // The checkbox is the single source of truth: body classes are always derived from it.
   const bindToggle = (input, className) => {
     const sync = () => document.body.classList.toggle(className, input.checked);
@@ -183,6 +200,101 @@ function renderStatus() {
 // they survive reloads and can be shared. Any change re-solves the plan.
 
 const pinParam = (pins) => Object.entries(pins).map(([id, term]) => `${id}:${term}`).join(",");
+
+function openAddCourseModal(term) {
+  document.querySelectorAll(".add-course-modal-backdrop").forEach((el) => el.remove());
+  const eligible = getEligibleCoursesForTerm(term, state.data);
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "add-course-modal-backdrop";
+
+  const modal = document.createElement("div");
+  modal.className = "add-course-modal";
+
+  const header = document.createElement("div");
+  header.className = "modal-header";
+  header.innerHTML = `
+    <div class="modal-title-group">
+      <h3>Thêm môn vào Kỳ ${term}</h3>
+      <span class="modal-subtitle">${eligible.length} môn hợp lệ thỏa môn tiên quyết và lịch mở lớp</span>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Đóng">&times;</button>
+  `;
+
+  const searchWrap = document.createElement("div");
+  searchWrap.className = "modal-search-wrapper";
+  searchWrap.innerHTML = `
+    <input type="text" class="modal-search-input" placeholder="Tìm kiếm theo mã môn hoặc tên môn..." autocomplete="off">
+  `;
+
+  const listContainer = document.createElement("div");
+  listContainer.className = "modal-course-list";
+
+  function renderList(filter = "") {
+    listContainer.innerHTML = "";
+    const q = filter.trim().toLowerCase();
+    const matched = eligible.filter(
+      (c) => !q || c.id.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)
+    );
+
+    if (matched.length === 0) {
+      listContainer.innerHTML = `
+        <div class="modal-empty-hint">
+          ${eligible.length === 0 ? "Không có môn học nào có thể thêm vào kỳ này." : "Không tìm thấy môn học phù hợp với từ khóa."}
+        </div>
+      `;
+      return;
+    }
+
+    matched.forEach((course) => {
+      const item = document.createElement("div");
+      item.className = "modal-course-item";
+      item.dataset.id = course.id;
+      item.innerHTML = `
+        <div class="item-left">
+          <span class="item-code">${course.id}</span>
+          <span class="item-name">${course.name}</span>
+          <span class="item-group">${shortCategory(course.group_id)}</span>
+        </div>
+        <div class="item-right">
+          <span class="item-credits">${course.credits} TC</span>
+          <button type="button" class="item-add-btn">＋ Thêm</button>
+        </div>
+      `;
+      item.addEventListener("click", () => {
+        backdrop.remove();
+        togglePin({ dataset: { id: course.id } }, term);
+      });
+      listContainer.appendChild(item);
+    });
+  }
+
+  renderList();
+
+  const searchInput = searchWrap.querySelector(".modal-search-input");
+  searchInput.addEventListener("input", (e) => renderList(e.target.value));
+
+  modal.appendChild(header);
+  modal.appendChild(searchWrap);
+  modal.appendChild(listContainer);
+  backdrop.appendChild(modal);
+  document.body.appendChild(backdrop);
+
+  setTimeout(() => searchInput.focus(), 50);
+
+  const close = () => {
+    backdrop.remove();
+    document.removeEventListener("keydown", keyHandler);
+  };
+  const keyHandler = (e) => {
+    if (e.key === "Escape") close();
+  };
+  document.addEventListener("keydown", keyHandler);
+  header.querySelector(".modal-close-btn").addEventListener("click", close);
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) close();
+  });
+}
 
 function showTermPicker(card, offeredTerms, currentTerm = null) {
   document.querySelectorAll(".term-picker-popover").forEach((p) => p.remove());
