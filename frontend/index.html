@@ -6,15 +6,15 @@
   <title>CP-SAT Course Planner</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body data-phase="categories" class="hide-unselected">
+<body data-phase="categories">
   <div class="toggle-bar">
     <label class="toggle" for="hideUnselected" title="Hide courses the solver left out of the plan (they can still be pinned into a term)">
-      <input type="checkbox" id="hideUnselected" checked>
+      <input type="checkbox" id="hideUnselected" autocomplete="off" checked>
       <span class="switch" aria-hidden="true"></span>
       <span>Hide not selected</span>
     </label>
     <label class="toggle" for="showReasons" title="Replace the credits box with why each course is placed where it is">
-      <input type="checkbox" id="showReasons">
+      <input type="checkbox" id="showReasons" autocomplete="off">
       <span class="switch" aria-hidden="true"></span>
       <span>Show reasoning</span>
     </label>
