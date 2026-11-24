@@ -5,7 +5,7 @@ import { Phase, PHASE_HINTS, REDUCED_MOTION } from "./config.js";
 import { $ } from "./dom.js";
 import { installGestures } from "./gestures.js";
 import { GraphView } from "./graph/view.js";
-import { summaryText } from "./model.js";
+import { getValidPinTerms, summaryText } from "./model.js";
 import { Revealer } from "./reveal.js";
 import { hideBanner, renderPinTray, showBanner } from "./status.js";
 
@@ -184,12 +184,77 @@ function renderStatus() {
 
 const pinParam = (pins) => Object.entries(pins).map(([id, term]) => `${id}:${term}`).join(",");
 
-function togglePin(card) {
+function showTermPicker(card, offeredTerms, currentTerm = null) {
+  document.querySelectorAll(".term-picker-popover").forEach((p) => p.remove());
+
+  const popover = document.createElement("div");
+  popover.className = "term-picker-popover";
+  popover.innerHTML = '<div class="term-picker-title">Ghim vào kỳ:</div>';
+
+  const optionsContainer = document.createElement("div");
+  optionsContainer.className = "term-picker-options";
+
+  offeredTerms.forEach((term) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "term-picker-btn";
+    if (term === currentTerm) {
+      btn.classList.add("current");
+      btn.textContent = `Kỳ ${term} (hiện tại)`;
+    } else {
+      btn.textContent = `Kỳ ${term}`;
+    }
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      popover.remove();
+      togglePin(card, term);
+    });
+    optionsContainer.appendChild(btn);
+  });
+
+  popover.appendChild(optionsContainer);
+  card.appendChild(popover);
+
+  const closeHandler = (e) => {
+    if (!popover.contains(e.target)) {
+      popover.remove();
+      document.removeEventListener("click", closeHandler);
+    }
+  };
+  setTimeout(() => document.addEventListener("click", closeHandler), 10);
+}
+
+function togglePin(card, targetTerm = null) {
   const id = card.dataset.id;
   const pins = currentPins();
-  if (id in pins) delete pins[id];
-  else pins[id] = Number(card.dataset.term);
-  return applyPins(pins, { card, subject: `${id}${id in pins ? ` in term ${pins[id]}` : ""}` });
+  if (id in pins) {
+    delete pins[id];
+    return applyPins(pins, { card, subject: id });
+  }
+
+  if (targetTerm !== null) {
+    pins[id] = Number(targetTerm);
+    return applyPins(pins, { card, subject: `${id} in term ${pins[id]}` });
+  }
+
+  const validTerms = getValidPinTerms(id, state.data);
+  const currentTerm = Number(card.dataset.term) || null;
+
+  if (validTerms.length === 0) {
+    if (currentTerm > 0) {
+      pins[id] = currentTerm;
+      return applyPins(pins, { card, subject: `${id} in term ${pins[id]}` });
+    }
+    alert("Không tìm thấy kỳ mở lớp hợp lệ thỏa điều kiện tiên quyết cho môn này.");
+    return;
+  }
+
+  if (validTerms.length === 1) {
+    pins[id] = validTerms[0];
+    return applyPins(pins, { card, subject: `${id} in term ${pins[id]}` });
+  }
+
+  showTermPicker(card, validTerms, currentTerm);
 }
 
 /**
