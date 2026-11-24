@@ -15,10 +15,24 @@ const PIN_ICON =
   '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">' +
   '<path d="M9.8 1.4 14.6 6.2l-1.2.5-2.3 2.3.3 3.4-.9.9L7 10.2l-3.9 3.9-.9-.9L6.1 9.3 2.7 5.9l.9-.9 3.4.3 2.3-2.3z"/></svg>';
 
+const EXCLUDE_ICON =
+  '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+  '<path d="M3 3l10 10M13 3L3 13"/></svg>';
+
 function createPinButton(course, term, pinned) {
   const label = pinned ? `Unpin ${course.id}` : `Pin ${course.id}${term ? ` to term ${term}` : ""}`;
   const button = el("button", { class: "pin-btn", attrs: { type: "button", "aria-pressed": String(pinned), "aria-label": label, title: label } });
   button.innerHTML = PIN_ICON; // static markup, no data interpolated
+  return button;
+}
+
+function createExcludeButton(course, term, excluded) {
+  const label = excluded ? `Bỏ cấm ${course.id}` : `Bỏ ${course.id}${term ? ` ở kỳ ${term}` : " khỏi CTĐT"}`;
+  const button = el("button", {
+    class: ["exclude-btn", excluded && "active"],
+    attrs: { type: "button", "aria-pressed": String(excluded), "aria-label": label, title: label },
+  });
+  button.innerHTML = EXCLUDE_ICON;
   return button;
 }
 
@@ -27,20 +41,26 @@ function createPinButton(course, term, pinned) {
  * for a not-selected course (pinning there asks the solver to take it in that term).
  * `pinned` is true when the solver was told to keep the course in that term.
  * `showPin` controls whether the pin button/badge should be rendered.
+ * `excluded` is true if the course is excluded in this term or globally.
  */
-export function createCard(course, { term = course.term, pinned = false, showPin = true } = {}) {
+export function createCard(
+  course,
+  { term = course.term, pinned = false, showPin = true, excluded = false, showExclude = true } = {},
+) {
   const status = statusOf(course);
   const pinnable = showPin && status !== "passed" && status !== "unavailable";
+  const excludable = showExclude && status !== "passed";
   const tooltip = formatReasons(course.reasons).join("\n");
   const offered = (course.offered_terms || []).join(",");
   return el(
     "article",
     {
-      class: ["course-card", status, course.critical && "critical", pinned && "pinned"],
+      class: ["course-card", status, course.critical && "critical", pinned && "pinned", excluded && "excluded"],
       dataset: { id: course.id, term: term || course.term || "", offered },
       attrs: tooltip ? { title: tooltip } : {},
     },
     [
+      ...(excludable ? [createExcludeButton(course, term, excluded)] : []),
       ...(pinnable ? [createPinButton(course, term, pinned)] : []),
       el("span", { class: "code", text: course.id }),
       el("h3", { text: course.name }),
@@ -50,14 +70,16 @@ export function createCard(course, { term = course.term, pinned = false, showPin
   );
 }
 
-export function renderCategoryView(container, courses, pins = {}) {
+export function renderCategoryView(container, courses, pins = {}, excludes = []) {
+  const excludeSet = new Set(excludes);
   const bands = [...groupByCategory(courses)].map(([groupId, items]) => {
     const { section, grid } = createBand(shortCategory(groupId), { group: groupId });
-    // In category view, pinning is enabled for all unpassed courses!
+    // In category view, pinning and excluding is enabled for all unpassed courses!
     grid.append(...items.map((course) => {
       const isPinned = course.id in pins;
       const term = isPinned ? pins[course.id] : (course.term || null);
-      return createCard(course, { pinned: isPinned, term, showPin: true });
+      const isExcluded = excludeSet.has(course.id);
+      return createCard(course, { pinned: isPinned, term, showPin: true, excluded: isExcluded, showExclude: true });
     }));
     return section;
   });
@@ -80,7 +102,8 @@ export function createAddCourseCard(term) {
   );
 }
 
-export function renderTermView(container, courses, pins = {}) {
+export function renderTermView(container, courses, pins = {}, excludes = []) {
+  const excludeSet = new Set(excludes);
   const grids = new Map();
   const maxPassedTerm = Math.max(...courses.filter((c) => c.passed).map((c) => c.term || 0), 0);
   const bands = usedTerms(courses).map((term) => {
@@ -90,8 +113,9 @@ export function renderTermView(container, courses, pins = {}) {
   });
   for (const { course, term } of termPlacements(courses, new Set(grids.keys()))) {
     const isPinned = pins[course.id] === term;
+    const isExcluded = excludeSet.has(`${course.id}:${term}`);
     // In term view, ONLY show pin badge if this course is currently pinned by user
-    grids.get(term).append(createCard(course, { term, pinned: isPinned, showPin: isPinned }));
+    grids.get(term).append(createCard(course, { term, pinned: isPinned, showPin: isPinned, excluded: isExcluded, showExclude: true }));
   }
   for (const [term, grid] of grids.entries()) {
     if (term > maxPassedTerm) {

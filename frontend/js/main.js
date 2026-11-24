@@ -7,7 +7,7 @@ import { installGestures } from "./gestures.js";
 import { GraphView } from "./graph/view.js";
 import { getEligibleCoursesForTerm, getValidPinTerms, shortCategory, summaryText } from "./model.js";
 import { Revealer } from "./reveal.js";
-import { hideBanner, renderPinTray, showBanner } from "./status.js";
+import { hideBanner, renderExcludeTray, renderPinTray, showBanner } from "./status.js";
 
 const ui = {
   canvas: $("#courseCanvas"),
@@ -18,6 +18,7 @@ const ui = {
   count: $("#courseCount"),
   banner: $("#statusBanner"),
   pinTray: $("#pinTray"),
+  excludeTray: $("#excludeTray"),
   viewBtn: $("#viewBtn"),
   graphBtn: $("#graphBtn"),
   hideUnselected: $("#hideUnselected"),
@@ -79,8 +80,16 @@ function bindControls() {
   ui.viewBtn.addEventListener("click", () => goTo(state.phase === Phase.TERMS ? Phase.CATEGORIES : Phase.TERMS));
   for (const container of [ui.categories, ui.terms]) {
     container.addEventListener("click", (event) => {
-      const button = event.target.closest(".pin-btn");
-      if (button) togglePin(button.closest(".course-card"));
+      const pinBtn = event.target.closest(".pin-btn");
+      if (pinBtn) {
+        togglePin(pinBtn.closest(".course-card"));
+        return;
+      }
+      const excludeBtn = event.target.closest(".exclude-btn");
+      if (excludeBtn) {
+        toggleExclude(excludeBtn.closest(".course-card"));
+        return;
+      }
     });
   }
   document.addEventListener("click", (event) => {
@@ -139,18 +148,39 @@ async function init() {
 function renderAll() {
   const { courses, limits } = state.data;
   const pins = limits?.pinned_courses ?? {};
+  const excludes = currentExcludes();
   ui.count.textContent = summaryText(state.data);
   renderStatus();
 
-  renderCategoryView(ui.categories, courses, pins);
-  renderTermView(ui.terms, courses, pins);
+  renderCategoryView(ui.categories, courses, pins, excludes);
+  renderTermView(ui.terms, courses, pins, excludes);
   revealer.watch(ui.categories.querySelectorAll(".course-card"));
   revealer.watch(ui.terms.querySelectorAll(".course-card"));
 }
 
-// ---- status: banner and pin tray -----------------------------------------------------------
+// ---- status: banner, pin tray, and exclude tray --------------------------------------------
 
 const currentPins = () => ({ ...(state.data?.limits?.pinned_courses ?? {}) });
+
+function currentExcludes() {
+  const limits = state.data?.limits;
+  if (!limits?.excluded_courses && !limits?.term_excluded_courses) {
+    const url = new URL(window.location.href);
+    return (url.searchParams.get("exclude") || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  const globalEx = limits.excluded_courses ?? [];
+  const termExMap = limits.term_excluded_courses ?? {};
+  const tokens = [...globalEx];
+  for (const [id, terms] of Object.entries(termExMap)) {
+    for (const t of terms) {
+      tokens.push(`${id}:${t}`);
+    }
+  }
+  return [...new Set(tokens)];
+}
 
 /** The solver found nothing to schedule and said why. */
 const isFailed = (data) => Boolean(data?.error) && !data.timeline?.length;
@@ -168,14 +198,21 @@ function conflictInfo(data) {
 function renderStatus() {
   const { data } = state;
   const pins = currentPins();
+  const excludes = currentExcludes();
   const unmet = new Set(unmetPins(data, pins));
   renderPinTray(ui.pinTray, pins, {
     unmet,
     onUnpin: (id) => {
       const { [id]: _removed, ...rest } = pins;
-      applyPins(rest);
+      applyPreferences({ pins: rest });
     },
-    onClear: () => applyPins({}),
+    onClear: () => applyPreferences({ pins: {} }),
+  });
+  renderExcludeTray(ui.excludeTray, excludes, {
+    onUnexclude: (token) => {
+      applyPreferences({ excludes: currentExcludes().filter((t) => t !== token) });
+    },
+    onClear: () => applyPreferences({ excludes: [] }),
   });
 
   if (!data.error) {
@@ -191,7 +228,7 @@ function renderStatus() {
     items: info.items,
     hint: info.suggestions?.join(" "),
     raw: info.raw,
-    actions: Object.keys(pins).length ? [{ label: "Clear all pins", onClick: () => applyPins({}) }] : [],
+    actions: Object.keys(pins).length ? [{ label: "Clear all pins", onClick: () => applyPreferences({ pins: {} }) }] : [],
   });
 }
 
@@ -371,18 +408,56 @@ function togglePin(card, targetTerm = null) {
   showTermPicker(card, validTerms, currentTerm);
 }
 
+function toggleExclude(card) {
+  const id = card.dataset.id;
+  const isTermView = state.phase === Phase.TERMS;
+  const cardTerm = Number(card.dataset.term);
+  const token = isTermView && cardTerm > 0 ? `${id}:${cardTerm}` : id;
+
+  const current = currentExcludes();
+  const pins = currentPins();
+
+  if (current.includes(token)) {
+    // Un-exclude
+    applyPreferences({
+      excludes: current.filter((t) => t !== token),
+      card,
+      subject: `bỏ cấm ${token}`,
+    });
+  } else {
+    // Exclude: remove matching pins if any
+    const nextPins = { ...pins };
+    if (id in nextPins && (!isTermView || nextPins[id] === cardTerm)) {
+      delete nextPins[id];
+    }
+    applyPreferences({
+      pins: nextPins,
+      excludes: [...current, token],
+      card,
+      subject: `bỏ ${token}`,
+    });
+  }
+}
+
 /**
- * Re-solve with `next` pins. A newly added pin that the returned plan does not keep (no plan at
- * all, or the engine dropped it to rescue one) is rejected and the old plan stays on screen, so
- * a click can never strand the user. Removing pins is always accepted, which lets a link with
- * several bad pins be cleaned up one at a time.
+ * Re-solve with `pins` and `excludes`. A newly added pin that the returned plan does not keep
+ * is rejected and the old plan stays on screen.
  */
-async function applyPins(next, { card = null, subject = "that pin" } = {}) {
+async function applyPreferences({
+  pins = currentPins(),
+  excludes = currentExcludes(),
+  card = null,
+  subject = "preference change",
+} = {}) {
   if (state.refreshing) return;
   const isElement = card instanceof Element;
   const url = new URL(window.location.href);
-  if (Object.keys(next).length) url.searchParams.set("pin", pinParam(next));
+
+  if (Object.keys(pins).length) url.searchParams.set("pin", pinParam(pins));
   else url.searchParams.delete("pin");
+
+  if (excludes.length) url.searchParams.set("exclude", excludes.join(","));
+  else url.searchParams.delete("exclude");
 
   state.refreshing = true;
   if (isElement) card.classList.add("pending");
@@ -395,12 +470,12 @@ async function applyPins(next, { card = null, subject = "that pin" } = {}) {
       console.warn(data.error);
     }
     const before = currentPins();
-    const added = Object.keys(next).filter((id) => before[id] !== next[id]);
-    const broken = unmetPins(data, next).filter((id) => added.includes(id));
+    const added = Object.keys(pins).filter((id) => before[id] !== pins[id]);
+    const broken = unmetPins(data, pins).filter((id) => added.includes(id));
     if (broken.length) {
       const info = data.error ? conflictInfo(data) : { headline: "The solver left it out of the plan.", items: [], suggestions: [] };
       showBanner(ui.banner, {
-        title: `Couldn't pin ${subject}: the solver could not keep it`,
+        title: `Couldn't apply ${subject}: the solver could not keep it`,
         headline: info.headline,
         items: info.items,
         hint: info.suggestions?.join(" "),
@@ -422,6 +497,10 @@ async function applyPins(next, { card = null, subject = "that pin" } = {}) {
     if (isElement) card.classList.remove("pending");
     state.refreshing = false;
   }
+}
+
+function applyPins(next, opts = {}) {
+  return applyPreferences({ pins: next, ...opts });
 }
 
 init();
