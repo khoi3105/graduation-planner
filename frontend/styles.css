@@ -294,6 +294,57 @@ body[data-phase="graph"] .pill-btn { display: none; }
 .course-card.pending { opacity: .6; pointer-events: none; }
 @media (hover: none) { .pin-btn { opacity: 1; } } /* no hover on touch screens */
 
+/* ---- term picker popover ----------------------------------------------------------------- */
+
+.term-picker-popover {
+  position: absolute;
+  top: 44px;
+  right: 12px;
+  z-index: 100;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 120px;
+}
+.term-picker-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.term-picker-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.term-picker-btn {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.term-picker-btn.current {
+  background: #eef2ff;
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.term-picker-btn:hover {
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+}
+
 /* ---- status legend ----------------------------------------------------------------------- */
 
 .course-status-guide {

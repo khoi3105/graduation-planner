@@ -67,3 +67,28 @@ export function summaryText(data) {
   if (data.limits?.fast_track) meta.push("Fast-track");
   return `${data.courses.length} courses` + (meta.length ? ` · ${meta.join(" | ")}` : "");
 }
+
+/**
+ * Calculate valid terms for pinning a course based on school offerings and prerequisite completion.
+ */
+export function getValidPinTerms(courseId, data) {
+  if (!data?.courses) return [];
+  const course = data.courses.find((c) => c.id === courseId);
+  if (!course || !course.offered_terms?.length) return [];
+
+  const courseMap = new Map(data.courses.map((c) => [c.id, c]));
+  const prereqIds = (data.edges || [])
+    .filter((e) => e.target === courseId)
+    .map((e) => e.source);
+
+  let minTerm = course.es || 1;
+  for (const pid of prereqIds) {
+    const prereq = courseMap.get(pid);
+    if (!prereq) continue;
+    if (prereq.passed || prereq.term) {
+      minTerm = Math.max(minTerm, (prereq.term || 0) + 1);
+    }
+  }
+
+  return course.offered_terms.filter((term) => term >= minTerm);
+}
