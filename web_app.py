@@ -147,8 +147,8 @@ def parse_course_list(raw_input: Any) -> list[str]:
     """
     Phân giải danh sách mã môn từ query URL (ngăn cách bởi dấu phẩy, chấm phẩy hoặc lặp param).
     Ví dụ:
-      ?exclude=CSC15003,CSC14118
-      ?exclude=CSC15003&exclude=CSC14118
+      ?include=CSC15003,CSC14118
+      ?include=CSC15003&include=CSC14118
     """
     courses: list[str] = []
     if isinstance(raw_input, str):
@@ -159,6 +159,52 @@ def parse_course_list(raw_input: Any) -> list[str]:
             if c and c not in courses:
                 courses.append(c)
     return courses
+
+
+def parse_excluded_courses(raw_input: Any) -> tuple[list[str], dict[str, list[int]]]:
+    """
+    Phân giải danh sách mã môn loại trừ từ query URL (ngăn cách bởi dấu phẩy, chấm phẩy hoặc lặp param).
+    Hỗ trợ 2 cú pháp:
+      - Mã môn đơn thuần: loại trừ toàn bộ các kỳ (global exclude), ví dụ 'CSC13008'
+      - Mã môn kèm kỳ: loại trừ ở một hoặc nhiều kỳ cụ thể (term exclude), ví dụ 'CSC13102:6' hoặc 'CSC13102=6'
+    Trả về:
+      (global_excluded_list, term_excluded_dict)
+    """
+    global_excluded: list[str] = []
+    term_excluded: dict[str, list[int]] = {}
+
+    if isinstance(raw_input, str):
+        raw_input = [raw_input]
+    for item in (raw_input or []):
+        for part in str(item).replace(";", ",").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            if ":" in part:
+                cid, term_str = part.split(":", 1)
+            elif "=" in part:
+                cid, term_str = part.split("=", 1)
+            else:
+                cid, term_str = part, None
+
+            cid = cid.strip()
+            if not cid:
+                continue
+
+            if term_str is not None:
+                try:
+                    t_val = int(term_str.strip())
+                    term_excluded.setdefault(cid, [])
+                    if t_val not in term_excluded[cid]:
+                        term_excluded[cid].append(t_val)
+                except ValueError:
+                    if cid not in global_excluded:
+                        global_excluded.append(cid)
+            else:
+                if cid not in global_excluded:
+                    global_excluded.append(cid)
+
+    return global_excluded, term_excluded
 
 
 def resolve_academic_horizon(program="clc", years=None, num_terms=None, terms_per_year=None,
@@ -193,7 +239,8 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
                                      terms_per_year=None, program="clc", years=None,
                                      major=None, ctdt=None, cohort_override=None,
                                      fast_track=False, pinned_courses=None,
-                                     excluded_courses=None, included_courses=None,
+                                     excluded_courses=None, term_excluded_courses=None,
+                                     included_courses=None,
                                      auto_fallback=True):
     horizon = resolve_academic_horizon(
         program=program,
@@ -230,6 +277,7 @@ def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None,
         completed_courses=list(completed.keys()),
         pinned_courses=pinned_courses or {},
         excluded_courses=excluded_courses or [],
+        term_excluded_courses=term_excluded_courses or {},
         included_courses=included_courses or [],
     )
 
@@ -457,7 +505,8 @@ class Handler(BaseHTTPRequestHandler):
                 fast_track = str(fast_track_val).lower().strip() in ("1", "true", "yes", "on")
 
                 pins = parse_pinned_courses(query.get("pin", []))
-                excluded = parse_course_list(query.get("exclude", query.get("excluded", [])))
+                raw_exclude = list(query.get("exclude", query.get("excluded", []))) + list(query.get("exclude_term", query.get("term_exclude", [])))
+                excluded, term_excluded = parse_excluded_courses(raw_exclude)
                 included = parse_course_list(query.get("include", query.get("included", [])))
 
                 fallback_val = query.get("fallback", ["1"])[0]
@@ -484,6 +533,7 @@ class Handler(BaseHTTPRequestHandler):
                     fast_track=fast_track,
                     pinned_courses=pins,
                     excluded_courses=excluded,
+                    term_excluded_courses=term_excluded,
                     included_courses=included,
                     auto_fallback=auto_fallback,
                 ))
