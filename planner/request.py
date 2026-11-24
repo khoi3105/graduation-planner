@@ -60,7 +60,11 @@ class PlanRequest:
         raw_exclude = list(query.get("exclude", query.get("excluded", []))) + list(query.get("exclude_term", query.get("term_exclude", [])))
         g_ex, t_ex = parse_excluded_courses(raw_exclude)
         t_ex_list = [(cid, t) for cid, terms in t_ex.items() for t in terms]
-        inc = parse_course_list(query.get("include", query.get("included", [])))
+        raw_include = list(query.get("include", query.get("included", [])))
+        inc_pins = dict(parse_pins(raw_include))
+        merged_pins = dict(parse_pins(query.get("pin", [])))
+        merged_pins.update(inc_pins)
+        inc = [c for c in parse_course_list(raw_include) if ":" not in c and "=" not in c]
 
         return cls(
             case=_first(query, "case") or "2",
@@ -75,7 +79,7 @@ class PlanRequest:
             cohort=_int(query, "cohort"),
             fast_track=_flag(query, ("fast_track", "fasttrack"), default=False),
             auto_fallback=_flag(query, ("fallback",), default=True),
-            pinned=parse_pins(query.get("pin", [])),
+            pinned=tuple(sorted(merged_pins.items())),
             excluded=tuple(sorted(g_ex)),
             term_excluded=tuple(sorted(t_ex_list)),
             included=tuple(sorted(inc)),

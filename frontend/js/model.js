@@ -92,3 +92,57 @@ export function getValidPinTerms(courseId, data) {
 
   return course.offered_terms.filter((term) => term >= minTerm);
 }
+
+/**
+ * Return all courses eligible to be added to a given term (offered in that term,
+ * prerequisites satisfied before that term, not passed, and not already in this term).
+ */
+export function getEligibleCoursesForTerm(term, data) {
+  if (!data?.courses) return [];
+  const courseMap = new Map(data.courses.map((c) => [c.id, c]));
+  const prereqs = new Map();
+  for (const edge of data.edges || []) {
+    if (!prereqs.has(edge.target)) prereqs.set(edge.target, []);
+    prereqs.get(edge.target).push(edge.source);
+  }
+
+  const eligible = [];
+  for (const course of data.courses) {
+    if (course.passed) continue;
+    if (course.term === term) continue;
+    if (!course.offered_terms?.includes(term)) continue;
+
+    // Prerequisite check
+    const pids = prereqs.get(course.id) || [];
+    let valid = true;
+    for (const pid of pids) {
+      const p = courseMap.get(pid);
+      if (!p) continue;
+      if (p.passed) {
+        if ((p.term || 0) >= term) {
+          valid = false;
+          break;
+        }
+      } else if (p.term) {
+        if (p.term >= term) {
+          valid = false;
+          break;
+        }
+      } else {
+        valid = false;
+        break;
+      }
+    }
+    if (course.es && term < course.es) {
+      valid = false;
+    }
+
+    if (valid) {
+      eligible.push(course);
+    }
+  }
+
+  return eligible.sort(
+    (a, b) => (a.group_id || "").localeCompare(b.group_id || "") || a.name.localeCompare(b.name)
+  );
+}

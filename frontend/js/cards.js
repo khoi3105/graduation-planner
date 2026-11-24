@@ -64,8 +64,25 @@ export function renderCategoryView(container, courses, pins = {}) {
   container.replaceChildren(...bands);
 }
 
+export function createAddCourseCard(term) {
+  return el(
+    "article",
+    {
+      class: ["course-card", "add-course-card"],
+      dataset: { term },
+      attrs: { role: "button", tabindex: "0", "aria-label": `Thêm môn vào Kỳ ${term}` },
+    },
+    [
+      el("div", { class: "add-course-icon-wrap" }, [el("span", { class: "add-course-plus", text: "+" })]),
+      el("h3", { class: "add-course-title", text: `Thêm môn vào Kỳ ${term}` }),
+      el("p", { class: "add-course-desc", text: "Chọn môn mở lớp trong kỳ này" }),
+    ],
+  );
+}
+
 export function renderTermView(container, courses, pins = {}) {
   const grids = new Map();
+  const maxPassedTerm = Math.max(...courses.filter((c) => c.passed).map((c) => c.term || 0), 0);
   const bands = usedTerms(courses).map((term) => {
     const { section, grid } = createBand(`TERM ${term}`, { term }, "term-band");
     grids.set(term, grid);
@@ -75,6 +92,11 @@ export function renderTermView(container, courses, pins = {}) {
     const isPinned = pins[course.id] === term;
     // In term view, ONLY show pin badge if this course is currently pinned by user
     grids.get(term).append(createCard(course, { term, pinned: isPinned, showPin: isPinned }));
+  }
+  for (const [term, grid] of grids.entries()) {
+    if (term > maxPassedTerm) {
+      grid.append(createAddCourseCard(term));
+    }
   }
   container.replaceChildren(...bands);
 }
