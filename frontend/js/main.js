@@ -211,7 +211,12 @@ function renderPhaseView(phase, { animate = true } = {}) {
 function renderAll({ animate = true } = {}) {
   const { limits } = state.data;
   ui.count.textContent = summaryText(state.data);
-  paramPanel.sync({ ...limits, cohort: state.data.cohort });
+  paramPanel.sync({
+    ...limits,
+    cohort: state.data.cohort,
+    case: state.data.case_id,
+    cases: state.data.cases,
+  });
   renderStatus();
 
   state.dirty.categories = true;

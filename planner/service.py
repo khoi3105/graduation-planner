@@ -16,7 +16,7 @@ from typing import Any
 from constraints_engine import solve_academic_plan
 from mvp.convert_data import load_curriculum_and_offerings
 from mvp.schema import SolverConfig
-from tests.cases import get_test_case
+from tests.cases import get_test_case, list_test_cases
 
 from .diagnostics import summarize_error
 from .explain import ExplainContext, explain_course
@@ -281,7 +281,9 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
     return {
         "status": output.status,
         "elapsed_ms": round(elapsed * 1000, 2),
+        "case_id": request.case,
         "case_name": inputs.case_name,
+        "cases": list_test_cases(),
         "cohort": inputs.cohort,
         "completed_count": len(completed),
         "courses": nodes,
