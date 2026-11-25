@@ -9,6 +9,7 @@ from .test_cases import (
     TEST_CASE_3,
     TEST_CASES,
     get_test_case,
+    list_test_cases,
 )
 
 __all__ = [
@@ -18,4 +19,5 @@ __all__ = [
     "TEST_CASE_3",
     "TEST_CASES",
     "get_test_case",
+    "list_test_cases",
 ]

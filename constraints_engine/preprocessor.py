@@ -994,6 +994,22 @@ def prepare_academic_data(
 
     # Môn sinh viên tự ghim: {mã_môn: kỳ (từ 1)}
     pinned_courses = dict(getattr(config, "pinned_courses", {}) or {})
+    excluded_courses = list(getattr(config, "excluded_courses", []) or [])
+    raw_term_excluded = extra_data.get("term_excluded_courses") or getattr(config, "term_excluded_courses", {}) or {}
+    term_excluded_courses: Dict[str, List[int]] = {}
+    if isinstance(raw_term_excluded, dict):
+        for cid, terms in raw_term_excluded.items():
+            if isinstance(terms, (list, tuple, set)):
+                term_excluded_courses[cid] = [int(t) for t in terms]
+            elif isinstance(terms, (int, str)):
+                term_excluded_courses[cid] = [int(terms)]
+    elif isinstance(raw_term_excluded, (list, tuple)):
+        for item in raw_term_excluded:
+            if isinstance(item, (list, tuple)) and len(item) >= 2:
+                cid, t_val = item[0], item[1]
+                term_excluded_courses.setdefault(str(cid), []).append(int(t_val))
+
+    included_courses = list(getattr(config, "included_courses", []) or [])
 
     dag_edges, G, d = parse_prerequisites_dag(courses, course_to_id)
     exclusive_groups = extract_mutually_exclusive_groups(groups, courses, course_to_id)
@@ -1050,6 +1066,9 @@ def prepare_academic_data(
         "equivalent_index_groups": equivalent_index_groups,
         "equivalent_notes": transfer_notes + equivalent_warnings,
         "pinned_courses": pinned_courses,
+        "excluded_courses": excluded_courses,
+        "term_excluded_courses": term_excluded_courses,
+        "included_courses": included_courses,
     }
     bundle.update(extra_data)
     return bundle

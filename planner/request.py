@@ -50,10 +50,27 @@ class PlanRequest:
     cohort: int | None = None
     fast_track: bool = False
     auto_fallback: bool = True
+    c_ideal: int | None = None
+    m1: int | None = None
+    m2: int | None = None
+    w1: int | None = None
+    w2: int | None = None
     pinned: tuple[tuple[str, int], ...] = ()
+    excluded: tuple[str, ...] = ()
+    term_excluded: tuple[tuple[str, int], ...] = ()
+    included: tuple[str, ...] = ()
 
     @classmethod
     def from_query(cls, query: Query) -> "PlanRequest":
+        raw_exclude = list(query.get("exclude", query.get("excluded", []))) + list(query.get("exclude_term", query.get("term_exclude", [])))
+        g_ex, t_ex = parse_excluded_courses(raw_exclude)
+        t_ex_list = [(cid, t) for cid, terms in t_ex.items() for t in terms]
+        raw_include = list(query.get("include", query.get("included", [])))
+        inc_pins = dict(parse_pins(raw_include))
+        merged_pins = dict(parse_pins(query.get("pin", [])))
+        merged_pins.update(inc_pins)
+        inc = [c for c in parse_course_list(raw_include) if ":" not in c and "=" not in c]
+
         return cls(
             case=_first(query, "case") or "2",
             program=_first(query, "program") or DEFAULT_PROGRAM,
@@ -67,17 +84,46 @@ class PlanRequest:
             cohort=_int(query, "cohort"),
             fast_track=_flag(query, ("fast_track", "fasttrack"), default=False),
             auto_fallback=_flag(query, ("fallback",), default=True),
-            pinned=parse_pins(query.get("pin", [])),
+            c_ideal=_int(query, "c_ideal", "C_ideal"),
+            m1=_int(query, "m1", "M1"),
+            m2=_int(query, "m2", "M2"),
+            w1=_int(query, "w1"),
+            w2=_int(query, "w2"),
+            pinned=tuple(sorted(merged_pins.items())),
+            excluded=tuple(sorted(g_ex)),
+            term_excluded=tuple(sorted(t_ex_list)),
+            included=tuple(sorted(inc)),
         )
 
     @property
     def pins(self) -> dict[str, int]:
         return dict(self.pinned)
 
+    @property
+    def excluded_courses(self) -> list[str]:
+        return list(self.excluded)
+
+    @property
+    def term_excluded_courses(self) -> dict[str, list[int]]:
+        res: dict[str, list[int]] = {}
+        for cid, t in self.term_excluded:
+            res.setdefault(cid, []).append(t)
+        return res
+
+    @property
+    def included_courses(self) -> list[str]:
+        return list(self.included)
+
 
 def resolve_horizon(request: PlanRequest) -> Horizon:
     """Combine program defaults with explicit overrides and validate the result."""
     defaults = PROGRAM_DEFAULTS.get(request.program.lower(), PROGRAM_DEFAULTS[DEFAULT_PROGRAM])
+
+    if request.c_ideal is not None and request.c_ideal < 1:
+        raise BadRequest("c_ideal must be at least 1")
+    for name, val in (("m1", request.m1), ("m2", request.m2), ("w1", request.w1), ("w2", request.w2)):
+        if val is not None and val < 0:
+            raise BadRequest(f"{name} must be non-negative")
 
     per_year = request.terms_per_year if request.terms_per_year is not None else defaults["terms_per_year"]
     if per_year < 1:
@@ -119,6 +165,65 @@ def parse_pins(raw_values: Sequence[str]) -> tuple[tuple[str, int], ...]:
             except ValueError:
                 continue
     return tuple(sorted(pins.items()))
+
+
+def parse_course_list(raw_input: Sequence[str] | str | None) -> list[str]:
+    """Phân giải danh sách mã môn từ query (ngăn cách bởi dấu phẩy, chấm phẩy hoặc lặp param)."""
+    courses: list[str] = []
+    if isinstance(raw_input, str):
+        raw_input = [raw_input]
+    for item in (raw_input or []):
+        for part in str(item).replace(";", ",").split(","):
+            c = part.strip()
+            if c and c not in courses:
+                courses.append(c)
+    return courses
+
+
+def parse_excluded_courses(raw_input: Sequence[str] | str | None) -> tuple[list[str], dict[str, list[int]]]:
+    """
+    Phân giải danh sách mã môn loại trừ từ query URL (ngăn cách bởi dấu phẩy, chấm phẩy hoặc lặp param).
+    Hỗ trợ 2 cú pháp:
+      - Mã môn đơn thuần: loại trừ toàn bộ các kỳ (global exclude), ví dụ 'CSC13008'
+      - Mã môn kèm kỳ: loại trừ ở một hoặc nhiều kỳ cụ thể (term exclude), ví dụ 'CSC13102:6' hoặc 'CSC13102=6'
+    Trả về:
+      (global_excluded_list, term_excluded_dict)
+    """
+    global_excluded: list[str] = []
+    term_excluded: dict[str, list[int]] = {}
+
+    if isinstance(raw_input, str):
+        raw_input = [raw_input]
+    for item in (raw_input or []):
+        for part in str(item).replace(";", ",").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            if ":" in part:
+                cid, term_str = part.split(":", 1)
+            elif "=" in part:
+                cid, term_str = part.split("=", 1)
+            else:
+                cid, term_str = part, None
+
+            cid = cid.strip()
+            if not cid:
+                continue
+
+            if term_str is not None:
+                try:
+                    t_val = int(term_str.strip())
+                    term_excluded.setdefault(cid, [])
+                    if t_val not in term_excluded[cid]:
+                        term_excluded[cid].append(t_val)
+                except ValueError:
+                    if cid not in global_excluded:
+                        global_excluded.append(cid)
+            else:
+                if cid not in global_excluded:
+                    global_excluded.append(cid)
+
+    return global_excluded, term_excluded
 
 
 def _first(query: Query, *names: str) -> str | None:
