@@ -5,10 +5,20 @@ import { Phase, PHASE_HINTS, REDUCED_MOTION } from "./config.js";
 import { $ } from "./dom.js";
 import { installGestures } from "./gestures.js";
 import { GraphView } from "./graph/view.js";
-import { getEligibleCoursesForTerm, getValidPinTerms, shortCategory, summaryText } from "./model.js";
+import {
+  getEligibleCoursesForTerm,
+  getValidPinTerms,
+  shortCategory,
+  summaryText,
+} from "./model.js";
 import { initParamPanel } from "./params.js";
 import { Revealer } from "./reveal.js";
-import { hideBanner, renderExcludeTray, renderPinTray, showBanner } from "./status.js";
+import {
+  hideBanner,
+  renderExcludeTray,
+  renderPinTray,
+  showBanner,
+} from "./status.js";
 
 const ui = {
   canvas: $("#courseCanvas"),
@@ -30,13 +40,15 @@ const ui = {
 const state = {
   data: null,
   phase: Phase.CATEGORIES,
-  locked: false,   // true while a transition is settling; gestures are ignored
+  locked: false, // true while a transition is settling; gestures are ignored
   refreshing: false, // a pin change is re-solving
-  transition: 0,   // id of the latest transition, so a stale one cannot unlock a newer one
+  transition: 0, // id of the latest transition, so a stale one cannot unlock a newer one
 };
 
 const revealer = new Revealer();
-const graphView = new GraphView(ui.graph, { onBack: () => goTo(Phase.CATEGORIES, { force: true }) });
+const graphView = new GraphView(ui.graph, {
+  onBack: () => goTo(Phase.CATEGORIES, { force: true }),
+});
 const paramPanel = initParamPanel(ui.paramPanel, {
   onApply: () => applyPreferences({ subject: "parameter change" }),
 });
@@ -53,7 +65,9 @@ function goTo(next, { force = false } = {}) {
   if (next === state.phase || (state.locked && !force)) return;
 
   const id = ++state.transition;
-  const unlock = () => { if (id === state.transition) state.locked = false; };
+  const unlock = () => {
+    if (id === state.transition) state.locked = false;
+  };
   state.locked = true;
   playFlash();
 
@@ -71,7 +85,10 @@ function goTo(next, { force = false } = {}) {
     case Phase.TERMS:
       revealer.replay(ui.terms);
       // land at the bottom so scrolling up walks back through the timeline
-      window.scrollTo({ top: document.documentElement.scrollHeight - window.innerHeight, behavior: "instant" });
+      window.scrollTo({
+        top: document.documentElement.scrollHeight - window.innerHeight,
+        behavior: "instant",
+      });
       requestAnimationFrame(unlock);
       break;
     default:
@@ -82,7 +99,9 @@ function goTo(next, { force = false } = {}) {
 
 function bindControls() {
   ui.graphBtn.addEventListener("click", () => goTo(Phase.GRAPH));
-  ui.viewBtn.addEventListener("click", () => goTo(state.phase === Phase.TERMS ? Phase.CATEGORIES : Phase.TERMS));
+  ui.viewBtn.addEventListener("click", () =>
+    goTo(state.phase === Phase.TERMS ? Phase.CATEGORIES : Phase.TERMS),
+  );
   for (const container of [ui.categories, ui.terms]) {
     container.addEventListener("click", (event) => {
       const pinBtn = event.target.closest(".pin-btn");
@@ -123,7 +142,8 @@ function bindControls() {
   bindToggle(ui.hideUnselected, "hide-unselected");
   bindToggle(ui.showReasons, "show-reasons");
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && state.phase === Phase.GRAPH) goTo(Phase.CATEGORIES, { force: true });
+    if (event.key === "Escape" && state.phase === Phase.GRAPH)
+      goTo(Phase.CATEGORIES, { force: true });
   });
   installGestures({
     canvas: ui.canvas,
@@ -144,7 +164,10 @@ async function init() {
       console.warn(state.data.error);
     }
   } catch (error) {
-    showBanner(ui.banner, { title: "Could not load the plan", headline: error.message });
+    showBanner(ui.banner, {
+      title: "Could not load the plan",
+      headline: error.message,
+    });
     return;
   }
   renderAll();
@@ -200,12 +223,21 @@ const isFailed = (data) => Boolean(data?.error) && !data.timeline?.length;
 
 /** Pins the returned plan does not keep (the engine may drop one to rescue a plan). */
 function unmetPins(data, pins) {
-  const termOf = new Map(data.courses.map((course) => [course.id, course.term]));
+  const termOf = new Map(
+    data.courses.map((course) => [course.id, course.term]),
+  );
   return Object.keys(pins).filter((id) => termOf.get(id) !== pins[id]);
 }
 
 function conflictInfo(data) {
-  return data.diagnostics ?? { headline: data.error, items: [], suggestions: [], raw: data.error };
+  return (
+    data.diagnostics ?? {
+      headline: data.error,
+      items: [],
+      suggestions: [],
+      raw: data.error,
+    }
+  );
 }
 
 function renderStatus() {
@@ -223,7 +255,9 @@ function renderStatus() {
   });
   renderExcludeTray(ui.excludeTray, excludes, {
     onUnexclude: (token) => {
-      applyPreferences({ excludes: currentExcludes().filter((t) => t !== token) });
+      applyPreferences({
+        excludes: currentExcludes().filter((t) => t !== token),
+      });
     },
     onClear: () => applyPreferences({ excludes: [] }),
   });
@@ -236,12 +270,21 @@ function renderStatus() {
   showBanner(ui.banner, {
     title: isFailed(data)
       ? "No plan could be built"
-      : unmet.size ? `The plan does not keep ${[...unmet].join(", ")} as pinned` : "The solver reported a problem",
+      : unmet.size
+        ? `The plan does not keep ${[...unmet].join(", ")} as pinned`
+        : "The solver reported a problem",
     headline: info.headline,
     items: info.items,
     hint: info.suggestions?.join(" "),
     raw: info.raw,
-    actions: Object.keys(pins).length ? [{ label: "Clear all pins", onClick: () => applyPreferences({ pins: {} }) }] : [],
+    actions: Object.keys(pins).length
+      ? [
+          {
+            label: "Clear all pins",
+            onClick: () => applyPreferences({ pins: {} }),
+          },
+        ]
+      : [],
   });
 }
 
@@ -249,10 +292,15 @@ function renderStatus() {
 // Pins live in the URL (`?pin=CSC14003:3,CSC10008:2`), the same parameter the API reads, so
 // they survive reloads and can be shared. Any change re-solves the plan.
 
-const pinParam = (pins) => Object.entries(pins).map(([id, term]) => `${id}:${term}`).join(",");
+const pinParam = (pins) =>
+  Object.entries(pins)
+    .map(([id, term]) => `${id}:${term}`)
+    .join(",");
 
 function openAddCourseModal(term) {
-  document.querySelectorAll(".add-course-modal-backdrop").forEach((el) => el.remove());
+  document
+    .querySelectorAll(".add-course-modal-backdrop")
+    .forEach((el) => el.remove());
   const eligible = getEligibleCoursesForTerm(term, state.data);
 
   const backdrop = document.createElement("div");
@@ -265,7 +313,7 @@ function openAddCourseModal(term) {
   header.className = "modal-header";
   header.innerHTML = `
     <div class="modal-title-group">
-      <h3>Thêm môn vào Kỳ ${term}</h3>
+      <h3>Thêm môn</h3>
       <span class="modal-subtitle">${eligible.length} môn hợp lệ thỏa môn tiên quyết và lịch mở lớp</span>
     </div>
     <button type="button" class="modal-close-btn" aria-label="Đóng">&times;</button>
@@ -284,7 +332,10 @@ function openAddCourseModal(term) {
     listContainer.innerHTML = "";
     const q = filter.trim().toLowerCase();
     const matched = eligible.filter(
-      (c) => !q || c.id.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)
+      (c) =>
+        !q ||
+        c.id.toLowerCase().includes(q) ||
+        c.name.toLowerCase().includes(q),
     );
 
     if (matched.length === 0) {
@@ -409,7 +460,9 @@ function togglePin(card, targetTerm = null) {
       pins[id] = currentTerm;
       return applyPins(pins, { card, subject: `${id} in term ${pins[id]}` });
     }
-    alert("Không tìm thấy kỳ mở lớp hợp lệ thỏa điều kiện tiên quyết cho môn này.");
+    alert(
+      "Không tìm thấy kỳ mở lớp hợp lệ thỏa điều kiện tiên quyết cho môn này.",
+    );
     return;
   }
 
@@ -486,7 +539,13 @@ async function applyPreferences({
     const added = Object.keys(pins).filter((id) => before[id] !== pins[id]);
     const broken = unmetPins(data, pins).filter((id) => added.includes(id));
     if (broken.length) {
-      const info = data.error ? conflictInfo(data) : { headline: "The solver left it out of the plan.", items: [], suggestions: [] };
+      const info = data.error
+        ? conflictInfo(data)
+        : {
+            headline: "The solver left it out of the plan.",
+            items: [],
+            suggestions: [],
+          };
       showBanner(ui.banner, {
         title: `Couldn't apply ${subject}: the solver could not keep it`,
         headline: info.headline,
