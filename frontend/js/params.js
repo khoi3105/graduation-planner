@@ -48,6 +48,12 @@ const SLIDER_DEFS = [
 
 const PARAM_KEYS = ["min", "max", "c_ideal", "m1", "m2", "w1", "w2"];
 
+const CASE_OPTIONS = [
+  { value: "1", label: "Test Case 1 (Hoàn thành Năm 1: 10 môn - 39 TC)", cohort: 2025 },
+  { value: "2", label: "Test Case 2 (Hoàn thành 4 Kỳ: 16 môn - 58 TC)", cohort: 2025 },
+  { value: "3", label: "Test Case 3 (Sinh viên mới: 0 môn)", cohort: 2026 },
+];
+
 const COHORT_OPTIONS = [
   { value: "2023", label: "K2023" },
   { value: "2024", label: "K2024" },
@@ -80,12 +86,14 @@ function readValuesFromUrlAndLimits(limits = {}) {
     if (raw !== null && raw !== "" && !Number.isNaN(Number(raw))) return Number(raw);
     return fallback;
   };
+  const caseId = params.get("case") || String(limits.case ?? "2");
   const cohortRaw = params.get("cohort");
   const cohort = cohortRaw && !Number.isNaN(Number(cohortRaw))
     ? String(Number(cohortRaw))
     : String(limits.cohort ?? "2024");
   const major = normalizeMajor(params.get("major") || params.get("cn") || limits.major || "cntt");
   return {
+    case: caseId,
     cohort,
     major,
     min: num("min", limits.min_credits ?? base.min),
@@ -125,7 +133,7 @@ export function initParamPanel(container, { onApply }) {
   const rows = new Map();
   const tbody = el("tbody", {}, PARAM_PRESETS.map((preset) => {
     const activate = () => {
-      values = Object.fromEntries(PARAM_KEYS.map((k) => [k, preset[k]]));
+      values = { ...values, ...Object.fromEntries(PARAM_KEYS.map((k) => [k, preset[k]])) };
       syncInputs();
       commit();
     };
@@ -194,7 +202,7 @@ export function initParamPanel(container, { onApply }) {
     ]);
   }));
 
-  const createSelect = (label, options, initial, onChange) => {
+  const createSelect = (label, options, initial, onChange, { fullWidth = false } = {}) => {
     const select = el(
       "select",
       { class: "param-select", attrs: { "aria-label": label } },
@@ -206,12 +214,25 @@ export function initParamPanel(container, { onApply }) {
     select.addEventListener("change", () => onChange(select.value));
     return {
       select,
-      row: el("label", { class: "param-select-field" }, [
+      row: el("label", {
+        class: fullWidth ? "param-select-field param-select-field-full" : "param-select-field",
+      }, [
         el("span", { class: "param-slider-label", text: label }),
         select,
       ]),
     };
   };
+
+  let caseOptions = [...CASE_OPTIONS];
+  const caseField = createSelect("Test Case", caseOptions, values.case, (val) => {
+    values.case = val;
+    const matched = caseOptions.find((c) => c.value === val);
+    if (matched?.cohort != null) {
+      values.cohort = String(matched.cohort);
+    }
+    syncInputs();
+    commit();
+  }, { fullWidth: true });
 
   const cohortField = createSelect("Cohort", COHORT_OPTIONS, values.cohort, (val) => {
     values.cohort = val;
@@ -222,6 +243,7 @@ export function initParamPanel(container, { onApply }) {
     commit();
   });
   const selectBox = el("div", { class: "param-selects" }, [
+    caseField.row,
     cohortField.row,
     majorField.row,
   ]);
@@ -237,7 +259,22 @@ export function initParamPanel(container, { onApply }) {
     toggleBtn.setAttribute("aria-expanded", String(!collapsed));
   });
 
+  function syncCaseOptions(cases) {
+    if (!Array.isArray(cases) || !cases.length) return;
+    caseOptions = cases.map((c) => ({
+      value: String(c.id),
+      label: c.name || `Test Case ${c.id}`,
+      cohort: c.cohort,
+    }));
+    caseField.select.replaceChildren(
+      ...caseOptions.map((opt) =>
+        el("option", { attrs: { value: opt.value }, text: opt.label }),
+      ),
+    );
+  }
+
   function syncInputs() {
+    caseField.select.value = values.case;
     cohortField.select.value = values.cohort;
     majorField.select.value = values.major;
     for (const def of SLIDER_DEFS) {
@@ -255,6 +292,7 @@ export function initParamPanel(container, { onApply }) {
 
   function commit() {
     const url = new URL(window.location.href);
+    url.searchParams.set("case", values.case);
     url.searchParams.set("cohort", values.cohort);
     url.searchParams.set("major", values.major);
     url.searchParams.delete("cn");
@@ -269,6 +307,7 @@ export function initParamPanel(container, { onApply }) {
 
   return {
     sync(limits) {
+      syncCaseOptions(limits?.cases);
       values = readValuesFromUrlAndLimits(limits);
       syncInputs();
     },
