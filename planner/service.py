@@ -157,6 +157,19 @@ def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon, confi
     import io
     from tests.cases.display import print_group_credit_summary, print_schedule
 
+    objective_map = (
+        ("c_ideal", "C_ideal"),
+        ("m1", "M1"),
+        ("m2", "M2"),
+        ("w1", "w1"),
+        ("w2", "w2"),
+    )
+    objective_options = {
+        opt_key: getattr(request, req_attr)
+        for req_attr, opt_key in objective_map
+        if getattr(request, req_attr) is not None
+    }
+
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         started = time.perf_counter()
@@ -171,6 +184,7 @@ def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon, confi
             terms_per_year=horizon.terms_per_year,
             allow_fast_track=request.fast_track,
             auto_fallback=request.auto_fallback,
+            **objective_options,
         )
         elapsed = time.perf_counter() - started
         if output and output.schedule:
