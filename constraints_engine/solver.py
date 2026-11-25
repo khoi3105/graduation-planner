@@ -235,6 +235,66 @@ def _apply_pinned_courses(
     return applied
 
 
+def _apply_course_selection_preferences(
+    model: cp_model.CpModel,
+    x: Dict[Tuple[int, int], cp_model.IntVar],
+    y: Dict[int, cp_model.IntVar],
+    data: Dict[str, Any],
+) -> List[str]:
+    """
+    Áp dụng tùy chọn chọn môn / xóa môn của sinh viên:
+      - excluded_courses (Xóa môn hoàn toàn): y[i] = 0 và x[i, t] = 0 với mọi t.
+      - term_excluded_courses (Cấm môn theo kỳ cụ thể): x[i, t] = 0 tại kỳ chỉ định, y[i] không bị khóa 0.
+      - included_courses (Chọn môn tự do kỳ): y[i] = 1.
+    """
+    course_to_id = data["course_to_id"]
+    Ns = data["Ns"]
+    pinned = data.get("pinned_courses") or {}
+    pinned_cids = set(pinned.keys())
+    excluded = set(data.get("excluded_courses") or [])
+    included = set(data.get("included_courses") or [])
+    term_excluded = data.get("term_excluded_courses") or {}
+
+    # Nếu môn đã được ghim thì ưu tiên ghim, loại khỏi excluded và included
+    excluded = excluded - pinned_cids - included
+    included = included - pinned_cids
+
+    applied: List[str] = []
+    # 1. Loại trừ toàn bộ
+    for course_id in sorted(excluded):
+        i = course_to_id.get(course_id)
+        if i is not None:
+            model.Add(y[i] == 0)
+            for t in range(Ns):
+                model.Add(x[i, t] == 0)
+            applied.append(f"EXCLUDE: {course_id} (y=0)")
+
+    # 2. Loại trừ theo kỳ cụ thể (chỉ ép x[i, t] = 0 tại kỳ chỉ định, không ép y[i] = 0)
+    for course_id in sorted(term_excluded.keys()):
+        if course_id in excluded:
+            continue
+        i = course_to_id.get(course_id)
+        if i is None:
+            continue
+        terms = term_excluded[course_id]
+        for term_num in sorted(terms):
+            if pinned.get(course_id) == term_num:
+                continue
+            t = int(term_num) - 1  # 0-indexed
+            if 0 <= t < Ns:
+                model.Add(x[i, t] == 0)
+                applied.append(f"TERM_EXCLUDE: {course_id} at Kỳ {int(term_num)} (x=0)")
+
+    # 3. Bắt buộc chọn môn (kỳ tự do)
+    for course_id in sorted(included):
+        i = course_to_id.get(course_id)
+        if i is not None:
+            model.Add(y[i] == 1)
+            applied.append(f"INCLUDE: {course_id} (y=1, kỳ tự do)")
+
+    return applied
+
+
 def build_cpsat_academic_model(
     data: Dict[str, Any],
     constraint_mask: Union[int, str, ConstraintBit] = ConstraintBit.ALL_STRICT,
@@ -275,6 +335,8 @@ def build_cpsat_academic_model(
 
     # 2b. Môn sinh viên ghim (Nhiệm vụ 2): ép cứng x[i, t] = 1, y[i] = 1
     applied_rules.extend(_apply_pinned_courses(model, x, y, data))
+    # 2c. Tùy chọn môn học của sinh viên (exclude: y=0; include: y=1)
+    applied_rules.extend(_apply_course_selection_preferences(model, x, y, data))
 
     # 2c. Thay môn tự chọn A -> B (feature-gated; không đổi bit/preset; mặc định TẮT)
     if data.get("replacement"):
@@ -349,7 +411,7 @@ def solve_academic_plan(
     run_pre_check = auto_fallback if pre_check is None else pre_check
     if run_pre_check:
         pre_report = layer.pre_check(bundle, constraint_mask)
-    elif bundle.get("pinned_courses"):
+    elif bundle.get("pinned_courses") or bundle.get("excluded_courses") or bundle.get("term_excluded_courses") or bundle.get("included_courses"):
         pre_report = layer.pins_only_check(bundle)
     else:
         pre_report = None

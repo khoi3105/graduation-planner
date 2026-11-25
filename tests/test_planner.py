@@ -27,6 +27,12 @@ def test_bad_integer_is_a_bad_request():
         PlanRequest.from_query({"years": ["three"]})
 
 
+def test_include_with_term_treated_as_pin():
+    req = PlanRequest.from_query({"include": ["CSC13003:9", "CSC13102"], "pin": ["CSC10008:5"]})
+    assert req.pins == {"CSC10008": 5, "CSC13003": 9}
+    assert req.included_courses == ["CSC13102"]
+
+
 def test_horizon_defaults_and_overrides():
     h = resolve_horizon(PlanRequest(program="dai_tra"))
     assert (h.terms, h.terms_per_year, h.min_credits, h.max_credits) == (8, 2, 14, 25)

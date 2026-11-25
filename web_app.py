@@ -13,7 +13,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from planner.request import BadRequest, PlanRequest, parse_pins, resolve_horizon
+from planner.request import (
+    BadRequest,
+    PlanRequest,
+    parse_pins,
+    parse_course_list,
+    parse_excluded_courses,
+    resolve_horizon,
+)
 from planner.service import solve_plan
 from planner.sources import expand_offered_terms  # noqa: F401 - re-exported for existing imports
 
@@ -43,10 +50,51 @@ def parse_pinned_courses(pin_raw_list) -> dict:
     return dict(parse_pins(pin_raw_list))
 
 
+def solve_academic_plan_for_frontend(case="2", num_terms=None, min_credits=None, max_credits=None,
+                                     terms_per_year=None, program="clc", years=None,
+                                     major=None, ctdt=None, cohort_override=None,
+                                     fast_track=False, pinned_courses=None,
+                                     excluded_courses=None, term_excluded_courses=None,
+                                     included_courses=None,
+                                     auto_fallback=True) -> dict:
+    """Backwards-compatible wrapper calling planner.service.solve_plan."""
+    pinned_tuple = tuple(sorted((pinned_courses or {}).items()))
+    excluded_tuple = tuple(sorted(excluded_courses or []))
+    included_tuple = tuple(sorted(included_courses or []))
+    term_ex_list = []
+    for cid, terms in (term_excluded_courses or {}).items():
+        if isinstance(terms, (list, tuple, set)):
+            for t in terms:
+                term_ex_list.append((cid, int(t)))
+        elif isinstance(terms, (int, str)):
+            term_ex_list.append((cid, int(terms)))
+    term_ex_tuple = tuple(sorted(term_ex_list))
+
+    request = PlanRequest(
+        case=str(case),
+        program=program,
+        years=years,
+        terms=num_terms,
+        terms_per_year=terms_per_year,
+        min_credits=min_credits,
+        max_credits=max_credits,
+        major=major,
+        ctdt=ctdt,
+        cohort=cohort_override,
+        fast_track=fast_track,
+        auto_fallback=auto_fallback,
+        pinned=pinned_tuple,
+        excluded=excluded_tuple,
+        term_excluded=term_ex_tuple,
+        included=included_tuple,
+    )
+    return solve_plan(request)
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         url = urlparse(self.path)
-        if url.path == API_RUN_PATH:
+        if url.path == API_RUN_PATH or url.path.startswith("/api/run"):
             self._handle_run(url.query)
         else:
             self._serve_static(url.path)
