@@ -6,6 +6,7 @@ import { $ } from "./dom.js";
 import { installGestures } from "./gestures.js";
 import { GraphView } from "./graph/view.js";
 import { getEligibleCoursesForTerm, getValidPinTerms, shortCategory, summaryText } from "./model.js";
+import { initParamPanel } from "./params.js";
 import { Revealer } from "./reveal.js";
 import { hideBanner, renderExcludeTray, renderPinTray, showBanner } from "./status.js";
 
@@ -23,6 +24,7 @@ const ui = {
   graphBtn: $("#graphBtn"),
   hideUnselected: $("#hideUnselected"),
   showReasons: $("#showReasons"),
+  paramPanel: $("#paramPanel"),
 };
 
 const state = {
@@ -35,6 +37,9 @@ const state = {
 
 const revealer = new Revealer();
 const graphView = new GraphView(ui.graph, { onBack: () => goTo(Phase.CATEGORIES, { force: true }) });
+const paramPanel = initParamPanel(ui.paramPanel, {
+  onApply: () => applyPreferences({ subject: "parameter change" }),
+});
 
 function playFlash() {
   if (REDUCED_MOTION) return;
@@ -145,17 +150,25 @@ async function init() {
   renderAll();
 }
 
-function renderAll() {
+function renderAll({ animate = true } = {}) {
   const { courses, limits } = state.data;
   const pins = limits?.pinned_courses ?? {};
   const excludes = currentExcludes();
   ui.count.textContent = summaryText(state.data);
+  paramPanel.sync(limits);
   renderStatus();
 
   renderCategoryView(ui.categories, courses, pins, excludes);
   renderTermView(ui.terms, courses, pins, excludes);
-  revealer.watch(ui.categories.querySelectorAll(".course-card"));
-  revealer.watch(ui.terms.querySelectorAll(".course-card"));
+  const categoryCards = ui.categories.querySelectorAll(".course-card");
+  const termCards = ui.terms.querySelectorAll(".course-card");
+  if (animate) {
+    revealer.watch(categoryCards);
+    revealer.watch(termCards);
+  } else {
+    categoryCards.forEach((card) => card.classList.add("visible"));
+    termCards.forEach((card) => card.classList.add("visible"));
+  }
 }
 
 // ---- status: banner, pin tray, and exclude tray --------------------------------------------
@@ -486,7 +499,7 @@ async function applyPreferences({
     }
     state.data = data;
     history.replaceState(null, "", url);
-    renderAll();
+    renderAll({ animate: false });
   } catch (error) {
     showBanner(ui.banner, {
       title: "Could not update the plan",

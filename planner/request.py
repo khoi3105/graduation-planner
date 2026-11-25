@@ -50,6 +50,11 @@ class PlanRequest:
     cohort: int | None = None
     fast_track: bool = False
     auto_fallback: bool = True
+    c_ideal: int | None = None
+    m1: int | None = None
+    m2: int | None = None
+    w1: int | None = None
+    w2: int | None = None
     pinned: tuple[tuple[str, int], ...] = ()
     excluded: tuple[str, ...] = ()
     term_excluded: tuple[tuple[str, int], ...] = ()
@@ -79,6 +84,11 @@ class PlanRequest:
             cohort=_int(query, "cohort"),
             fast_track=_flag(query, ("fast_track", "fasttrack"), default=False),
             auto_fallback=_flag(query, ("fallback",), default=True),
+            c_ideal=_int(query, "c_ideal", "C_ideal"),
+            m1=_int(query, "m1", "M1"),
+            m2=_int(query, "m2", "M2"),
+            w1=_int(query, "w1"),
+            w2=_int(query, "w2"),
             pinned=tuple(sorted(merged_pins.items())),
             excluded=tuple(sorted(g_ex)),
             term_excluded=tuple(sorted(t_ex_list)),
@@ -108,6 +118,12 @@ class PlanRequest:
 def resolve_horizon(request: PlanRequest) -> Horizon:
     """Combine program defaults with explicit overrides and validate the result."""
     defaults = PROGRAM_DEFAULTS.get(request.program.lower(), PROGRAM_DEFAULTS[DEFAULT_PROGRAM])
+
+    if request.c_ideal is not None and request.c_ideal < 1:
+        raise BadRequest("c_ideal must be at least 1")
+    for name, val in (("m1", request.m1), ("m2", request.m2), ("w1", request.w1), ("w2", request.w2)):
+        if val is not None and val < 0:
+            raise BadRequest(f"{name} must be non-negative")
 
     per_year = request.terms_per_year if request.terms_per_year is not None else defaults["terms_per_year"]
     if per_year < 1:
