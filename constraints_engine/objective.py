@@ -81,6 +81,8 @@ def build_hierarchical_objective(
     if enable_balance:
         is_active = data.get("is_active")
         is_senior = data.get("is_senior")
+        c_max = data.get("C_max", getattr(data.get("config", None), "max_credits_per_term", 20))
+        exempt_senior = bool(is_senior) and int(C_ideal) >= int(c_max) and int(M1) >= int(M2)
         # Cận trên đúng: |load - C_ideal| <= max(C_ideal, tổng tín chỉ) (H10: bỏ trần cứng 50)
         dev_ub = max(int(C_ideal), int(sum(int(w) for w in W)))
         for t in range(Ns):
@@ -88,7 +90,7 @@ def build_hierarchical_objective(
             sem_load = sum(int(W[i]) * x[i, t] for i in range(Nc))
 
             if is_active and t in is_active:
-                if is_senior and t in is_senior:
+                if is_senior and exempt_senior and t in is_senior:
                     # Kỳ active chưa đủ 100 TC: phạt độ lệch so với C_ideal (đẩy tải lên sát trần)
                     model.Add(dev_t >= sem_load - int(C_ideal)).OnlyEnforceIf([is_active[t], is_senior[t].Not()])
                     model.Add(dev_t >= int(C_ideal) - sem_load).OnlyEnforceIf([is_active[t], is_senior[t].Not()])

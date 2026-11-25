@@ -52,6 +52,10 @@ export function createCard(
   const excludable = showExclude && status !== "passed";
   const tooltip = formatReasons(course.reasons).join("\n");
   const offered = (course.offered_terms || []).join(",");
+  const actions = [
+    ...(excludable ? [createExcludeButton(course, term, excluded)] : []),
+    ...(pinnable ? [createPinButton(course, term, pinned)] : []),
+  ];
   return el(
     "article",
     {
@@ -60,8 +64,7 @@ export function createCard(
       attrs: tooltip ? { title: tooltip } : {},
     },
     [
-      ...(excludable ? [createExcludeButton(course, term, excluded)] : []),
-      ...(pinnable ? [createPinButton(course, term, pinned)] : []),
+      ...(actions.length ? [el("div", { class: "card-actions" }, actions)] : []),
       el("span", { class: "code", text: course.id }),
       el("h3", { text: course.name }),
       el("div", { class: "course-meta" }, [el("strong", { text: `${course.credits} TC` })]),
