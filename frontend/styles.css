@@ -743,6 +743,9 @@ body[data-phase="graph"] .param-panel { display: none; }
   gap: 3px;
   min-width: 0;
 }
+.param-select-field-full {
+  grid-column: 1 / -1;
+}
 .param-select {
   width: 100%;
   padding: 4px 6px;

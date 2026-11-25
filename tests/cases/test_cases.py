@@ -59,15 +59,42 @@ TEST_CASES: Dict[str, Dict[str, Any]] = {
 }
 
 
+def list_test_cases() -> list[Dict[str, Any]]:
+    """Quét và trả về danh sách metadata của tất cả test case JSON trong tests/cases/."""
+    cases: list[Dict[str, Any]] = []
+    for file_path in sorted(CASES_DIR.glob("*.json")):
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            continue
+        case_id = str(data.get("case_id") or file_path.stem)
+        cases.append({
+            "id": case_id,
+            "name": data.get("name", f"Test Case {case_id}"),
+            "cohort": data.get("cohort", DEFAULT_COHORT),
+            "file": file_path.name,
+        })
+    cases.sort(key=lambda c: (0, int(c["id"])) if c["id"].isdigit() else (1, c["id"]))
+    return cases
+
+
 def get_test_case(case_num: str = "2") -> Tuple[Dict[str, int], str, int]:
     """
     Trả về bộ dữ liệu (completed_courses, case_name, default_cohort) đọc trực tiếp từ file JSON.
     """
     case_key = str(case_num)
-    meta = TEST_CASES.get(case_key, TEST_CASES["2"])
+    meta = TEST_CASES.get(case_key)
+    if meta is None:
+        for item in list_test_cases():
+            if item["id"] == case_key:
+                meta = item
+                break
+    if meta is None:
+        meta = TEST_CASES["2"]
     filename = meta["file"]
     data = load_case_file(filename)
     completed = data.get("completed_courses", {})
     name = data.get("name", meta["name"])
-    cohort = data.get("cohort", meta["default_cohort"])
+    cohort = data.get("cohort", meta.get("default_cohort", meta.get("cohort", DEFAULT_COHORT)))
     return completed, name, cohort
