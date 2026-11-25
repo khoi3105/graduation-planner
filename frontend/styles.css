@@ -248,7 +248,6 @@ body[data-phase="graph"] .pill-btn { display: none; }
     transform .9s cubic-bezier(.16,.75,.18,1),
     box-shadow .25s,
     border-color .25s;
-  will-change: transform, opacity;
 }
 .course-card.visible { opacity: 1; transform: translateY(0) scale(1); }
 .course-card:hover { border-color: var(--blue); box-shadow: 0 22px 44px rgba(49,87,213,.13); }
@@ -471,8 +470,7 @@ body[data-phase="graph"] .pill-btn { display: none; }
 .add-course-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.55);
   z-index: 1000;
   display: grid;
   place-items: center;
