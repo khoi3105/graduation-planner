@@ -48,6 +48,30 @@ const SLIDER_DEFS = [
 
 const PARAM_KEYS = ["min", "max", "c_ideal", "m1", "m2", "w1", "w2"];
 
+const COHORT_OPTIONS = [
+  { value: "2023", label: "K2023" },
+  { value: "2024", label: "K2024" },
+  { value: "2025", label: "K2025" },
+  { value: "2026", label: "K2026" },
+];
+
+const MAJOR_OPTIONS = [
+  { value: "cntt", label: "CNTT (Công nghệ thông tin)" },
+  { value: "ktpm", label: "KTPM (Kỹ thuật phần mềm)" },
+  { value: "khmt", label: "KHMT (Khoa học máy tính)" },
+  { value: "attt", label: "ATTT (An toàn thông tin)" },
+  { value: "httt", label: "HTTT (Hệ thống thông tin)" },
+  { value: "khdl", label: "KHDL (Khoa học dữ liệu)" },
+  { value: "cngt", label: "CNGT (Công nghệ tri thức)" },
+  { value: "mmt", label: "MMT & VT (Mạng máy tính)" },
+  { value: "tgmt", label: "TGMT (Thị giác máy tính)" },
+];
+
+function normalizeMajor(raw) {
+  const key = String(raw || "cntt").toLowerCase().trim();
+  return key === "mmt_vt" ? "mmt" : key;
+}
+
 function readValuesFromUrlAndLimits(limits = {}) {
   const params = new URLSearchParams(window.location.search);
   const base = PARAM_PRESETS[0];
@@ -56,7 +80,14 @@ function readValuesFromUrlAndLimits(limits = {}) {
     if (raw !== null && raw !== "" && !Number.isNaN(Number(raw))) return Number(raw);
     return fallback;
   };
+  const cohortRaw = params.get("cohort");
+  const cohort = cohortRaw && !Number.isNaN(Number(cohortRaw))
+    ? String(Number(cohortRaw))
+    : String(limits.cohort ?? "2024");
+  const major = normalizeMajor(params.get("major") || params.get("cn") || limits.major || "cntt");
   return {
+    cohort,
+    major,
     min: num("min", limits.min_credits ?? base.min),
     max: num("max", limits.max_credits ?? base.max),
     c_ideal: num("c_ideal", limits.max_credits ?? base.c_ideal),
@@ -163,7 +194,39 @@ export function initParamPanel(container, { onApply }) {
     ]);
   }));
 
-  const body = el("div", { class: "param-body" }, [table, sliderBox]);
+  const createSelect = (label, options, initial, onChange) => {
+    const select = el(
+      "select",
+      { class: "param-select", attrs: { "aria-label": label } },
+      options.map((opt) =>
+        el("option", { attrs: { value: opt.value }, text: opt.label }),
+      ),
+    );
+    select.value = initial;
+    select.addEventListener("change", () => onChange(select.value));
+    return {
+      select,
+      row: el("label", { class: "param-select-field" }, [
+        el("span", { class: "param-slider-label", text: label }),
+        select,
+      ]),
+    };
+  };
+
+  const cohortField = createSelect("Cohort", COHORT_OPTIONS, values.cohort, (val) => {
+    values.cohort = val;
+    commit();
+  });
+  const majorField = createSelect("Specialization", MAJOR_OPTIONS, values.major, (val) => {
+    values.major = val;
+    commit();
+  });
+  const selectBox = el("div", { class: "param-selects" }, [
+    cohortField.row,
+    majorField.row,
+  ]);
+
+  const body = el("div", { class: "param-body" }, [selectBox, table, sliderBox]);
   container.classList.toggle("collapsed", collapsed);
   container.replaceChildren(header, body);
 
@@ -175,6 +238,8 @@ export function initParamPanel(container, { onApply }) {
   });
 
   function syncInputs() {
+    cohortField.select.value = values.cohort;
+    majorField.select.value = values.major;
     for (const def of SLIDER_DEFS) {
       const entry = sliders.get(def.key);
       entry.input.value = String(values[def.key]);
@@ -190,6 +255,9 @@ export function initParamPanel(container, { onApply }) {
 
   function commit() {
     const url = new URL(window.location.href);
+    url.searchParams.set("cohort", values.cohort);
+    url.searchParams.set("major", values.major);
+    url.searchParams.delete("cn");
     for (const key of PARAM_KEYS) {
       url.searchParams.set(key, String(values[key]));
     }
