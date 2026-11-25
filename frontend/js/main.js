@@ -1,6 +1,6 @@
 // Page controller: owns the single `phase` and every transition between phases.
 import { fetchPlan } from "./api.js";
-import { renderCategoryView, renderTermView } from "./cards.js";
+import { createCard, renderCategoryView, renderTermView } from "./cards.js";
 import { Phase, PHASE_HINTS, REDUCED_MOTION } from "./config.js";
 import { $ } from "./dom.js";
 import { installGestures } from "./gestures.js";
@@ -43,6 +43,8 @@ const state = {
   locked: false, // true while a transition is settling; gestures are ignored
   refreshing: false, // a pin change is re-solving
   transition: 0, // id of the latest transition, so a stale one cannot unlock a newer one
+  dirty: { categories: true, terms: true },
+  termsHaveUnselected: false,
 };
 
 const revealer = new Revealer();
@@ -83,6 +85,9 @@ function goTo(next, { force = false } = {}) {
       graphView.open(state.data).then(unlock);
       break;
     case Phase.TERMS:
+      if (state.dirty.terms && state.data) {
+        renderPhaseView(Phase.TERMS, { animate: false });
+      }
       revealer.replay(ui.terms);
       // land at the bottom so scrolling up walks back through the timeline
       window.scrollTo({
@@ -92,6 +97,9 @@ function goTo(next, { force = false } = {}) {
       requestAnimationFrame(unlock);
       break;
     default:
+      if (state.dirty.categories && state.data) {
+        renderPhaseView(Phase.CATEGORIES, { animate: true });
+      }
       window.scrollTo({ top: 0, behavior: "instant" });
       requestAnimationFrame(unlock);
   }
@@ -140,6 +148,11 @@ function bindControls() {
     sync(); // apply the initial state, whatever the browser restored
   };
   bindToggle(ui.hideUnselected, "hide-unselected");
+  ui.hideUnselected.addEventListener("change", () => {
+    if (!ui.hideUnselected.checked && !state.termsHaveUnselected && state.data) {
+      renderPhaseView(Phase.TERMS, { animate: false });
+    }
+  });
   bindToggle(ui.showReasons, "show-reasons");
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && state.phase === Phase.GRAPH)
@@ -173,24 +186,38 @@ async function init() {
   renderAll();
 }
 
-function renderAll({ animate = true } = {}) {
+function renderPhaseView(phase, { animate = true } = {}) {
   const { courses, limits } = state.data;
   const pins = limits?.pinned_courses ?? {};
   const excludes = currentExcludes();
+  const visible = !animate;
+
+  if (phase === Phase.CATEGORIES) {
+    renderCategoryView(ui.categories, courses, pins, excludes, { visible });
+    state.dirty.categories = false;
+    if (animate) revealer.watch(ui.categories.querySelectorAll(".course-card"));
+  } else if (phase === Phase.TERMS) {
+    const includeUnselected = !ui.hideUnselected.checked;
+    renderTermView(ui.terms, courses, pins, excludes, {
+      includeUnselected,
+      visible,
+    });
+    state.termsHaveUnselected = includeUnselected;
+    state.dirty.terms = false;
+    if (animate) revealer.watch(ui.terms.querySelectorAll(".course-card"));
+  }
+}
+
+function renderAll({ animate = true } = {}) {
+  const { limits } = state.data;
   ui.count.textContent = summaryText(state.data);
   paramPanel.sync(limits);
   renderStatus();
 
-  renderCategoryView(ui.categories, courses, pins, excludes);
-  renderTermView(ui.terms, courses, pins, excludes);
-  const categoryCards = ui.categories.querySelectorAll(".course-card");
-  const termCards = ui.terms.querySelectorAll(".course-card");
-  if (animate) {
-    revealer.watch(categoryCards);
-    revealer.watch(termCards);
-  } else {
-    categoryCards.forEach((card) => card.classList.add("visible"));
-    termCards.forEach((card) => card.classList.add("visible"));
+  state.dirty.categories = true;
+  state.dirty.terms = true;
+  if (state.phase === Phase.CATEGORIES || state.phase === Phase.TERMS) {
+    renderPhaseView(state.phase, { animate });
   }
 }
 
@@ -302,6 +329,7 @@ function openAddCourseModal(term) {
     .querySelectorAll(".add-course-modal-backdrop")
     .forEach((el) => el.remove());
   const eligible = getEligibleCoursesForTerm(term, state.data);
+  const eligibleById = new Map(eligible.map((c) => [c.id, c]));
 
   const backdrop = document.createElement("div");
   backdrop.className = "add-course-modal-backdrop";
@@ -328,8 +356,15 @@ function openAddCourseModal(term) {
   const listContainer = document.createElement("div");
   listContainer.className = "modal-course-list";
 
+  const keyHandler = (e) => {
+    if (e.key === "Escape") close();
+  };
+  const close = () => {
+    backdrop.remove();
+    document.removeEventListener("keydown", keyHandler);
+  };
+
   function renderList(filter = "") {
-    listContainer.innerHTML = "";
     const q = filter.trim().toLowerCase();
     const matched = eligible.filter(
       (c) =>
@@ -347,7 +382,8 @@ function openAddCourseModal(term) {
       return;
     }
 
-    matched.forEach((course) => {
+    const fragment = document.createDocumentFragment();
+    for (const course of matched) {
       const item = document.createElement("div");
       item.className = "modal-course-item";
       item.dataset.id = course.id;
@@ -362,15 +398,46 @@ function openAddCourseModal(term) {
           <button type="button" class="item-add-btn">＋ Thêm</button>
         </div>
       `;
-      item.addEventListener("click", () => {
-        backdrop.remove();
-        const pins = currentPins();
-        pins[course.id] = term;
-        applyPins(pins, { subject: `${course.id} in term ${term}` });
-      });
-      listContainer.appendChild(item);
-    });
+      fragment.appendChild(item);
+    }
+    listContainer.replaceChildren(fragment);
   }
+
+  listContainer.addEventListener("click", (e) => {
+    const item = e.target.closest(".modal-course-item");
+    if (!item) return;
+    const course = eligibleById.get(item.dataset.id);
+    if (!course) return;
+
+    close();
+    const pins = currentPins();
+    pins[course.id] = term;
+
+    let optimisticCard = null;
+    const grid = ui.terms.querySelector(
+      `.term-band[data-term="${term}"] .category-course-grid`,
+    );
+    if (grid) {
+      optimisticCard = createCard(
+        { ...course, term, status: "scheduled" },
+        { term, pinned: true, showPin: true, visible: true },
+      );
+      optimisticCard.classList.add("pending");
+      const addCard = grid.querySelector(".add-course-card");
+      if (addCard) {
+        addCard.classList.add("pending");
+        grid.insertBefore(optimisticCard, addCard);
+      } else {
+        grid.append(optimisticCard);
+      }
+    }
+
+    applyPins(pins, {
+      card: optimisticCard,
+      optimistic: true,
+      subject: `${course.id} in term ${term}`,
+    });
+  });
 
   renderList();
 
@@ -383,15 +450,8 @@ function openAddCourseModal(term) {
   backdrop.appendChild(modal);
   document.body.appendChild(backdrop);
 
-  setTimeout(() => searchInput.focus(), 50);
+  requestAnimationFrame(() => searchInput.focus());
 
-  const close = () => {
-    backdrop.remove();
-    document.removeEventListener("keydown", keyHandler);
-  };
-  const keyHandler = (e) => {
-    if (e.key === "Escape") close();
-  };
   document.addEventListener("keydown", keyHandler);
   header.querySelector(".modal-close-btn").addEventListener("click", close);
   backdrop.addEventListener("click", (e) => {
@@ -513,6 +573,7 @@ async function applyPreferences({
   pins = currentPins(),
   excludes = currentExcludes(),
   card = null,
+  optimistic = false,
   subject = "preference change",
 } = {}) {
   if (state.refreshing) return;
@@ -527,6 +588,7 @@ async function applyPreferences({
 
   state.refreshing = true;
   if (isElement) card.classList.add("pending");
+  let applied = false;
   try {
     const data = await fetchPlan(url.search);
     if (data?.summary_text) {
@@ -559,6 +621,7 @@ async function applyPreferences({
     state.data = data;
     history.replaceState(null, "", url);
     renderAll({ animate: false });
+    applied = true;
   } catch (error) {
     showBanner(ui.banner, {
       title: "Could not update the plan",
@@ -566,7 +629,16 @@ async function applyPreferences({
       actions: [{ label: "Dismiss", onClick: renderStatus }],
     });
   } finally {
-    if (isElement) card.classList.remove("pending");
+    if (isElement) {
+      if (optimistic && !applied) {
+        card.remove();
+        ui.terms
+          .querySelectorAll(".add-course-card.pending")
+          .forEach((el) => el.classList.remove("pending"));
+      } else {
+        card.classList.remove("pending");
+      }
+    }
     state.refreshing = false;
   }
 }

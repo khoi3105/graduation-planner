@@ -18,19 +18,27 @@ function createBand(title, dataset, extraClass = "") {
   return { section, grid };
 }
 
-const PIN_ICON =
-  '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">' +
-  '<path d="M9.8 1.4 14.6 6.2l-1.2.5-2.3 2.3.3 3.4-.9.9L7 10.2l-3.9 3.9-.9-.9L6.1 9.3 2.7 5.9l.9-.9 3.4.3 2.3-2.3z"/></svg>';
+const makeSvgTemplate = (markup) => {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = markup;
+  return tpl.content.firstElementChild;
+};
 
-const EXCLUDE_ICON =
+const PIN_ICON_NODE = makeSvgTemplate(
+  '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">' +
+  '<path d="M9.8 1.4 14.6 6.2l-1.2.5-2.3 2.3.3 3.4-.9.9L7 10.2l-3.9 3.9-.9-.9L6.1 9.3 2.7 5.9l.9-.9 3.4.3 2.3-2.3z"/></svg>',
+);
+
+const EXCLUDE_ICON_NODE = makeSvgTemplate(
   '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
-  '<path d="M3 3l10 10M13 3L3 13"/></svg>';
+  '<path d="M3 3l10 10M13 3L3 13"/></svg>',
+);
 
 function createPinButton(course, term, pinned) {
   const label = pinned
     ? `Unpin ${course.id}`
     : `Pin ${course.id}${term ? ` to term ${term}` : ""}`;
-  const button = el("button", {
+  return el("button", {
     class: "pin-btn",
     attrs: {
       type: "button",
@@ -38,16 +46,14 @@ function createPinButton(course, term, pinned) {
       "aria-label": label,
       title: label,
     },
-  });
-  button.innerHTML = PIN_ICON; // static markup, no data interpolated
-  return button;
+  }, [PIN_ICON_NODE.cloneNode(true)]);
 }
 
 function createExcludeButton(course, term, excluded) {
   const label = excluded
     ? `Bỏ cấm ${course.id}`
     : `Bỏ ${course.id}${term ? ` ở kỳ ${term}` : " khỏi CTĐT"}`;
-  const button = el("button", {
+  return el("button", {
     class: ["exclude-btn", excluded && "active"],
     attrs: {
       type: "button",
@@ -55,9 +61,7 @@ function createExcludeButton(course, term, excluded) {
       "aria-label": label,
       title: label,
     },
-  });
-  button.innerHTML = EXCLUDE_ICON;
-  return button;
+  }, [EXCLUDE_ICON_NODE.cloneNode(true)]);
 }
 
 /**
@@ -75,12 +79,14 @@ export function createCard(
     showPin = true,
     excluded = false,
     showExclude = true,
+    visible = false,
   } = {},
 ) {
   const status = statusOf(course);
   const pinnable = showPin && status !== "passed" && status !== "unavailable";
   const excludable = showExclude && status !== "passed";
-  const tooltip = formatReasons(course.reasons).join("\n");
+  const reasons = formatReasons(course.reasons);
+  const tooltip = reasons.join("\n");
   const offered = (course.offered_terms || []).join(",");
   const actions = [
     ...(excludable ? [createExcludeButton(course, term, excluded)] : []),
@@ -95,6 +101,7 @@ export function createCard(
         course.critical && "critical",
         pinned && "pinned",
         excluded && "excluded",
+        visible && "visible",
       ],
       dataset: { id: course.id, term: term || course.term || "", offered },
       attrs: tooltip ? { title: tooltip } : {},
@@ -111,7 +118,7 @@ export function createCard(
       el(
         "ul",
         { class: "course-reasons" },
-        formatReasons(course.reasons).map((text) => el("li", { text })),
+        reasons.map((text) => el("li", { text })),
       ),
     ],
   );
@@ -122,6 +129,7 @@ export function renderCategoryView(
   courses,
   pins = {},
   excludes = [],
+  { visible = false } = {},
 ) {
   const excludeSet = new Set(excludes);
   const bands = [...groupByCategory(courses)].map(([groupId, items]) => {
@@ -140,6 +148,7 @@ export function renderCategoryView(
           showPin: true,
           excluded: isExcluded,
           showExclude: true,
+          visible,
         });
       }),
     );
@@ -169,7 +178,13 @@ export function createAddCourseCard(term) {
   );
 }
 
-export function renderTermView(container, courses, pins = {}, excludes = []) {
+export function renderTermView(
+  container,
+  courses,
+  pins = {},
+  excludes = [],
+  { includeUnselected = true, visible = false } = {},
+) {
   const excludeSet = new Set(excludes);
   const grids = new Map();
   const maxPassedTerm = Math.max(
@@ -184,6 +199,7 @@ export function renderTermView(container, courses, pins = {}, excludes = []) {
   for (const { course, term } of termPlacements(
     courses,
     new Set(grids.keys()),
+    { includeUnselected },
   )) {
     const isPinned = pins[course.id] === term;
     const isExcluded = excludeSet.has(`${course.id}:${term}`);
@@ -195,6 +211,7 @@ export function renderTermView(container, courses, pins = {}, excludes = []) {
         showPin: isPinned,
         excluded: isExcluded,
         showExclude: true,
+        visible,
       }),
     );
   }

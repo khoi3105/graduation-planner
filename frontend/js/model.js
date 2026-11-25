@@ -46,11 +46,12 @@ export function usedTerms(courses) {
  * Where each course appears in the term view: scheduled/passed courses once in their term,
  * unselected ones once in every later term they are offered (so they can be pinned there). Terms without a band are skipped.
  */
-export function termPlacements(courses, bandTerms) {
+export function termPlacements(courses, bandTerms, { includeUnselected = true } = {}) {
   const placements = [];
   for (const course of courses) {
     const status = statusOf(course);
     if (status === "unavailable") continue; // nothing to show: it cannot be taken in any term
+    if (status === "unselected" && !includeUnselected) continue;
     const terms = status === "unselected" ? course.offered_terms ?? [] : hasTerm(course) ? [course.term] : [];
     for (const term of terms) {
       if (bandTerms.has(term)) placements.push({ course, term });
