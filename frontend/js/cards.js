@@ -1,13 +1,20 @@
 import { el } from "./dom.js";
 import { formatReasons } from "./reasons.js";
-import { groupByCategory, shortCategory, statusOf, termPlacements, usedTerms } from "./model.js";
+import {
+  groupByCategory,
+  shortCategory,
+  statusOf,
+  termPlacements,
+  usedTerms,
+} from "./model.js";
 
 function createBand(title, dataset, extraClass = "") {
   const grid = el("div", { class: "category-course-grid" });
-  const section = el("section", { class: ["category-band", extraClass], dataset }, [
-    el("h2", { class: "category-title", text: title }),
-    grid,
-  ]);
+  const section = el(
+    "section",
+    { class: ["category-band", extraClass], dataset },
+    [el("h2", { class: "category-title", text: title }), grid],
+  );
   return { section, grid };
 }
 
@@ -20,17 +27,34 @@ const EXCLUDE_ICON =
   '<path d="M3 3l10 10M13 3L3 13"/></svg>';
 
 function createPinButton(course, term, pinned) {
-  const label = pinned ? `Unpin ${course.id}` : `Pin ${course.id}${term ? ` to term ${term}` : ""}`;
-  const button = el("button", { class: "pin-btn", attrs: { type: "button", "aria-pressed": String(pinned), "aria-label": label, title: label } });
+  const label = pinned
+    ? `Unpin ${course.id}`
+    : `Pin ${course.id}${term ? ` to term ${term}` : ""}`;
+  const button = el("button", {
+    class: "pin-btn",
+    attrs: {
+      type: "button",
+      "aria-pressed": String(pinned),
+      "aria-label": label,
+      title: label,
+    },
+  });
   button.innerHTML = PIN_ICON; // static markup, no data interpolated
   return button;
 }
 
 function createExcludeButton(course, term, excluded) {
-  const label = excluded ? `Bỏ cấm ${course.id}` : `Bỏ ${course.id}${term ? ` ở kỳ ${term}` : " khỏi CTĐT"}`;
+  const label = excluded
+    ? `Bỏ cấm ${course.id}`
+    : `Bỏ ${course.id}${term ? ` ở kỳ ${term}` : " khỏi CTĐT"}`;
   const button = el("button", {
     class: ["exclude-btn", excluded && "active"],
-    attrs: { type: "button", "aria-pressed": String(excluded), "aria-label": label, title: label },
+    attrs: {
+      type: "button",
+      "aria-pressed": String(excluded),
+      "aria-label": label,
+      title: label,
+    },
   });
   button.innerHTML = EXCLUDE_ICON;
   return button;
@@ -45,7 +69,13 @@ function createExcludeButton(course, term, excluded) {
  */
 export function createCard(
   course,
-  { term = course.term, pinned = false, showPin = true, excluded = false, showExclude = true } = {},
+  {
+    term = course.term,
+    pinned = false,
+    showPin = true,
+    excluded = false,
+    showExclude = true,
+  } = {},
 ) {
   const status = statusOf(course);
   const pinnable = showPin && status !== "passed" && status !== "unavailable";
@@ -59,31 +89,60 @@ export function createCard(
   return el(
     "article",
     {
-      class: ["course-card", status, course.critical && "critical", pinned && "pinned", excluded && "excluded"],
+      class: [
+        "course-card",
+        status,
+        course.critical && "critical",
+        pinned && "pinned",
+        excluded && "excluded",
+      ],
       dataset: { id: course.id, term: term || course.term || "", offered },
       attrs: tooltip ? { title: tooltip } : {},
     },
     [
-      ...(actions.length ? [el("div", { class: "card-actions" }, actions)] : []),
+      ...(actions.length
+        ? [el("div", { class: "card-actions" }, actions)]
+        : []),
       el("span", { class: "code", text: course.id }),
       el("h3", { text: course.name }),
-      el("div", { class: "course-meta" }, [el("strong", { text: `${course.credits} TC` })]),
-      el("ul", { class: "course-reasons" }, formatReasons(course.reasons).map((text) => el("li", { text }))),
+      el("div", { class: "course-meta" }, [
+        el("strong", { text: `${course.credits} TC` }),
+      ]),
+      el(
+        "ul",
+        { class: "course-reasons" },
+        formatReasons(course.reasons).map((text) => el("li", { text })),
+      ),
     ],
   );
 }
 
-export function renderCategoryView(container, courses, pins = {}, excludes = []) {
+export function renderCategoryView(
+  container,
+  courses,
+  pins = {},
+  excludes = [],
+) {
   const excludeSet = new Set(excludes);
   const bands = [...groupByCategory(courses)].map(([groupId, items]) => {
-    const { section, grid } = createBand(shortCategory(groupId), { group: groupId });
+    const { section, grid } = createBand(shortCategory(groupId), {
+      group: groupId,
+    });
     // In category view, pinning and excluding is enabled for all unpassed courses!
-    grid.append(...items.map((course) => {
-      const isPinned = course.id in pins;
-      const term = isPinned ? pins[course.id] : (course.term || null);
-      const isExcluded = excludeSet.has(course.id);
-      return createCard(course, { pinned: isPinned, term, showPin: true, excluded: isExcluded, showExclude: true });
-    }));
+    grid.append(
+      ...items.map((course) => {
+        const isPinned = course.id in pins;
+        const term = isPinned ? pins[course.id] : course.term || null;
+        const isExcluded = excludeSet.has(course.id);
+        return createCard(course, {
+          pinned: isPinned,
+          term,
+          showPin: true,
+          excluded: isExcluded,
+          showExclude: true,
+        });
+      }),
+    );
     return section;
   });
   container.replaceChildren(...bands);
@@ -95,12 +154,17 @@ export function createAddCourseCard(term) {
     {
       class: ["course-card", "add-course-card"],
       dataset: { term },
-      attrs: { role: "button", tabindex: "0", "aria-label": `Thêm môn vào Kỳ ${term}` },
+      attrs: { role: "button", tabindex: "0", "aria-label": `Thêm môn` },
     },
     [
-      el("div", { class: "add-course-icon-wrap" }, [el("span", { class: "add-course-plus", text: "+" })]),
-      el("h3", { class: "add-course-title", text: `Thêm môn vào Kỳ ${term}` }),
-      el("p", { class: "add-course-desc", text: "Chọn môn mở lớp trong kỳ này" }),
+      el("div", { class: "add-course-icon-wrap" }, [
+        el("span", { class: "add-course-plus", text: "+" }),
+      ]),
+      el("h3", { class: "add-course-title", text: `Thêm môn` }),
+      el("p", {
+        class: "add-course-desc",
+        text: "Chọn môn mở lớp trong kỳ này",
+      }),
     ],
   );
 }
@@ -108,17 +172,31 @@ export function createAddCourseCard(term) {
 export function renderTermView(container, courses, pins = {}, excludes = []) {
   const excludeSet = new Set(excludes);
   const grids = new Map();
-  const maxPassedTerm = Math.max(...courses.filter((c) => c.passed).map((c) => c.term || 0), 0);
+  const maxPassedTerm = Math.max(
+    ...courses.filter((c) => c.passed).map((c) => c.term || 0),
+    0,
+  );
   const bands = usedTerms(courses).map((term) => {
     const { section, grid } = createBand(`TERM ${term}`, { term }, "term-band");
     grids.set(term, grid);
     return section;
   });
-  for (const { course, term } of termPlacements(courses, new Set(grids.keys()))) {
+  for (const { course, term } of termPlacements(
+    courses,
+    new Set(grids.keys()),
+  )) {
     const isPinned = pins[course.id] === term;
     const isExcluded = excludeSet.has(`${course.id}:${term}`);
     // In term view, ONLY show pin badge if this course is currently pinned by user
-    grids.get(term).append(createCard(course, { term, pinned: isPinned, showPin: isPinned, excluded: isExcluded, showExclude: true }));
+    grids.get(term).append(
+      createCard(course, {
+        term,
+        pinned: isPinned,
+        showPin: isPinned,
+        excluded: isExcluded,
+        showExclude: true,
+      }),
+    );
   }
   for (const [term, grid] of grids.entries()) {
     if (term > maxPassedTerm) {
