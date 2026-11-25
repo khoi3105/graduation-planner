@@ -76,6 +76,7 @@ class _LruCache:
 
 
 _results = _LruCache(RESULT_CACHE_SIZE)
+_inputs_cache = _LruCache(16)
 _solve_slots = threading.BoundedSemaphore(MAX_CONCURRENT_SOLVES)
 
 
@@ -102,13 +103,27 @@ def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInput
     completed, case_name, default_cohort = get_test_case(request.case)
     cohort = request.cohort if request.cohort is not None else default_cohort
     offerings = cohort_offerings_path(OFFERINGS_FILE, cohort)
+    cache_key = (
+        request.case,
+        cohort,
+        major,
+        str(curriculum),
+        str(offerings),
+        file_stamp(curriculum, offerings, DEPENDENCIES_FILE),
+    )
+    cached = _inputs_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     paths = dict(ctdt_path=curriculum, mo_hp_path=offerings, dependencies_path=DEPENDENCIES_FILE)
 
     # convert_data owns the "has an offering" filter, so it is asked twice rather than
     # re-implemented here.
     groups, courses = load_curriculum_and_offerings(**paths, filter_no_offerings=True)
     _, all_courses = load_curriculum_and_offerings(**paths)
-    return PlanInputs(groups, courses, all_courses, completed, case_name, cohort, major)
+    inputs = PlanInputs(groups, courses, all_courses, completed, case_name, cohort, major)
+    _inputs_cache.put(cache_key, inputs)
+    return inputs
 
 
 def build_config(inputs: PlanInputs, request: PlanRequest, horizon: Horizon) -> SolverConfig:
