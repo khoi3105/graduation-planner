@@ -16,7 +16,7 @@ from typing import Any
 from constraints_engine import solve_academic_plan
 from mvp.convert_data import load_curriculum_and_offerings
 from mvp.schema import SolverConfig
-from tests.cases import get_test_case
+from tests.cases import get_test_case, list_test_cases
 
 from .diagnostics import summarize_error
 from .explain import ExplainContext, explain_course
@@ -76,6 +76,7 @@ class _LruCache:
 
 
 _results = _LruCache(RESULT_CACHE_SIZE)
+_inputs_cache = _LruCache(16)
 _solve_slots = threading.BoundedSemaphore(MAX_CONCURRENT_SOLVES)
 
 
@@ -92,8 +93,8 @@ def solve_plan(request: PlanRequest) -> dict:
         inputs = load_inputs(request, curriculum, major)
         config = build_config(inputs, request, horizon)
         engine_terms = engine_offered_terms(inputs, config, horizon, request)
-        output, elapsed = run_solver(inputs, request, horizon, config)
-    payload = serialize_plan(request, horizon, inputs, output, elapsed, engine_terms)
+        output, elapsed, summary_text = run_solver(inputs, request, horizon, config)
+    payload = serialize_plan(request, horizon, inputs, output, elapsed, engine_terms, summary_text=summary_text)
     _results.put(key, payload)
     return payload
 
@@ -102,13 +103,27 @@ def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInput
     completed, case_name, default_cohort = get_test_case(request.case)
     cohort = request.cohort if request.cohort is not None else default_cohort
     offerings = cohort_offerings_path(OFFERINGS_FILE, cohort)
+    cache_key = (
+        request.case,
+        cohort,
+        major,
+        str(curriculum),
+        str(offerings),
+        file_stamp(curriculum, offerings, DEPENDENCIES_FILE),
+    )
+    cached = _inputs_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     paths = dict(ctdt_path=curriculum, mo_hp_path=offerings, dependencies_path=DEPENDENCIES_FILE)
 
     # convert_data owns the "has an offering" filter, so it is asked twice rather than
     # re-implemented here.
     groups, courses = load_curriculum_and_offerings(**paths, filter_no_offerings=True)
     _, all_courses = load_curriculum_and_offerings(**paths)
-    return PlanInputs(groups, courses, all_courses, completed, case_name, cohort, major)
+    inputs = PlanInputs(groups, courses, all_courses, completed, case_name, cohort, major)
+    _inputs_cache.put(cache_key, inputs)
+    return inputs
 
 
 def build_config(inputs: PlanInputs, request: PlanRequest, horizon: Horizon) -> SolverConfig:
@@ -118,6 +133,9 @@ def build_config(inputs: PlanInputs, request: PlanRequest, horizon: Horizon) -> 
         max_terms=horizon.terms,
         completed_courses=list(inputs.completed),
         pinned_courses=request.pins,
+        excluded_courses=request.excluded_courses,
+        term_excluded_courses=request.term_excluded_courses,
+        included_courses=request.included_courses,
     )
 
 
@@ -150,24 +168,54 @@ def engine_offered_terms(inputs: PlanInputs, config, horizon: Horizon, request: 
 
 
 def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon, config):
-    started = time.perf_counter()
-    output = solve_academic_plan(
-        groups=inputs.groups,
-        courses=inputs.courses,
-        config=config,
-        cohort=inputs.cohort,
-        completed_courses=inputs.completed,
-        constraint_mask=ENABLE_ALL_CONSTRAINTS,
-        num_terms=horizon.terms,
-        terms_per_year=horizon.terms_per_year,
-        allow_fast_track=request.fast_track,
-        auto_fallback=request.auto_fallback,
+    import contextlib
+    import io
+    from tests.cases.display import print_group_credit_summary, print_schedule
+
+    objective_map = (
+        ("c_ideal", "C_ideal"),
+        ("m1", "M1"),
+        ("m2", "M2"),
+        ("w1", "w1"),
+        ("w2", "w2"),
     )
-    return output, time.perf_counter() - started
+    objective_options = {
+        opt_key: getattr(request, req_attr)
+        for req_attr, opt_key in objective_map
+        if getattr(request, req_attr) is not None
+    }
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        started = time.perf_counter()
+        output = solve_academic_plan(
+            groups=inputs.groups,
+            courses=inputs.courses,
+            config=config,
+            cohort=inputs.cohort,
+            completed_courses=inputs.completed,
+            constraint_mask=ENABLE_ALL_CONSTRAINTS,
+            num_terms=horizon.terms,
+            terms_per_year=horizon.terms_per_year,
+            allow_fast_track=request.fast_track,
+            auto_fallback=request.auto_fallback,
+            **objective_options,
+        )
+        elapsed = time.perf_counter() - started
+        if output and output.schedule:
+            print_schedule(output.schedule, title=f"LỘ TRÌNH HỌC TẬP - {inputs.case_name}")
+            print_group_credit_summary(output.schedule, completed_courses=inputs.completed, groups=inputs.groups)
+
+    summary_text = buf.getvalue()
+    if summary_text:
+        print(summary_text)
+
+    return output, elapsed, summary_text
 
 
 def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, output, elapsed: float,
-                   engine_terms: dict[str, list[int]] | None = None) -> dict:
+                   engine_terms: dict[str, list[int]] | None = None,
+                   summary_text: str = "") -> dict:
     completed = inputs.completed
     course_by_id = {course.id: course for course in inputs.all_courses}
     graph = CourseGraph(course_by_id.values(), completed)
@@ -233,7 +281,9 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
     return {
         "status": output.status,
         "elapsed_ms": round(elapsed * 1000, 2),
+        "case_id": request.case,
         "case_name": inputs.case_name,
+        "cases": list_test_cases(),
         "cohort": inputs.cohort,
         "completed_count": len(completed),
         "courses": nodes,
@@ -248,9 +298,12 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
             "major": inputs.major,
             "offerings_source": "engine" if engine_terms is not None else "slots",
             "pinned_courses": request.pins,
+            "excluded_courses": request.excluded_courses,
+            "term_excluded_courses": request.term_excluded_courses,
         },
         "unselected_courses": output.unselected_courses,
         "warnings": warnings,
+        "summary_text": summary_text,
         "error": output.error_message,
         "diagnostics": summarize_error(output.error_message),
     }

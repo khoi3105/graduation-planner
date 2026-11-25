@@ -1,13 +1,24 @@
 // Page controller: owns the single `phase` and every transition between phases.
 import { fetchPlan } from "./api.js";
-import { renderCategoryView, renderTermView } from "./cards.js";
+import { createCard, renderCategoryView, renderTermView } from "./cards.js";
 import { Phase, PHASE_HINTS, REDUCED_MOTION } from "./config.js";
 import { $ } from "./dom.js";
 import { installGestures } from "./gestures.js";
 import { GraphView } from "./graph/view.js";
-import { summaryText } from "./model.js";
+import {
+  getEligibleCoursesForTerm,
+  getValidPinTerms,
+  shortCategory,
+  summaryText,
+} from "./model.js";
+import { initParamPanel } from "./params.js";
 import { Revealer } from "./reveal.js";
-import { hideBanner, renderPinTray, showBanner } from "./status.js";
+import {
+  hideBanner,
+  renderExcludeTray,
+  renderPinTray,
+  showBanner,
+} from "./status.js";
 
 const ui = {
   canvas: $("#courseCanvas"),
@@ -18,22 +29,31 @@ const ui = {
   count: $("#courseCount"),
   banner: $("#statusBanner"),
   pinTray: $("#pinTray"),
+  excludeTray: $("#excludeTray"),
   viewBtn: $("#viewBtn"),
   graphBtn: $("#graphBtn"),
   hideUnselected: $("#hideUnselected"),
   showReasons: $("#showReasons"),
+  paramPanel: $("#paramPanel"),
 };
 
 const state = {
   data: null,
   phase: Phase.CATEGORIES,
-  locked: false,   // true while a transition is settling; gestures are ignored
+  locked: false, // true while a transition is settling; gestures are ignored
   refreshing: false, // a pin change is re-solving
-  transition: 0,   // id of the latest transition, so a stale one cannot unlock a newer one
+  transition: 0, // id of the latest transition, so a stale one cannot unlock a newer one
+  dirty: { categories: true, terms: true },
+  termsHaveUnselected: false,
 };
 
 const revealer = new Revealer();
-const graphView = new GraphView(ui.graph, { onBack: () => goTo(Phase.CATEGORIES, { force: true }) });
+const graphView = new GraphView(ui.graph, {
+  onBack: () => goTo(Phase.CATEGORIES, { force: true }),
+});
+const paramPanel = initParamPanel(ui.paramPanel, {
+  onApply: () => applyPreferences({ subject: "parameter change" }),
+});
 
 function playFlash() {
   if (REDUCED_MOTION) return;
@@ -47,7 +67,9 @@ function goTo(next, { force = false } = {}) {
   if (next === state.phase || (state.locked && !force)) return;
 
   const id = ++state.transition;
-  const unlock = () => { if (id === state.transition) state.locked = false; };
+  const unlock = () => {
+    if (id === state.transition) state.locked = false;
+  };
   state.locked = true;
   playFlash();
 
@@ -63,12 +85,21 @@ function goTo(next, { force = false } = {}) {
       graphView.open(state.data).then(unlock);
       break;
     case Phase.TERMS:
+      if (state.dirty.terms && state.data) {
+        renderPhaseView(Phase.TERMS, { animate: false });
+      }
       revealer.replay(ui.terms);
       // land at the bottom so scrolling up walks back through the timeline
-      window.scrollTo({ top: document.documentElement.scrollHeight - window.innerHeight, behavior: "instant" });
+      window.scrollTo({
+        top: document.documentElement.scrollHeight - window.innerHeight,
+        behavior: "instant",
+      });
       requestAnimationFrame(unlock);
       break;
     default:
+      if (state.dirty.categories && state.data) {
+        renderPhaseView(Phase.CATEGORIES, { animate: true });
+      }
       window.scrollTo({ top: 0, behavior: "instant" });
       requestAnimationFrame(unlock);
   }
@@ -76,13 +107,40 @@ function goTo(next, { force = false } = {}) {
 
 function bindControls() {
   ui.graphBtn.addEventListener("click", () => goTo(Phase.GRAPH));
-  ui.viewBtn.addEventListener("click", () => goTo(state.phase === Phase.TERMS ? Phase.CATEGORIES : Phase.TERMS));
+  ui.viewBtn.addEventListener("click", () =>
+    goTo(state.phase === Phase.TERMS ? Phase.CATEGORIES : Phase.TERMS),
+  );
   for (const container of [ui.categories, ui.terms]) {
     container.addEventListener("click", (event) => {
-      const button = event.target.closest(".pin-btn");
-      if (button) togglePin(button.closest(".course-card"));
+      const pinBtn = event.target.closest(".pin-btn");
+      if (pinBtn) {
+        togglePin(pinBtn.closest(".course-card"));
+        return;
+      }
+      const excludeBtn = event.target.closest(".exclude-btn");
+      if (excludeBtn) {
+        toggleExclude(excludeBtn.closest(".course-card"));
+        return;
+      }
     });
   }
+  document.addEventListener("click", (event) => {
+    const addCard = event.target.closest(".add-course-card");
+    if (addCard) {
+      const term = Number(addCard.dataset.term);
+      if (term > 0) openAddCourseModal(term);
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      const addCard = event.target.closest(".add-course-card");
+      if (addCard) {
+        event.preventDefault();
+        const term = Number(addCard.dataset.term);
+        if (term > 0) openAddCourseModal(term);
+      }
+    }
+  });
   // The checkbox is the single source of truth: body classes are always derived from it.
   const bindToggle = (input, className) => {
     const sync = () => document.body.classList.toggle(className, input.checked);
@@ -90,9 +148,15 @@ function bindControls() {
     sync(); // apply the initial state, whatever the browser restored
   };
   bindToggle(ui.hideUnselected, "hide-unselected");
+  ui.hideUnselected.addEventListener("change", () => {
+    if (!ui.hideUnselected.checked && !state.termsHaveUnselected && state.data) {
+      renderPhaseView(Phase.TERMS, { animate: false });
+    }
+  });
   bindToggle(ui.showReasons, "show-reasons");
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && state.phase === Phase.GRAPH) goTo(Phase.CATEGORIES, { force: true });
+    if (event.key === "Escape" && state.phase === Phase.GRAPH)
+      goTo(Phase.CATEGORIES, { force: true });
   });
   installGestures({
     canvas: ui.canvas,
@@ -106,53 +170,128 @@ async function init() {
   bindControls();
   try {
     state.data = await fetchPlan();
+    if (state.data?.summary_text) {
+      console.log(state.data.summary_text);
+    }
+    if (state.data?.error) {
+      console.warn(state.data.error);
+    }
   } catch (error) {
-    showBanner(ui.banner, { title: "Could not load the plan", headline: error.message });
+    showBanner(ui.banner, {
+      title: "Could not load the plan",
+      headline: error.message,
+    });
     return;
   }
   renderAll();
 }
 
-function renderAll() {
+function renderPhaseView(phase, { animate = true } = {}) {
   const { courses, limits } = state.data;
   const pins = limits?.pinned_courses ?? {};
-  ui.count.textContent = summaryText(state.data);
-  renderStatus();
+  const excludes = currentExcludes();
+  const visible = !animate;
 
-  renderCategoryView(ui.categories, courses, pins);
-  renderTermView(ui.terms, courses, pins);
-  revealer.watch(ui.categories.querySelectorAll(".course-card"));
-  revealer.watch(ui.terms.querySelectorAll(".course-card"));
+  if (phase === Phase.CATEGORIES) {
+    renderCategoryView(ui.categories, courses, pins, excludes, { visible });
+    state.dirty.categories = false;
+    if (animate) revealer.watch(ui.categories.querySelectorAll(".course-card"));
+  } else if (phase === Phase.TERMS) {
+    const includeUnselected = !ui.hideUnselected.checked;
+    renderTermView(ui.terms, courses, pins, excludes, {
+      includeUnselected,
+      visible,
+    });
+    state.termsHaveUnselected = includeUnselected;
+    state.dirty.terms = false;
+    if (animate) revealer.watch(ui.terms.querySelectorAll(".course-card"));
+  }
 }
 
-// ---- status: banner and pin tray -----------------------------------------------------------
+function renderAll({ animate = true } = {}) {
+  const { limits } = state.data;
+  ui.count.textContent = summaryText(state.data);
+  paramPanel.sync({
+    ...limits,
+    cohort: state.data.cohort,
+    case: state.data.case_id,
+    cases: state.data.cases,
+  });
+  renderStatus();
+
+  state.dirty.categories = true;
+  state.dirty.terms = true;
+  if (state.phase === Phase.CATEGORIES || state.phase === Phase.TERMS) {
+    renderPhaseView(state.phase, { animate });
+  }
+}
+
+// ---- status: banner, pin tray, and exclude tray --------------------------------------------
 
 const currentPins = () => ({ ...(state.data?.limits?.pinned_courses ?? {}) });
+
+function currentExcludes() {
+  const limits = state.data?.limits;
+  if (!limits?.excluded_courses && !limits?.term_excluded_courses) {
+    const url = new URL(window.location.href);
+    return (url.searchParams.get("exclude") || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  const globalEx = limits.excluded_courses ?? [];
+  const termExMap = limits.term_excluded_courses ?? {};
+  const tokens = [...globalEx];
+  for (const [id, terms] of Object.entries(termExMap)) {
+    for (const t of terms) {
+      tokens.push(`${id}:${t}`);
+    }
+  }
+  return [...new Set(tokens)];
+}
 
 /** The solver found nothing to schedule and said why. */
 const isFailed = (data) => Boolean(data?.error) && !data.timeline?.length;
 
 /** Pins the returned plan does not keep (the engine may drop one to rescue a plan). */
 function unmetPins(data, pins) {
-  const termOf = new Map(data.courses.map((course) => [course.id, course.term]));
+  const termOf = new Map(
+    data.courses.map((course) => [course.id, course.term]),
+  );
   return Object.keys(pins).filter((id) => termOf.get(id) !== pins[id]);
 }
 
 function conflictInfo(data) {
-  return data.diagnostics ?? { headline: data.error, items: [], suggestions: [], raw: data.error };
+  return (
+    data.diagnostics ?? {
+      headline: data.error,
+      items: [],
+      suggestions: [],
+      raw: data.error,
+    }
+  );
 }
 
 function renderStatus() {
   const { data } = state;
   const pins = currentPins();
+  const excludes = currentExcludes();
   const unmet = new Set(unmetPins(data, pins));
   renderPinTray(ui.pinTray, pins, {
     unmet,
     onUnpin: (id) => {
       const { [id]: _removed, ...rest } = pins;
-      applyPins(rest);
+      applyPreferences({ pins: rest });
     },
-    onClear: () => applyPins({}),
+    onClear: () => applyPreferences({ pins: {} }),
+  });
+  renderExcludeTray(ui.excludeTray, excludes, {
+    onUnexclude: (token) => {
+      applyPreferences({
+        excludes: currentExcludes().filter((t) => t !== token),
+      });
+    },
+    onClear: () => applyPreferences({ excludes: [] }),
   });
 
   if (!data.error) {
@@ -163,12 +302,21 @@ function renderStatus() {
   showBanner(ui.banner, {
     title: isFailed(data)
       ? "No plan could be built"
-      : unmet.size ? `The plan does not keep ${[...unmet].join(", ")} as pinned` : "The solver reported a problem",
+      : unmet.size
+        ? `The plan does not keep ${[...unmet].join(", ")} as pinned`
+        : "The solver reported a problem",
     headline: info.headline,
     items: info.items,
     hint: info.suggestions?.join(" "),
     raw: info.raw,
-    actions: Object.keys(pins).length ? [{ label: "Clear all pins", onClick: () => applyPins({}) }] : [],
+    actions: Object.keys(pins).length
+      ? [
+          {
+            label: "Clear all pins",
+            onClick: () => applyPreferences({ pins: {} }),
+          },
+        ]
+      : [],
   });
 }
 
@@ -176,61 +324,332 @@ function renderStatus() {
 // Pins live in the URL (`?pin=CSC14003:3,CSC10008:2`), the same parameter the API reads, so
 // they survive reloads and can be shared. Any change re-solves the plan.
 
-const pinParam = (pins) => Object.entries(pins).map(([id, term]) => `${id}:${term}`).join(",");
+const pinParam = (pins) =>
+  Object.entries(pins)
+    .map(([id, term]) => `${id}:${term}`)
+    .join(",");
 
-function togglePin(card) {
+function openAddCourseModal(term) {
+  document
+    .querySelectorAll(".add-course-modal-backdrop")
+    .forEach((el) => el.remove());
+  const eligible = getEligibleCoursesForTerm(term, state.data);
+  const eligibleById = new Map(eligible.map((c) => [c.id, c]));
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "add-course-modal-backdrop";
+
+  const modal = document.createElement("div");
+  modal.className = "add-course-modal";
+
+  const header = document.createElement("div");
+  header.className = "modal-header";
+  header.innerHTML = `
+    <div class="modal-title-group">
+      <h3>Thêm môn</h3>
+      <span class="modal-subtitle">${eligible.length} môn hợp lệ thỏa môn tiên quyết và lịch mở lớp</span>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Đóng">&times;</button>
+  `;
+
+  const searchWrap = document.createElement("div");
+  searchWrap.className = "modal-search-wrapper";
+  searchWrap.innerHTML = `
+    <input type="text" class="modal-search-input" placeholder="Tìm kiếm theo mã môn hoặc tên môn..." autocomplete="off">
+  `;
+
+  const listContainer = document.createElement("div");
+  listContainer.className = "modal-course-list";
+
+  const keyHandler = (e) => {
+    if (e.key === "Escape") close();
+  };
+  const close = () => {
+    backdrop.remove();
+    document.removeEventListener("keydown", keyHandler);
+  };
+
+  function renderList(filter = "") {
+    const q = filter.trim().toLowerCase();
+    const matched = eligible.filter(
+      (c) =>
+        !q ||
+        c.id.toLowerCase().includes(q) ||
+        c.name.toLowerCase().includes(q),
+    );
+
+    if (matched.length === 0) {
+      listContainer.innerHTML = `
+        <div class="modal-empty-hint">
+          ${eligible.length === 0 ? "Không có môn học nào có thể thêm vào kỳ này." : "Không tìm thấy môn học phù hợp với từ khóa."}
+        </div>
+      `;
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    for (const course of matched) {
+      const item = document.createElement("div");
+      item.className = "modal-course-item";
+      item.dataset.id = course.id;
+      item.innerHTML = `
+        <div class="item-left">
+          <span class="item-code">${course.id}</span>
+          <span class="item-name">${course.name}</span>
+          <span class="item-group">${shortCategory(course.group_id)}</span>
+        </div>
+        <div class="item-right">
+          <span class="item-credits">${course.credits} TC</span>
+          <button type="button" class="item-add-btn">＋ Thêm</button>
+        </div>
+      `;
+      fragment.appendChild(item);
+    }
+    listContainer.replaceChildren(fragment);
+  }
+
+  listContainer.addEventListener("click", (e) => {
+    const item = e.target.closest(".modal-course-item");
+    if (!item) return;
+    const course = eligibleById.get(item.dataset.id);
+    if (!course) return;
+
+    close();
+    const pins = currentPins();
+    pins[course.id] = term;
+
+    let optimisticCard = null;
+    const grid = ui.terms.querySelector(
+      `.term-band[data-term="${term}"] .category-course-grid`,
+    );
+    if (grid) {
+      optimisticCard = createCard(
+        { ...course, term, status: "scheduled" },
+        { term, pinned: true, showPin: true, visible: true },
+      );
+      optimisticCard.classList.add("pending");
+      const addCard = grid.querySelector(".add-course-card");
+      if (addCard) {
+        addCard.classList.add("pending");
+        grid.insertBefore(optimisticCard, addCard);
+      } else {
+        grid.append(optimisticCard);
+      }
+    }
+
+    applyPins(pins, {
+      card: optimisticCard,
+      optimistic: true,
+      subject: `${course.id} in term ${term}`,
+    });
+  });
+
+  renderList();
+
+  const searchInput = searchWrap.querySelector(".modal-search-input");
+  searchInput.addEventListener("input", (e) => renderList(e.target.value));
+
+  modal.appendChild(header);
+  modal.appendChild(searchWrap);
+  modal.appendChild(listContainer);
+  backdrop.appendChild(modal);
+  document.body.appendChild(backdrop);
+
+  requestAnimationFrame(() => searchInput.focus());
+
+  document.addEventListener("keydown", keyHandler);
+  header.querySelector(".modal-close-btn").addEventListener("click", close);
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) close();
+  });
+}
+
+function showTermPicker(card, offeredTerms, currentTerm = null) {
+  document.querySelectorAll(".term-picker-popover").forEach((p) => p.remove());
+
+  const popover = document.createElement("div");
+  popover.className = "term-picker-popover";
+  popover.innerHTML = '<div class="term-picker-title">Ghim vào kỳ:</div>';
+
+  const optionsContainer = document.createElement("div");
+  optionsContainer.className = "term-picker-options";
+
+  offeredTerms.forEach((term) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "term-picker-btn";
+    if (term === currentTerm) {
+      btn.classList.add("current");
+      btn.textContent = `Kỳ ${term} (hiện tại)`;
+    } else {
+      btn.textContent = `Kỳ ${term}`;
+    }
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      popover.remove();
+      togglePin(card, term);
+    });
+    optionsContainer.appendChild(btn);
+  });
+
+  popover.appendChild(optionsContainer);
+  card.appendChild(popover);
+
+  const closeHandler = (e) => {
+    if (!popover.contains(e.target)) {
+      popover.remove();
+      document.removeEventListener("click", closeHandler);
+    }
+  };
+  setTimeout(() => document.addEventListener("click", closeHandler), 10);
+}
+
+function togglePin(card, targetTerm = null) {
   const id = card.dataset.id;
   const pins = currentPins();
-  if (id in pins) delete pins[id];
-  else pins[id] = Number(card.dataset.term);
-  return applyPins(pins, { card, subject: `${id}${id in pins ? ` in term ${pins[id]}` : ""}` });
+  if (id in pins) {
+    delete pins[id];
+    return applyPins(pins, { card, subject: id });
+  }
+
+  if (targetTerm !== null) {
+    pins[id] = Number(targetTerm);
+    return applyPins(pins, { card, subject: `${id} in term ${pins[id]}` });
+  }
+
+  const validTerms = getValidPinTerms(id, state.data);
+  const currentTerm = Number(card.dataset.term) || null;
+
+  if (validTerms.length === 0) {
+    if (currentTerm > 0) {
+      pins[id] = currentTerm;
+      return applyPins(pins, { card, subject: `${id} in term ${pins[id]}` });
+    }
+    alert(
+      "Không tìm thấy kỳ mở lớp hợp lệ thỏa điều kiện tiên quyết cho môn này.",
+    );
+    return;
+  }
+
+  if (validTerms.length === 1) {
+    pins[id] = validTerms[0];
+    return applyPins(pins, { card, subject: `${id} in term ${pins[id]}` });
+  }
+
+  showTermPicker(card, validTerms, currentTerm);
+}
+
+function toggleExclude(card) {
+  const id = card.dataset.id;
+  const isTermView = state.phase === Phase.TERMS;
+  const cardTerm = Number(card.dataset.term);
+  const token = isTermView && cardTerm > 0 ? `${id}:${cardTerm}` : id;
+
+  const current = currentExcludes();
+  const pins = currentPins();
+
+  if (current.includes(token)) {
+    // Un-exclude
+    applyPreferences({
+      excludes: current.filter((t) => t !== token),
+      card,
+      subject: `bỏ cấm ${token}`,
+    });
+  } else {
+    // Exclude: remove matching pins if any
+    const nextPins = { ...pins };
+    if (id in nextPins && (!isTermView || nextPins[id] === cardTerm)) {
+      delete nextPins[id];
+    }
+    applyPreferences({
+      pins: nextPins,
+      excludes: [...current, token],
+      card,
+      subject: `bỏ ${token}`,
+    });
+  }
 }
 
 /**
- * Re-solve with `next` pins. A newly added pin that the returned plan does not keep (no plan at
- * all, or the engine dropped it to rescue one) is rejected and the old plan stays on screen, so
- * a click can never strand the user. Removing pins is always accepted, which lets a link with
- * several bad pins be cleaned up one at a time.
+ * Re-solve with `pins` and `excludes`. A newly added pin that the returned plan does not keep
+ * is rejected and the old plan stays on screen.
  */
-async function applyPins(next, { card = null, subject = "that pin" } = {}) {
+async function applyPreferences({
+  pins = currentPins(),
+  excludes = currentExcludes(),
+  card = null,
+  optimistic = false,
+  subject = "preference change",
+} = {}) {
   if (state.refreshing) return;
+  const isElement = card instanceof Element;
   const url = new URL(window.location.href);
-  if (Object.keys(next).length) url.searchParams.set("pin", pinParam(next));
+
+  if (Object.keys(pins).length) url.searchParams.set("pin", pinParam(pins));
   else url.searchParams.delete("pin");
 
+  if (excludes.length) url.searchParams.set("exclude", excludes.join(","));
+  else url.searchParams.delete("exclude");
+
   state.refreshing = true;
-  card?.classList.add("pending");
+  if (isElement) card.classList.add("pending");
+  let applied = false;
   try {
     const data = await fetchPlan(url.search);
+    if (data?.summary_text) {
+      console.log(data.summary_text);
+    }
+    if (data?.error) {
+      console.warn(data.error);
+    }
     const before = currentPins();
-    const added = Object.keys(next).filter((id) => before[id] !== next[id]);
-    const broken = unmetPins(data, next).filter((id) => added.includes(id));
+    const added = Object.keys(pins).filter((id) => before[id] !== pins[id]);
+    const broken = unmetPins(data, pins).filter((id) => added.includes(id));
     if (broken.length) {
-      const info = data.error ? conflictInfo(data) : { headline: "The solver left it out of the plan.", items: [], suggestions: [] };
+      const info = data.error
+        ? conflictInfo(data)
+        : {
+            headline: "The solver left it out of the plan.",
+            items: [],
+            suggestions: [],
+          };
       showBanner(ui.banner, {
-        title: `Couldn't pin ${subject}: the solver could not keep it`,
+        title: `Couldn't apply ${subject}: the solver could not keep it`,
         headline: info.headline,
         items: info.items,
         hint: info.suggestions?.join(" "),
         raw: info.raw,
         actions: [{ label: "Dismiss", onClick: renderStatus }],
       });
-      card?.classList.remove("pending");
       return;
     }
     state.data = data;
     history.replaceState(null, "", url);
-    renderAll();
+    renderAll({ animate: false });
+    applied = true;
   } catch (error) {
     showBanner(ui.banner, {
       title: "Could not update the plan",
       headline: error.message,
       actions: [{ label: "Dismiss", onClick: renderStatus }],
     });
-    card?.classList.remove("pending");
   } finally {
+    if (isElement) {
+      if (optimistic && !applied) {
+        card.remove();
+        ui.terms
+          .querySelectorAll(".add-course-card.pending")
+          .forEach((el) => el.classList.remove("pending"));
+      } else {
+        card.classList.remove("pending");
+      }
+    }
     state.refreshing = false;
   }
+}
+
+function applyPins(next, opts = {}) {
+  return applyPreferences({ pins: next, ...opts });
 }
 
 init();
