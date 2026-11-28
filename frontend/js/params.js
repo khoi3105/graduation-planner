@@ -230,6 +230,10 @@ export function initParamPanel(container, { onApply }) {
     if (matched?.cohort != null) {
       values.cohort = String(matched.cohort);
     }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("completed");
+    url.searchParams.delete("passed");
+    history.replaceState(null, "", url);
     syncInputs();
     commit();
   }, { fullWidth: true });

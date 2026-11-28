@@ -100,11 +100,20 @@ def solve_plan(request: PlanRequest) -> dict:
 
 
 def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInputs:
-    completed, case_name, default_cohort = get_test_case(request.case)
+    default_completed, case_name, default_cohort = get_test_case(request.case)
+    if request.completed:
+        completed = request.completed_courses
+        case_name = f"Imported ({len(completed)} passed)"
+    elif request.case == "imported":
+        completed = {}
+        case_name = "Imported (0 passed)"
+    else:
+        completed = default_completed
     cohort = request.cohort if request.cohort is not None else default_cohort
     offerings = cohort_offerings_path(OFFERINGS_FILE, cohort)
     cache_key = (
         request.case,
+        request.completed,
         cohort,
         major,
         str(curriculum),

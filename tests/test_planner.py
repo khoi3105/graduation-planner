@@ -133,3 +133,31 @@ def test_summarize_unknown_format_and_empty():
     assert summarize_error(None) is None and summarize_error("") is None
     d = summarize_error("something went wrong " * 40)
     assert d["items"] == [] and d["headline"].endswith("…")
+
+
+def test_parse_completed_courses_and_request():
+    from planner.request import PlanRequest, parse_completed_courses
+
+    assert parse_completed_courses(["CSC10004:2,MTH00009=1;BAA00101"]) == (
+        ("BAA00101", 1),
+        ("CSC10004", 2),
+        ("MTH00009", 1),
+    )
+    req = PlanRequest.from_query({"completed": ["CSC10004:2,MTH00009"]})
+    assert req.completed_courses == {"CSC10004": 2, "MTH00009": 1}
+
+
+def test_solve_plan_with_completed_override():
+    from planner.request import PlanRequest
+    from planner.service import solve_plan
+
+    req = PlanRequest.from_query({
+        "case": "3",
+        "major": "cntt",
+        "completed": ["CSC00004:1,MTH00009:1"],
+    })
+    payload = solve_plan(req)
+    assert payload["completed_count"] == 2
+    assert "Imported (2 passed)" in payload["case_name"]
+    passed_ids = {c["id"] for c in payload["courses"] if c["passed"]}
+    assert {"CSC00004", "MTH00009"}.issubset(passed_ids)
