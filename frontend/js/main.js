@@ -12,6 +12,7 @@ import {
   summaryText,
 } from "./model.js";
 import { initParamPanel } from "./params.js";
+import { initImporter, parseStudiedData } from "./importer.js";
 import { Revealer } from "./reveal.js";
 import {
   hideBanner,
@@ -32,6 +33,8 @@ const ui = {
   excludeTray: $("#excludeTray"),
   viewBtn: $("#viewBtn"),
   graphBtn: $("#graphBtn"),
+  importBtn: $("#importBtn"),
+  importModal: $("#importModal"),
   hideUnselected: $("#hideUnselected"),
   showReasons: $("#showReasons"),
   paramPanel: $("#paramPanel"),
@@ -53,6 +56,44 @@ const graphView = new GraphView(ui.graph, {
 });
 const paramPanel = initParamPanel(ui.paramPanel, {
   onApply: () => applyPreferences({ subject: "parameter change" }),
+});
+
+function hasImportedCourses() {
+  const params = new URLSearchParams(window.location.search);
+  return params.has("completed") || params.has("passed");
+}
+
+function formatCompletedParam(completedMap) {
+  return Object.entries(completedMap)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, term]) => `${id}:${term}`)
+    .join(",");
+}
+
+async function applyCompletedImport({ completedMap, cohort }) {
+  const url = new URL(window.location.href);
+  const encoded = formatCompletedParam(completedMap);
+  if (encoded) url.searchParams.set("completed", encoded);
+  else url.searchParams.delete("completed");
+  url.searchParams.delete("passed");
+  if (cohort != null) url.searchParams.set("cohort", String(cohort));
+  history.replaceState(null, "", url);
+  await applyPreferences({ subject: "imported scores" });
+}
+
+async function clearCompletedImport() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("completed");
+  url.searchParams.delete("passed");
+  history.replaceState(null, "", url);
+  await applyPreferences({ subject: "clear imported scores" });
+}
+
+const importer = initImporter(ui.importModal, {
+  getCatalog: () => state.data?.courses || [],
+  onImport: applyCompletedImport,
+  onClear: clearCompletedImport,
+  hasImported: hasImportedCourses,
 });
 
 function playFlash() {
@@ -107,6 +148,7 @@ function goTo(next, { force = false } = {}) {
 
 function bindControls() {
   ui.graphBtn.addEventListener("click", () => goTo(Phase.GRAPH));
+  ui.importBtn?.addEventListener("click", () => importer.open());
   ui.viewBtn.addEventListener("click", () =>
     goTo(state.phase === Phase.TERMS ? Phase.CATEGORIES : Phase.TERMS),
   );
@@ -166,10 +208,35 @@ function bindControls() {
   });
 }
 
+function consumeHashImport() {
+  const hash = window.location.hash || "";
+  if (!hash.startsWith("#imported=")) return null;
+  const raw = hash.slice("#imported=".length);
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+  try {
+    return JSON.parse(decodeURIComponent(raw));
+  } catch {
+    return null;
+  }
+}
+
 async function init() {
   bindControls();
+  const hashRows = consumeHashImport();
   try {
     state.data = await fetchPlan();
+    if (hashRows && Array.isArray(hashRows)) {
+      const result = parseStudiedData(hashRows, state.data?.courses || []);
+      if (result.matchedCount > 0) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("completed", formatCompletedParam(result.completedMap));
+        url.searchParams.delete("passed");
+        history.replaceState(null, "", url);
+        state.data = await fetchPlan(url.search);
+        const extra = result.skippedFailed ? ` (${result.skippedFailed} non-passing skipped)` : "";
+        importer.setStatus(`Imported ${result.matchedCount} passed courses from portal${extra}.`, "success");
+      }
+    }
     if (state.data?.summary_text) {
       console.log(state.data.summary_text);
     }

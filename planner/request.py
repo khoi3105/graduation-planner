@@ -59,6 +59,7 @@ class PlanRequest:
     excluded: tuple[str, ...] = ()
     term_excluded: tuple[tuple[str, int], ...] = ()
     included: tuple[str, ...] = ()
+    completed: tuple[tuple[str, int], ...] = ()
 
     @classmethod
     def from_query(cls, query: Query) -> "PlanRequest":
@@ -70,6 +71,8 @@ class PlanRequest:
         merged_pins = dict(parse_pins(query.get("pin", [])))
         merged_pins.update(inc_pins)
         inc = [c for c in parse_course_list(raw_include) if ":" not in c and "=" not in c]
+        raw_completed = list(query.get("completed", query.get("passed", [])))
+        completed = parse_completed_courses(raw_completed)
 
         return cls(
             case=_first(query, "case") or "2",
@@ -93,6 +96,7 @@ class PlanRequest:
             excluded=tuple(sorted(g_ex)),
             term_excluded=tuple(sorted(t_ex_list)),
             included=tuple(sorted(inc)),
+            completed=completed,
         )
 
     @property
@@ -113,6 +117,10 @@ class PlanRequest:
     @property
     def included_courses(self) -> list[str]:
         return list(self.included)
+
+    @property
+    def completed_courses(self) -> dict[str, int]:
+        return dict(self.completed)
 
 
 def resolve_horizon(request: PlanRequest) -> Horizon:
@@ -165,6 +173,30 @@ def parse_pins(raw_values: Sequence[str]) -> tuple[tuple[str, int], ...]:
             except ValueError:
                 continue
     return tuple(sorted(pins.items()))
+
+
+def parse_completed_courses(raw_values: Sequence[str]) -> tuple[tuple[str, int], ...]:
+    """Parse 'CSC10004:1,MTH00009=2,BAA00101' into sorted (course_id, term) pairs (default term=1)."""
+    completed: dict[str, int] = {}
+    for raw in raw_values:
+        for part in str(raw).replace(";", ",").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            term_val = 1
+            course_id = part
+            for separator in (":", "="):
+                if separator in part:
+                    course_id, term_str = part.split(separator, 1)
+                    try:
+                        term_val = max(1, int(term_str.strip()))
+                    except ValueError:
+                        term_val = 1
+                    break
+            cid = course_id.strip()
+            if cid:
+                completed[cid] = term_val
+    return tuple(sorted(completed.items()))
 
 
 def parse_course_list(raw_input: Sequence[str] | str | None) -> list[str]:

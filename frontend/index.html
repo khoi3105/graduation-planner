@@ -24,6 +24,7 @@
       <span id="courseCount">0 courses</span>
       <span class="heading-right">
         <span id="phaseHint">Categories · scroll to the top for terms · drag right for graph</span>
+        <button type="button" id="importBtn" class="pill-btn">Import scores</button>
         <button type="button" id="viewBtn" class="pill-btn">By term</button>
         <button type="button" id="graphBtn" class="pill-btn">
           <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4.2 4.6 11.3 7.4M4.2 11.4l7.1-2.8"/><circle cx="3.2" cy="4" r="1.9" fill="currentColor" stroke="none"/><circle cx="3.2" cy="12" r="1.9" fill="currentColor" stroke="none"/><circle cx="12.8" cy="8" r="1.9" fill="currentColor" stroke="none"/></svg>
@@ -51,6 +52,7 @@
     </aside>
     <aside id="paramPanel" class="param-panel" aria-label="Solver parameters"></aside>
   </main>
+  <div id="importModal" class="import-modal" hidden></div>
 
   <script src="/vendor/cytoscape.min.js"></script>
   <script type="module" src="/js/main.js"></script>
