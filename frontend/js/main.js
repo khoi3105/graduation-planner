@@ -102,10 +102,8 @@ const importer = initImporter(ui.importModal, {
 });
 
 function isFirstVisit() {
-  const params = new URLSearchParams(window.location.search);
-  // case/cohort/major are always filled with defaults (scenario 2), so they don't count.
-  const touched = ["pin", "exclude", "completed", "passed"];
-  return !touched.some((key) => params.has(key));
+  // Pop the import menu up only when no parameter is set at all (empty query string).
+  return [...new URLSearchParams(window.location.search).keys()].length === 0;
 }
 
 function playFlash() {
