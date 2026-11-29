@@ -115,7 +115,7 @@ export class GraphView {
       button("Zoom in", "+", { "data-z": GRAPH.zoomInFactor }),
       this.zoomReadout,
       button("Zoom out", "−", { "data-z": GRAPH.zoomOutFactor }),
-      button("Fit all", "⛲", { "data-fit": "1" }),
+      button("Fit all", "FIT", { "data-fit": "1" }),
     ]);
     hud.addEventListener("click", (event) => {
       const btn = event.target.closest("button");
