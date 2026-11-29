@@ -5,6 +5,8 @@ stamp) and the number of simultaneous CP-SAT solves is capped.
 """
 from __future__ import annotations
 
+import copy
+
 import logging
 import threading
 import time
@@ -94,9 +96,25 @@ def solve_plan(request: PlanRequest) -> dict:
         config = build_config(inputs, request, horizon)
         engine_terms = engine_offered_terms(inputs, config, horizon, request)
         output, elapsed, summary_text = run_solver(inputs, request, horizon, config)
+    output = without_rescue_plan(output)
     payload = serialize_plan(request, horizon, inputs, output, elapsed, engine_terms, summary_text=summary_text)
     _results.put(key, payload)
     return payload
+
+
+def without_rescue_plan(output):
+    """When the request has no plan, show none.
+
+    On an infeasible request the engine still builds a "rescue" plan with some limits relaxed. The
+    page does not show it: a plan that silently differs from what the student asked for is
+    confusing. The student gets the reasons and the verified options instead (see diagnostics) and
+    picks one, which re-solves with the new inputs.
+    """
+    if output is None or output.status in ("OPTIMAL", "FEASIBLE") or not output.schedule:
+        return output
+    hidden = copy.copy(output)
+    hidden.schedule = []
+    return hidden
 
 
 def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInputs:
@@ -253,6 +271,7 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
         offered_ids=offered_ids,
         future_terms=future_terms,
         horizon=horizon,
+        has_plan=bool(output.schedule) or output.status in ("OPTIMAL", "FEASIBLE"),
     )
     critical_length = graph.longest_chain()
 
@@ -314,7 +333,7 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
         "warnings": warnings,
         "summary_text": summary_text,
         "error": output.error_message,
-        "diagnostics": summarize_error(output.error_message),
+        "diagnostics": summarize_error(output.error_message, getattr(output, "diagnostic_report", None)),
     }
 
 
