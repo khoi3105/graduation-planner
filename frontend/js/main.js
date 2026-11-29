@@ -129,7 +129,7 @@ function goTo(next, { force = false } = {}) {
   if (state.phase === Phase.GRAPH) graphView.close();
   state.phase = next;
   document.body.dataset.phase = next;
-  ui.hint.textContent = PHASE_HINTS[next];
+  if (ui.hint) ui.hint.textContent = PHASE_HINTS[next];
   ui.viewBtn.textContent = next === Phase.TERMS ? "By category" : "By term";
 
   switch (next) {
