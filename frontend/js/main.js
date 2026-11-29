@@ -103,7 +103,8 @@ const importer = initImporter(ui.importModal, {
 
 function isFirstVisit() {
   const params = new URLSearchParams(window.location.search);
-  const touched = ["pin", "completed", "passed", "case", "cohort", "major", "cn"];
+  // case/cohort/major are always filled with defaults (scenario 2), so they don't count.
+  const touched = ["pin", "exclude", "completed", "passed"];
   return !touched.some((key) => params.has(key));
 }
 
