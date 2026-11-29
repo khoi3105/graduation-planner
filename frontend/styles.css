@@ -222,10 +222,10 @@ body[data-phase="graph"] .pill-btn { display: none; }
   color: #fff;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 28px;
+  font-weight: 800;
   line-height: 1;
-  letter-spacing: 2px;
+  letter-spacing: 3px;
   white-space: nowrap;
   text-transform: uppercase;
   text-align: center;
@@ -244,7 +244,7 @@ body[data-phase="graph"] .pill-btn { display: none; }
 
 .course-card {
   position: relative;
-  min-height: 140px;
+  min-height: 240px; /* fixed footprint: shrinking the name on hover must not resize the card (hover flicker) */
   border: 2px solid var(--ink);
   border-radius: 0;
   background: #fff;
@@ -395,6 +395,41 @@ body[data-phase="terms"].show-reasons .course-card:not(.add-course-card) { paddi
 .course-card.pinned .shape-unselected { border-color: #fff; }
 .course-card.pinned .shape-passed { background: #fff; }
 .course-card.pending { opacity: .6; pointer-events: none; }
+
+/* collapsed cards: only the name shows until hover / keyboard focus */
+.course-card .code,
+.course-card .course-meta,
+.course-card .course-reasons,
+.course-card .card-status {
+  opacity: 0;
+  transition: opacity .15s;
+}
+.course-card:hover .code,
+.course-card:hover .course-meta,
+.course-card:hover .course-reasons,
+.course-card:hover .card-status,
+.course-card:focus-within .code,
+.course-card:focus-within .course-meta,
+.course-card:focus-within .course-reasons,
+.course-card:focus-within .card-status { opacity: 1; }
+.course-card .code { position: absolute; top: 22px; left: 16px; }
+.course-card h3 {
+  margin: 0;
+  padding-top: 26px;
+  padding-bottom: 30px;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -.3px;
+  color: var(--ink);
+}
+.course-card.pinned h3 { color: #fff; }
+@media (hover: none) {
+  .course-card .code,
+  .course-card .course-meta,
+  .course-card .course-reasons,
+  .course-card .card-status { opacity: 1; }
+}
 
 .exclude-btn:hover {
   color: #fff;
