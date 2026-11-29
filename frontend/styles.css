@@ -31,19 +31,19 @@ body {
 
 main {
   width: 100%;
-  padding: 66px 20px 20px;
+  padding: 14px 20px 20px;
 }
 
 /* ---- heading ------------------------------------------------------------------------- */
 
 .canvas-heading {
-  min-height: 48px;
+  min-height: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px 24px;
   align-items: center;
   justify-content: space-between;
-  padding: 0 4px 10px;
+  padding: 0 4px 12px;
   color: var(--muted);
   font-size: 14px;
   font-weight: 700;
@@ -199,6 +199,10 @@ body[data-phase="terms"] #termGroups,
 body[data-phase="graph"] #graphGroups { display: block; }
 
 body[data-phase="graph"] .pill-btn { display: none; }
+
+/* the graph fills the viewport: the page itself must not scroll */
+html:has(body[data-phase="graph"]),
+body[data-phase="graph"] { overflow: hidden; height: 100vh; }
 
 /* ---- category / term bands --------------------------------------------------------------- */
 
@@ -826,6 +830,8 @@ body[data-phase="graph"] .param-panel { display: none; }
   gap: 10px;
 }
 body[data-phase="terms"] .toggle-bar { display: flex; }
+/* the switches take the count's spot on the same top line */
+body[data-phase="terms"] #courseCount { visibility: hidden; }
 
 .action-bar {
   position: fixed;
@@ -1001,10 +1007,8 @@ body[data-phase="terms"].show-reasons .course-card h3 { margin-bottom: 12px; }
 
 .course-status-guide { min-height: 46px; }
 .param-header { min-height: 42px; }
-/* legend (~720px) + parameters (390px) + gutters no longer fit on one line */
-@media (min-width: 701px) and (max-width: 1180px) {
-  .param-panel { bottom: 78px; }
-}
+/* the legend and the parameters bar share the same bottom line */
+.param-panel.collapsed { min-height: 46px; }
 
 /* ---- transition: a flat colour block wipes across the screen --------------------------------- */
 
