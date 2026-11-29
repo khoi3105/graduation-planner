@@ -94,7 +94,18 @@ const importer = initImporter(ui.importModal, {
   onImport: applyCompletedImport,
   onClear: clearCompletedImport,
   hasImported: hasImportedCourses,
+  settings: {
+    getOptions: () => paramPanel.getSelectOptions(),
+    getValues: () => paramPanel.getSelection(),
+    onChange: (partial) => paramPanel.setSelection(partial),
+  },
 });
+
+function isFirstVisit() {
+  const params = new URLSearchParams(window.location.search);
+  const touched = ["pin", "completed", "passed", "case", "cohort", "major", "cn"];
+  return !touched.some((key) => params.has(key));
+}
 
 function playFlash() {
   if (REDUCED_MOTION) return;
@@ -222,6 +233,7 @@ function consumeHashImport() {
 
 async function init() {
   bindControls();
+  const firstVisit = isFirstVisit() && !(window.location.hash || "").startsWith("#imported=");
   const hashRows = consumeHashImport();
   try {
     state.data = await fetchPlan();
@@ -251,6 +263,7 @@ async function init() {
     return;
   }
   renderAll();
+  if (firstVisit) importer.open();
 }
 
 function renderPhaseView(phase, { animate = true } = {}) {

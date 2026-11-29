@@ -315,7 +315,7 @@ window.open(${JSON.stringify(appOrigin)}+"/\\x23imported="+encodeURIComponent(JS
   return "javascript:" + code.replace(/\n+/g, "");
 }
 
-export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImported }) {
+export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImported, settings }) {
   if (!modalEl) return { open: () => {}, close: () => {}, setStatus: () => {} };
 
   const bookmarkletHref = buildBookmarkletHref();
@@ -372,11 +372,47 @@ export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImport
     text: "×",
   });
 
+  const settingSelects = [];
+  const makeSetting = (key, label, optionsKey) => {
+    const select = el("select", { class: "param-select", attrs: { "aria-label": label } });
+    select.addEventListener("change", () => settings?.onChange({ [key]: select.value }));
+    settingSelects.push({ key, select, optionsKey });
+    return el("label", { class: "param-select-field param-select-field-full" }, [
+      el("span", { class: "param-slider-label", text: label }),
+      select,
+    ]);
+  };
+  const settingsSection = settings
+    ? el("section", { class: "import-section" }, [
+        el("h3", { text: "Cohort, scenario & specialization" }),
+        el("div", { class: "param-selects" }, [
+          makeSetting("case", "Scenario", "cases"),
+          makeSetting("cohort", "Cohort", "cohorts"),
+          makeSetting("major", "Specialization", "majors"),
+        ]),
+      ])
+    : null;
+
+  function refreshSettings() {
+    if (!settings) return;
+    const options = settings.getOptions();
+    const current = settings.getValues();
+    for (const { key, select, optionsKey } of settingSelects) {
+      select.replaceChildren(
+        ...(options[optionsKey] || []).map((opt) =>
+          el("option", { attrs: { value: opt.value }, text: opt.label }),
+        ),
+      );
+      select.value = current[key];
+    }
+  }
+
   const dialog = el("div", { class: "import-dialog", attrs: { role: "dialog", "aria-modal": "true" } }, [
     el("div", { class: "import-dialog-header" }, [
       el("h2", { text: "Import Studied Courses" }),
       closeBtn,
     ]),
+    ...(settingsSection ? [settingsSection] : []),
     el("section", { class: "import-section" }, [
       el("h3", { text: "1. One-click Portal Bookmarklet" }),
       el("p", {
@@ -449,6 +485,7 @@ export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImport
     modalEl.hidden = true;
   };
   const open = () => {
+    refreshSettings();
     clearBtn.hidden = !hasImported();
     modalEl.hidden = false;
   };
