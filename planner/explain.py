@@ -23,6 +23,8 @@ class ExplainContext:
     offered_ids: frozenset[str]  # courses that have an offering in the course plan
     future_terms: Mapping[str, list[int]]  # terms (after the last completed one) each course is offered in
     horizon: Horizon
+    # False when the request could not be planned at all (the page then shows why, not a plan).
+    has_plan: bool = True
 
 
 def explain_course(course, ctx: ExplainContext) -> list[Reason]:
@@ -67,9 +69,15 @@ def _explain_unscheduled(cid: str, prereqs, ctx: ExplainContext) -> list[Reason]
         first: Reason = {"code": "no_offering"}
     elif not future:
         first = {"code": "no_remaining_offering"}
+    elif not ctx.has_plan:
+        # No plan was built, so "the solver left it out" / "its prerequisites are not scheduled"
+        # would be false: nothing was scheduled. The banner explains why there is no plan.
+        return []
     else:
         first = {"code": "not_selected", "offered_terms": future}
     reasons: list[Reason] = [first]
+    if not ctx.has_plan:
+        return reasons
     missing = [p for p in prereqs if p not in ctx.placed_term]
     if missing:
         reasons.append({"code": "prereqs_unscheduled", "courses": missing})

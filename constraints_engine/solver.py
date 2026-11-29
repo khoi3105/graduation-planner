@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import sys
 import copy
+import math
 from pathlib import Path
 from dataclasses import dataclass, field
 from enum import Enum
@@ -95,6 +96,7 @@ class RootCauseType(str, Enum):
     CURRICULUM_UNMET = "CURRICULUM_UNMET"              # Thiếu môn mở để đạt chỉ tiêu nhóm
     MUTUALLY_EXCLUSIVE_CONFLICT = "MUTUALLY_EXCLUSIVE_CONFLICT" # Xung đột môn thay thế
     PINNED_COURSE_CONFLICT = "PINNED_COURSE_CONFLICT"  # Môn sinh viên ghim xung đột / không hợp lệ
+    EXCLUDED_REQUIRED = "EXCLUDED_REQUIRED"            # Sinh viên loại trừ một môn bắt buộc
     UNCERTAIN = "UNCERTAIN"                            # Chưa đủ căn cứ xác định duy nhất
     COMPLEX_CONFLICT = "COMPLEX_CONFLICT"              # Xung đột phức hợp nhiều ràng buộc
 
@@ -108,6 +110,7 @@ class RelaxationStep:
     status: str
     is_feasible: bool
     details: str = ""
+    label: str = ""   # Mô tả ngắn cho người dùng (web), ví dụ "Kéo dài lên 11 kỳ"
 
 
 @dataclass
@@ -136,6 +139,18 @@ class DiagnosticReport:
     phase: str = ""                                                   # Giai đoạn chẩn đoán (pre-check / post-solve)
     pre_check_findings: List[str] = field(default_factory=list)      # Phát hiện của Fast Pre-Check (khi gộp báo cáo)
     solver_skipped: bool = False                                      # True nếu CP-SAT chưa được gọi (bị chặn ở pre-check)
+    # --- Thông điệp ngắn cho người dùng cuối (web): 1 câu nguyên nhân + 1 câu cách xử lý ---
+    user_message: str = ""
+    user_fix: str = ""
+    # Thông số mới đã dùng cho lộ trình cứu nguy, để web cho người dùng giữ lại bằng một nút bấm.
+    # Khóa: "terms", "min_credits", "max_credits". Rỗng nếu cách sửa không phải đổi con số.
+    fix_params: Dict[str, int] = field(default_factory=dict)
+    # Lý do cụ thể (có số liệu, tên môn) vì sao không xếp được như yêu cầu: tối đa 2 câu ngắn.
+    user_reasons: List[str] = field(default_factory=list)
+    # Các lựa chọn ĐÃ KIỂM CHỨNG là xếp được (đổi số kỳ / sàn / trần). Phần tử đầu là cách engine
+    # đã dùng cho lộ trình cứu nguy (current=True). Web hiện "Bạn có thể: ... hoặc ...".
+    # Mỗi phần tử: {"text": "học 11 kỳ", "params": {"terms": 11}, "current": True/False}.
+    user_options: List[Dict[str, Any]] = field(default_factory=list)
 
     def to_text_report(self) -> str:
         """Xuất báo cáo định dạng văn bản trực quan cho console hoặc log."""
@@ -180,7 +195,7 @@ class DiagnosticReport:
             max_term_load = max(t.total_credits for t in self.fallback_output.schedule)
             lines.append("-" * 75)
             lines.append(f"  ==> ĐÃ TỰ ĐỘNG SINH PHƯƠNG ÁN FALLBACK:")
-            lines.append(f"      [+] Số học kỳ: {len(self.fallback_output.schedule)} kỳ | Tổng tích lũy: {total_cr} TC | Trần thực tế: {max_term_load} TC/kỳ")
+            lines.append(f"      [+] Số học kỳ: {len(self.fallback_output.schedule)} kỳ | Tổng tích lũy (kể cả môn đã học): {total_cr} TC | Kỳ nặng nhất: {max_term_load} TC")
             lines.append(f"      [+] Cấu hình nới lỏng áp dụng: {self.relaxed_condition}")
             lines.append("-" * 75)
         elif self.solver_skipped:
@@ -627,6 +642,29 @@ def solve_academic_plan(
 # 3. BỘ CHẨN ĐOÁN VÀ NỚI LỎNG TOÀN DIỆN (FALLBACK & RELAXATION ENGINE)
 # =============================================================================
 
+_SOLVED_STATUSES = ("OPTIMAL", "FEASIBLE")
+
+
+def _scheduled_credits(out: Optional[SolverOutput], completed_ids: frozenset = frozenset()) -> int:
+    """Tổng tín chỉ MỚI được xếp trong một lời giải (schedule còn chứa cả môn đã đỗ ở các kỳ đã qua)."""
+    if out is None:
+        return 0
+    return sum(
+        int(getattr(sc, "credits", 0) or 0)
+        for ts in (out.schedule or [])
+        for sc in (getattr(ts, "courses", None) or [])
+        if sc.course_id not in completed_ids
+    )
+
+
+def _is_rescue(out: Optional[SolverOutput], completed_ids: frozenset = frozenset()) -> bool:
+    """
+    Một lần thử nới lỏng chỉ được coi là cứu nguy khi giải được VÀ thật sự xếp môn mới.
+    Ví dụ khi tắt chỉ tiêu CTĐT, lộ trình không học thêm môn nào vẫn "khả thi" nhưng không giúp được sinh viên.
+    """
+    return out is not None and out.status in _SOLVED_STATUSES and _scheduled_credits(out, completed_ids) > 0
+
+
 def diagnose_and_relax(
     groups: Optional[List[Any]] = None,
     courses: Optional[List[Any]] = None,
@@ -650,146 +688,178 @@ def diagnose_and_relax(
       - Tầng 6: Nhóm môn thay thế loại trừ (Bit 5: MUTUALLY_EXCLUSIVE)
       - Tầng 7: Đồ thị tiên quyết DAG (Bit 3: PREREQUISITE_DAG)
       - Tầng 8: Chỉ tiêu nhóm CTĐT (Bit 4: CURRICULUM_REQUIREMENTS)
+
+    Mọi lần thử đều giữ Bit 8 (COHORT_SCHEDULE): môn chưa học không bao giờ được xếp vào các kỳ
+    đã qua. Nếu thiếu bit này, khi tắt lịch mở môn bộ giải sẽ dồn môn mới vào kỳ quá khứ (không có trần).
+    Một tầng chỉ "thành công" khi lời giải thật sự xếp được môn (xem _is_rescue).
     """
+    from .conflict_analyzer import _caps_per_term, _min_terms_for_critical_path, _required_credits
+
     history: List[RelaxationStep] = []
 
     # 1. Trích xuất thông tin cấu hình hiện tại
     max_tc = getattr(config, "max_credits_per_term", 20) if config else 20
     min_tc = getattr(config, "min_credits_per_term", 10) if config else 10
-    completed = getattr(config, "completed_courses", []) if config else []
+
+    def trial(cfg: Optional[Any], terms: int, mask: Union[int, ConstraintBit]) -> SolverOutput:
+        return solve_academic_plan(
+            groups=groups, courses=courses, config=cfg,
+            num_terms=terms, terms_per_year=terms_per_year,
+            constraint_mask=int(mask) | int(ConstraintBit.COHORT_SCHEDULE),
+            time_limit_seconds=time_limit_per_trial,
+            num_workers=num_workers,
+            auto_fallback=False, **options
+        )
+
+    def with_limits(max_credits: Optional[int] = None, terms: Optional[int] = None) -> Optional[Any]:
+        if not config:
+            return None
+        cfg = copy.deepcopy(config)
+        if max_credits is not None:
+            cfg.max_credits_per_term = max_credits
+        if terms is not None:
+            cfg.max_terms = terms
+        return cfg
 
     # -------------------------------------------------------------------------
     # TẦNG 0: KIỂM TRA SỨC CHỨA SỐ HỌC (ARITHMETIC BOUND CHECK)
+    # Số tín chỉ cần học lấy đúng theo CTĐT (cùng công thức với Fast Pre-Check), dung lượng chỉ
+    # tính các kỳ tương lai (kỳ đã qua không xếp thêm môn được).
     # -------------------------------------------------------------------------
-    # Tổng chỉ tiêu CTĐT chuẩn khoảng 118 tín chỉ
-    estimated_needed_credits = max(118 - len(completed) * 4, 60)
-    theoretical_max_capacity = num_terms * max_tc
+    bundle = prepare_academic_data(
+        groups=groups, courses=courses, config=config,
+        num_terms=num_terms, terms_per_year=terms_per_year, **options
+    )
+    needed_credits, _ = _required_credits(bundle)
+    completed_ids = frozenset(
+        bundle["id_to_course"][i] for i in range(bundle["Nc"]) if bundle["P"][i] == 1
+    )
 
-    if theoretical_max_capacity < estimated_needed_credits:
-        min_required_tc = int(np.ceil(estimated_needed_credits / num_terms))
-        min_required_terms = int(np.ceil(estimated_needed_credits / max_tc))
+    def rescued(out: Optional[SolverOutput]) -> bool:
+        return _is_rescue(out, completed_ids)
 
-        # Thử phương án A: Tăng trần tín chỉ lên min_required_tc (giữ nguyên số kỳ)
-        target_tc_a = max(min_required_tc, max_tc + 2)
-        raised_cfg = copy.deepcopy(config) if config else None
-        if raised_cfg:
-            raised_cfg.max_credits_per_term = target_tc_a
-        raised_out = solve_academic_plan(
-            groups=groups, courses=courses, config=raised_cfg,
-            num_terms=num_terms, terms_per_year=terms_per_year,
-            constraint_mask=ConstraintBit.ALL_STRICT,
-            time_limit_seconds=time_limit_per_trial,
-            num_workers=num_workers,
-            auto_fallback=False, **options
-        )
-        step_a_ok = raised_out.status in ("OPTIMAL", "FEASIBLE")
+    def new_load(ts: Any) -> int:
+        """Tín chỉ môn mới trong một kỳ (bỏ qua môn đã đỗ nằm ở các kỳ đã qua)."""
+        return sum(int(sc.credits) for sc in (ts.courses or []) if sc.course_id not in completed_ids)
+    current_term = min(int(bundle.get("current_term", 0) or 0), num_terms)
+    future_terms = max(num_terms - current_term, 0)
+    capacity = sum(_caps_per_term(bundle)[current_term:])
+
+    # Cận dưới cho các tầng sau: không thử trần/số kỳ nào chắc chắn thiếu sức chứa.
+    floor_tc = max_tc
+    floor_terms = num_terms
+    tried_tc = {max_tc}
+    tried_terms = {num_terms}
+    # Chuỗi tiên quyết dài nhất cũng là cận dưới cứng cho số kỳ: kéo dài ít hơn chắc chắn vô ích.
+    critical_terms = _min_terms_for_critical_path(bundle)
+
+    if needed_credits > capacity:
+        floor_tc = max(max_tc + 1, math.ceil(needed_credits / future_terms)) if future_terms else max_tc
+        floor_terms = max(num_terms + 1, current_term + math.ceil(needed_credits / max_tc)) if max_tc > 0 else num_terms
+        deficit = needed_credits - capacity
+
+        out_a = trial(with_limits(max_credits=floor_tc), num_terms, ConstraintBit.ALL_STRICT) if future_terms else None
+        tried_tc.add(floor_tc)
+        if out_a is not None:
+            history.append(RelaxationStep(
+                level=0,
+                rule_name=f"0A. Nâng trần tín chỉ ({max_tc} -> {floor_tc} TC/kỳ, {num_terms} kỳ)",
+                label=f"Nâng trần lên {floor_tc} TC/kỳ",
+                description=f"Dung lượng mới: {future_terms * floor_tc} TC >= {needed_credits} TC",
+                status=out_a.status,
+                is_feasible=rescued(out_a),
+                details=f"Giữ nguyên thời gian đào tạo {num_terms} kỳ, tăng trần tải tín chỉ."
+            ))
+
+        out_b = trial(with_limits(terms=floor_terms), floor_terms, ConstraintBit.ALL_STRICT)
+        tried_terms.add(floor_terms)
         history.append(RelaxationStep(
             level=0,
-            rule_name=f"0A. Nâng trần tín chỉ ({max_tc} -> {target_tc_a} TC/kỳ, {num_terms} kỳ)",
-            description=f"Dung lượng mới: {num_terms * target_tc_a} TC >= {estimated_needed_credits} TC",
-            status=raised_out.status,
-            is_feasible=step_a_ok,
-            details=f"Giữ nguyên thời gian đào tạo {num_terms} kỳ, tăng trần tải tín chỉ."
+            rule_name=f"0B. Kéo dài lộ trình ({num_terms} -> {floor_terms} kỳ, trần {max_tc} TC)",
+            label=f"Kéo dài lên {floor_terms} kỳ",
+            description=f"Dung lượng mới: {(floor_terms - current_term) * max_tc} TC >= {needed_credits} TC",
+            status=out_b.status,
+            is_feasible=rescued(out_b),
+            details=f"Giữ nguyên trần tải {max_tc} TC/kỳ, cho phép học thêm {floor_terms - num_terms} kỳ."
         ))
 
-        # Thử phương án B: Kéo dài số kỳ học lên min_required_terms (giữ nguyên trần tín chỉ)
-        extended_cfg = copy.deepcopy(config) if config else None
-        if extended_cfg:
-            extended_cfg.max_terms = min_required_terms
-        extended_out = solve_academic_plan(
-            groups=groups, courses=courses, config=extended_cfg,
-            num_terms=min_required_terms, terms_per_year=terms_per_year,
-            constraint_mask=ConstraintBit.ALL_STRICT,
-            time_limit_seconds=time_limit_per_trial,
-            num_workers=num_workers,
-            auto_fallback=False, **options
-        )
-        step_b_ok = extended_out.status in ("OPTIMAL", "FEASIBLE")
-        history.append(RelaxationStep(
-            level=0,
-            rule_name=f"0B. Kéo dài lộ trình ({num_terms} -> {min_required_terms} kỳ, trần {max_tc} TC)",
-            description=f"Dung lượng mới: {min_required_terms * max_tc} TC >= {estimated_needed_credits} TC",
-            status=extended_out.status,
-            is_feasible=step_b_ok,
-            details=f"Giữ nguyên trần tải {max_tc} TC/kỳ, cho phép học thêm {min_required_terms - num_terms} kỳ."
-        ))
+        chosen = None
+        if rescued(out_a):
+            chosen = out_a
+            relaxed_cond = f"Nâng trần tín chỉ từ {max_tc} lên {floor_tc} TC/kỳ (giữ nguyên {num_terms} học kỳ)"
+            user_fix = f"Hãy nâng trần lên {floor_tc} TC/kỳ."
+            fix_params = {"max_credits": floor_tc}
+            other = f"Hoặc kéo dài lộ trình lên {floor_terms} kỳ nếu không muốn tăng tải tín chỉ mỗi kỳ."
+        elif rescued(out_b):
+            chosen = out_b
+            relaxed_cond = f"Kéo dài số học kỳ từ {num_terms} lên {floor_terms} kỳ (giữ nguyên trần {max_tc} TC/kỳ)"
+            user_fix = f"Hãy tăng lên {floor_terms} kỳ."
+            fix_params = {"terms": floor_terms}
+            other = f"Hoặc nâng trần lên tối thiểu {floor_tc} TC/kỳ nếu muốn giữ {num_terms} kỳ."
 
-        chosen_fallback = None
-        chosen_plan_name = ""
-        relaxed_cond = ""
-        if step_a_ok:
-            chosen_fallback = raised_out
-            chosen_plan_name = f"Phương án 0A: Nâng trần tín chỉ lên {target_tc_a} TC/kỳ (giữ nguyên {num_terms} học kỳ)"
-            relaxed_cond = f"Nâng trần tín chỉ từ {max_tc} lên {target_tc_a} TC/kỳ (giữ nguyên khung {num_terms} học kỳ)"
-        elif step_b_ok:
-            chosen_fallback = extended_out
-            chosen_plan_name = f"Phương án 0B: Kéo dài lộ trình lên {min_required_terms} kỳ (giữ nguyên trần {max_tc} TC/kỳ)"
-            relaxed_cond = f"Kéo dài số học kỳ từ {num_terms} lên {min_required_terms} kỳ (giữ nguyên trần {max_tc} TC/kỳ)"
-
-        culprits = [
-            f"Dung lượng tối đa hiện tại: {num_terms} kỳ x {max_tc} TC/kỳ = {theoretical_max_capacity} TC.",
-            f"Khối lượng tín chỉ cần hoàn thành để tốt nghiệp: tối thiểu {estimated_needed_credits} TC.",
-            f"Độ hụt sức chứa: thiếu {estimated_needed_credits - theoretical_max_capacity} TC so với yêu cầu CTĐT."
-        ]
-
-        return DiagnosticReport(
-            is_infeasible=True,
-            root_cause_type=RootCauseType.CAPACITY_OVERFLOW if step_a_ok else RootCauseType.HORIZON_TOO_SHORT,
-            root_cause_title="TRẦN TÍN CHỈ VÀ SỐ HỌC KỲ KHÔNG ĐỦ SỨC CHỨA TỔNG TÍN CHỈ CTĐT",
-            culprits=culprits,
-            explanation=(
-                f"Về mặt toán học thuần túy, không thể hoàn thành chương trình đào tạo {estimated_needed_credits} tín chỉ "
-                f"trong {num_terms} học kỳ với mức trần {max_tc} TC/kỳ (tổng dung lượng chỉ đạt {theoretical_max_capacity} TC). "
-                f"Nghiệm Fallback đã được tạo thành công bằng cách áp dụng: {chosen_plan_name}."
-            ),
-            relaxed_condition=relaxed_cond,
-            relaxation_reason=f"Khắc phục sự thiếu hụt sức chứa {estimated_needed_credits - theoretical_max_capacity} TC của cấu hình gốc.",
-            diagnostic_limitations="Khi nới lỏng sức chứa số học, lời giải vẫn phải tuân thủ nghiêm ngặt 100% các ràng buộc tiên quyết, chu kỳ mở môn và cấu trúc nhóm CTĐT.",
-            actionable_recommendations=[
-                f"Nghiệm Fallback đang áp dụng: {chosen_plan_name}.",
-                f"Phương án thay thế: Sinh viên có thể chọn kéo dài lên {min_required_terms} kỳ nếu không muốn tăng tải tín chỉ mỗi kỳ."
-            ],
-            relaxation_history=history,
-            fallback_output=chosen_fallback,
-            relaxed_mask=ConstraintBit.ALL_STRICT
-        )
+        if chosen is not None:
+            return DiagnosticReport(
+                is_infeasible=True,
+                root_cause_type=RootCauseType.CAPACITY_OVERFLOW if chosen is out_a else RootCauseType.HORIZON_TOO_SHORT,
+                user_message=f"Trần {max_tc} TC/kỳ không đủ để học {needed_credits} TC còn lại trong {num_terms} kỳ.",
+                user_fix=user_fix,
+                fix_params=fix_params,
+                root_cause_title="TRẦN TÍN CHỈ VÀ SỐ HỌC KỲ KHÔNG ĐỦ SỨC CHỨA TỔNG TÍN CHỈ CTĐT",
+                culprits=[
+                    f"Dung lượng còn lại: {future_terms} kỳ x {max_tc} TC/kỳ = {capacity} TC.",
+                    f"Số tín chỉ còn phải học theo CTĐT: tối thiểu {needed_credits} TC.",
+                    f"Độ hụt sức chứa: thiếu {deficit} TC.",
+                ],
+                explanation=(
+                    f"Không thể học đủ {needed_credits} tín chỉ còn lại trong {future_terms} kỳ với trần "
+                    f"{max_tc} TC/kỳ (tổng dung lượng chỉ {capacity} TC). Lộ trình cứu nguy: {relaxed_cond}."
+                ),
+                relaxed_condition=relaxed_cond,
+                relaxation_reason=f"Khắc phục phần thiếu hụt {deficit} TC của cấu hình gốc.",
+                diagnostic_limitations="Chỉ nới sức chứa; lộ trình vẫn tuân thủ đầy đủ tiên quyết, lịch mở môn và chỉ tiêu nhóm CTĐT.",
+                actionable_recommendations=[f"Lộ trình đang áp dụng: {relaxed_cond}.", other],
+                relaxation_history=history,
+                fallback_output=chosen,
+                relaxed_mask=ConstraintBit.ALL_STRICT
+            )
+        # Sức chứa đủ về số học vẫn chưa đủ (tiên quyết, lịch mở môn...): chạy tiếp các tầng sau.
 
     # -------------------------------------------------------------------------
     # TẦNG 1: NỚI LỎNG TÍNH LIÊN TỤC HỌC KỲ (CONTIGUOUS_STUDY - BIT 7)
     # (Ít ảnh hưởng nhất: chỉ cho phép kỳ nghỉ giữa chừng, không vi phạm môn học)
     # -------------------------------------------------------------------------
     mask_no_contig = ConstraintBit.ALL_STRICT & ~ConstraintBit.CONTIGUOUS_STUDY
-    out_no_contig = solve_academic_plan(
-        groups=groups, courses=courses, config=config,
-        num_terms=num_terms, terms_per_year=terms_per_year,
-        constraint_mask=mask_no_contig,
-        time_limit_seconds=time_limit_per_trial,
-        num_workers=num_workers,
-        auto_fallback=False, **options
-    )
-    step_contig_ok = out_no_contig.status in ("OPTIMAL", "FEASIBLE")
+    out_no_contig = trial(config, num_terms, mask_no_contig)
+    step_contig_ok = rescued(out_no_contig)
     history.append(RelaxationStep(
         level=1,
         rule_name="Bỏ ràng buộc học kỳ liên tục (Bit 7)",
+        label="Cho phép nghỉ giữa chừng",
         description="Cho phép có kỳ nghỉ/khoảng trống giữa chừng",
         status=out_no_contig.status,
         is_feasible=step_contig_ok
     ))
 
     if step_contig_ok:
-        # Kiểm tra căn cứ thực tế: có thực sự xuất hiện kỳ trống không
-        terms_used = {ts.term for ts in out_no_contig.schedule}
-        has_gap = any((t + 1 not in terms_used and t + 2 in terms_used) for t in terms_used)
-
+        used = [ts.term for ts in out_no_contig.schedule if new_load(ts) > 0]
+        gaps = [t for t in range(min(used), max(used) + 1) if t not in set(used)] if used else []
+        gap_text = ", ".join(f"Kỳ {t}" for t in gaps)
         return DiagnosticReport(
             is_infeasible=True,
             root_cause_type=RootCauseType.CONTIGUITY_RESTRICTION,
+            user_message=f"Không xếp được nếu học liên tục mọi kỳ với {min_tc}-{max_tc} TC/kỳ.",
+            user_fix="Hãy thử bỏ sàn tín chỉ hoặc tăng số kỳ.",
             root_cause_title="RÀNG BUỘC HỌC KỲ LIÊN TỤC GÂY NGHẼN TIẾN ĐỘ",
-            culprits=["Ràng buộc bắt buộc đăng ký kỳ liên tiếp (Bit 7: CONTIGUOUS_STUDY)"],
+            culprits=(
+                [f"Lộ trình cứu nguy để trống: {gap_text} (chờ đợt mở lớp phù hợp)."]
+                if gaps else
+                ["Ràng buộc bắt buộc đăng ký kỳ liên tiếp (Bit 7: CONTIGUOUS_STUDY)"]
+            ),
             explanation=(
-                "Bài toán bị vô nghiệm do quy định bắt buộc phải học liên tục các kỳ. "
-                "Do một số môn học chưa mở lớp ở kỳ tiếp theo, sinh viên cần một khoảng đệm/kỳ nghỉ "
-                "để chờ đợt mở lớp phù hợp."
+                "Không xếp được nếu bắt buộc học liên tục mọi kỳ. "
+                + (f"Khi cho phép nghỉ, lộ trình để trống {gap_text} để chờ các môn mở lớp."
+                   if gaps else
+                   "Khi bỏ yêu cầu này, bộ giải tìm được lộ trình hợp lệ.")
             ),
             relaxed_condition="Bỏ ràng buộc học kỳ liên tục (Bit 7: CONTIGUOUS_STUDY)",
             relaxation_reason="Cho phép sinh viên có học kỳ tạm nghỉ/khoảng đệm để chờ đợt mở lớp thích hợp.",
@@ -804,23 +874,16 @@ def diagnose_and_relax(
 
     # -------------------------------------------------------------------------
     # TẦNG 2: NỚI LỎNG MỐC TÍN CHỈ KHÓA LUẬN / THỰC TẬP (BIT 6: CREDIT_MILESTONES)
-    # (Chỉ ảnh hưởng điều kiện xếp Khóa luận, vẫn hoàn thành đủ 118 TC)
     # -------------------------------------------------------------------------
     # Chỉ có ý nghĩa khi dữ liệu thực sự có mốc tín chỉ (milestones); JSON hiện tại không có.
     if options.get("milestones"):
         mask_no_milestone = ConstraintBit.ALL_STRICT & ~ConstraintBit.CREDIT_MILESTONES
-        out_no_milestone = solve_academic_plan(
-            groups=groups, courses=courses, config=config,
-            num_terms=num_terms, terms_per_year=terms_per_year,
-            constraint_mask=mask_no_milestone,
-            time_limit_seconds=time_limit_per_trial,
-            num_workers=num_workers,
-            auto_fallback=False, **options
-        )
-        step_milestone_ok = out_no_milestone.status in ("OPTIMAL", "FEASIBLE")
+        out_no_milestone = trial(config, num_terms, mask_no_milestone)
+        step_milestone_ok = rescued(out_no_milestone)
         history.append(RelaxationStep(
             level=2,
             rule_name="Bỏ mốc tín chỉ Khóa luận/Thực tập (Bit 6)",
+            label="Cho làm khóa luận sớm hơn",
             description="Cho phép làm Khóa luận khi chưa đủ 100 TC",
             status=out_no_milestone.status,
             is_feasible=step_milestone_ok
@@ -830,6 +893,8 @@ def diagnose_and_relax(
             return DiagnosticReport(
                 is_infeasible=True,
                 root_cause_type=RootCauseType.MILESTONE_RESTRICTION,
+                user_message="Chưa đủ tín chỉ để làm khóa luận đúng hạn.",
+                user_fix="Hãy xin làm khóa luận song song với các môn cuối.",
                 root_cause_title="VƯỚNG MỐC TÍN CHỈ TÍCH LŨY KHÓA LUẬN TỐT NGHIỆP",
                 culprits=["Mốc tích lũy trước Khóa luận (Bit 6: CREDIT_MILESTONES)"],
                 explanation=(
@@ -850,49 +915,38 @@ def diagnose_and_relax(
     # -------------------------------------------------------------------------
     # TẦNG 3: NỚI LỎNG TRẦN TÍN CHỈ MỖI KỲ (CREDIT LOAD RELAXATION - BIT 2)
     # -------------------------------------------------------------------------
-    for delta_tc in [2, 4, 6, 8]:
-        test_tc = max_tc + delta_tc
-        test_cfg = copy.deepcopy(config) if config else None
-        if test_cfg:
-            test_cfg.max_credits_per_term = test_tc
-
-        out_trial = solve_academic_plan(
-            groups=groups, courses=courses, config=test_cfg,
-            num_terms=num_terms, terms_per_year=terms_per_year,
-            constraint_mask=ConstraintBit.ALL_STRICT,
-            time_limit_seconds=time_limit_per_trial,
-            num_workers=num_workers,
-            auto_fallback=False, **options
-        )
-
-        step_ok = out_trial.status in ("OPTIMAL", "FEASIBLE")
+    tc_candidates = sorted({max(max_tc + d, floor_tc) for d in (2, 4, 6, 8)} - tried_tc)
+    for test_tc in tc_candidates:
+        out_trial = trial(with_limits(max_credits=test_tc), num_terms, ConstraintBit.ALL_STRICT)
+        step_ok = rescued(out_trial)
         history.append(RelaxationStep(
             level=3,
-            rule_name=f"Nâng trần tín chỉ (+{delta_tc} TC -> {test_tc} TC/kỳ)",
+            rule_name=f"Nâng trần tín chỉ (+{test_tc - max_tc} TC -> {test_tc} TC/kỳ)",
+            label=f"Nâng trần lên {test_tc} TC/kỳ",
             description=f"Thử nghiệm trần {test_tc} TC",
             status=out_trial.status,
             is_feasible=step_ok
         ))
 
         if step_ok:
-            # Thu thập căn cứ cụ thể: các kỳ nào bị vượt trần
-            over_terms = []
-            for ts in out_trial.schedule:
-                if ts.total_credits > max_tc:
-                    over_terms.append(f"Kỳ {ts.term}: cần {ts.total_credits} TC (vượt trần cũ {max_tc} TC)")
-
+            over_terms = [
+                f"Kỳ {ts.term}: cần {new_load(ts)} TC (vượt trần cũ {max_tc} TC)"
+                for ts in out_trial.schedule if new_load(ts) > max_tc
+            ]
             return DiagnosticReport(
                 is_infeasible=True,
                 root_cause_type=RootCauseType.CAPACITY_OVERFLOW,
+                user_message=f"Trần {max_tc} TC/kỳ quá thấp.",
+                user_fix=f"Hãy nâng trần lên {test_tc} TC/kỳ.",
+                fix_params={"max_credits": test_tc},
                 root_cause_title="TRẦN TÍN CHỈ MỖI KỲ QUÁ THẤP (CREDIT LOAD OVERFLOW)",
                 culprits=over_terms or [f"Trần {max_tc} TC/kỳ không đủ sức chứa các môn dồn toa"],
                 explanation=(
-                    f"Quy định trần {max_tc} tín chỉ/kỳ hiện tại quá chật. Do các môn tiên quyết dồn toa "
-                    f"ở các kỳ cao điểm, sinh viên buộc phải học khối lượng lớn hơn. "
-                    f"Nếu nâng trần lên {test_tc} tín chỉ/kỳ, bài toán sẽ có nghiệm ngay lập tức."
+                    f"Với trần {max_tc} tín chỉ/kỳ không xếp được lộ trình. "
+                    f"Nâng trần lên {test_tc} tín chỉ/kỳ thì bài toán có nghiệm."
                 ),
                 relaxed_condition=f"Nâng trần tín chỉ học kỳ từ {max_tc} lên {test_tc} TC/kỳ",
-                relaxation_reason=f"Tại các kỳ cao điểm, khối lượng môn bắt buộc đòi hỏi tối đa {test_tc} TC.",
+                relaxation_reason=f"Tại các kỳ cao điểm, khối lượng môn cần học đòi hỏi tối đa {test_tc} TC.",
                 diagnostic_limitations="Nâng trần tín chỉ làm tăng khối lượng học tập trong các kỳ cao điểm.",
                 actionable_recommendations=[
                     f"Làm đơn xin nâng trần tín chỉ lên tối thiểu {test_tc} TC ở các kỳ cao điểm.",
@@ -904,28 +958,72 @@ def diagnose_and_relax(
                 relaxed_mask=ConstraintBit.ALL_STRICT
             )
 
+    # Sàn tín chỉ quá cao (ví dụ sàn = trần) cũng có thể làm bài toán vô nghiệm: thử bỏ sàn, giữ trần.
+    if min_tc > 0 and config:
+        no_floor_cfg = copy.deepcopy(config)
+        no_floor_cfg.min_credits_per_term = 0
+        out_no_floor = trial(no_floor_cfg, num_terms, ConstraintBit.ALL_STRICT)
+        no_floor_ok = rescued(out_no_floor)
+        history.append(RelaxationStep(
+            level=3,
+            rule_name=f"Bỏ sàn tín chỉ ({min_tc} -> 0 TC/kỳ, giữ trần {max_tc})",
+            label="Bỏ sàn tín chỉ",
+            description="Cho phép kỳ học ít tín chỉ hơn sàn",
+            status=out_no_floor.status,
+            is_feasible=no_floor_ok
+        ))
+        if no_floor_ok:
+            under_terms = [
+                f"Kỳ {ts.term}: {new_load(ts)} TC (dưới sàn {min_tc} TC)"
+                for ts in out_no_floor.schedule if 0 < new_load(ts) < min_tc
+            ]
+            return DiagnosticReport(
+                is_infeasible=True,
+                root_cause_type=RootCauseType.CAPACITY_OVERFLOW,
+                user_message=f"Sàn {min_tc} TC/kỳ quá cao, không chia đều được các môn còn lại.",
+                user_fix="Hãy bỏ sàn tín chỉ.",
+                fix_params={"min_credits": 0},
+                root_cause_title="SÀN TÍN CHỈ MỖI KỲ QUÁ CAO",
+                culprits=under_terms or [f"Sàn {min_tc} TC/kỳ không ghép vừa với các môn còn lại"],
+                explanation=(
+                    f"Bắt buộc mỗi kỳ học tối thiểu {min_tc} TC (trần {max_tc} TC) khiến không ghép được các môn "
+                    f"còn lại vào từng kỳ. Cho phép một số kỳ học ít hơn sàn thì bài toán có nghiệm."
+                ),
+                relaxed_condition=f"Bỏ sàn tín chỉ {min_tc} TC/kỳ (giữ trần {max_tc} TC/kỳ)",
+                relaxation_reason="Khối lượng còn lại không chia đều được theo sàn tín chỉ hiện tại.",
+                diagnostic_limitations="Một số kỳ có tải thấp hơn quy định tối thiểu.",
+                actionable_recommendations=[
+                    f"Hạ sàn tín chỉ xuống dưới {min_tc} TC/kỳ hoặc nới khoảng sàn–trần.",
+                    "Làm đơn xin học dưới tải tối thiểu ở các kỳ nêu trên."
+                ],
+                relaxation_history=history,
+                fallback_output=out_no_floor,
+                relaxed_mask=ConstraintBit.ALL_STRICT
+            )
+
     # Thử tắt hoàn toàn ràng buộc tải tín chỉ (Bit 2)
-    out_no_load = solve_academic_plan(
-        groups=groups, courses=courses, config=config,
-        num_terms=num_terms, terms_per_year=terms_per_year,
-        constraint_mask=ConstraintBit.WITHOUT_CREDIT_LOAD,
-        time_limit_seconds=time_limit_per_trial,
-        num_workers=num_workers,
-        auto_fallback=False, **options
-    )
-    if out_no_load.status in ("OPTIMAL", "FEASIBLE"):
+    out_no_load = trial(config, num_terms, ConstraintBit.WITHOUT_CREDIT_LOAD)
+    if rescued(out_no_load):
         history.append(RelaxationStep(
             level=3,
             rule_name="Bỏ hoàn toàn giới hạn sàn/trần tín chỉ (Bit 2)",
+            label="Bỏ giới hạn tín chỉ mỗi kỳ",
             description="Tắt CREDIT_LOAD_LIMITS",
             status=out_no_load.status,
             is_feasible=True
         ))
+        peak = max((new_load(ts) for ts in out_no_load.schedule), default=0)
         return DiagnosticReport(
             is_infeasible=True,
             root_cause_type=RootCauseType.CAPACITY_OVERFLOW,
+            user_message="Giới hạn tín chỉ mỗi kỳ quá chặt.",
+            user_fix=f"Hãy nới trần tín chỉ (kỳ nặng nhất cần {peak} TC).",
+            fix_params={"min_credits": 0, "max_credits": max(peak, max_tc)},
             root_cause_title="GIỚI HẠN TẢI TÍN CHỈ HỌC KỲ GÂY BẾ TẮC",
-            culprits=["Ràng buộc sàn/trần tín chỉ (Bit 2: CREDIT_LOAD_LIMITS)"],
+            culprits=[
+                "Ràng buộc sàn/trần tín chỉ (Bit 2: CREDIT_LOAD_LIMITS)",
+                f"Lộ trình cứu nguy có kỳ cao nhất {peak} TC (trần hiện tại {max_tc} TC)."
+            ],
             explanation="Số lượng tín chỉ sàn hoặc trần học kỳ khiến việc phân bổ môn học bị xung đột.",
             relaxed_condition="Tắt hoàn toàn ràng buộc sàn và trần tín chỉ (Bit 2)",
             relaxation_reason="Khung tín chỉ hiện tại không tương thích với phân bổ môn học.",
@@ -938,25 +1036,19 @@ def diagnose_and_relax(
 
     # -------------------------------------------------------------------------
     # TẦNG 4: KÉO DÀI SỐ HỌC KỲ TỐI ĐA (EXTEND GRADUATION HORIZON)
+    # Tăng từng kỳ một để tìm số kỳ ÍT NHẤT có nghiệm.
     # -------------------------------------------------------------------------
-    for extra_terms in [2, 4]:
-        extended_terms = num_terms + extra_terms
-        extended_cfg = copy.deepcopy(config) if config else None
-        if extended_cfg:
-            extended_cfg.max_terms = extended_terms
-
-        out_extended = solve_academic_plan(
-            groups=groups, courses=courses, config=extended_cfg,
-            num_terms=extended_terms, terms_per_year=terms_per_year,
-            constraint_mask=ConstraintBit.ALL_STRICT,
-            time_limit_seconds=time_limit_per_trial,
-            num_workers=num_workers,
-            auto_fallback=False, **options
-        )
-        step_ext_ok = out_extended.status in ("OPTIMAL", "FEASIBLE")
+    start_terms = max(num_terms + 1, floor_terms, critical_terms)
+    extension_range = range(start_terms, start_terms + 6)
+    for extended_terms in extension_range:
+        if extended_terms in tried_terms:
+            continue
+        out_extended = trial(with_limits(terms=extended_terms), extended_terms, ConstraintBit.ALL_STRICT)
+        step_ext_ok = rescued(out_extended)
         history.append(RelaxationStep(
             level=4,
-            rule_name=f"Kéo dài lộ trình thêm {extra_terms} kỳ ({num_terms} -> {extended_terms} kỳ)",
+            rule_name=f"Kéo dài lộ trình thêm {extended_terms - num_terms} kỳ ({num_terms} -> {extended_terms} kỳ)",
+            label=f"Kéo dài lên {extended_terms} kỳ",
             description=f"Thử nghiệm với {extended_terms} học kỳ",
             status=out_extended.status,
             is_feasible=step_ext_ok
@@ -966,14 +1058,20 @@ def diagnose_and_relax(
             return DiagnosticReport(
                 is_infeasible=True,
                 root_cause_type=RootCauseType.HORIZON_TOO_SHORT,
-                root_cause_title="ĐƯỜNG GĂNG TIÊN QUYẾT ĐÒI HỎI NHIỀU HỌC KỲ HƠN",
-                culprits=[f"Chuỗi môn phụ thuộc yêu cầu tối thiểu {len(out_extended.schedule)} học kỳ tuần tự"],
+                user_message=f"Không học kịp trong {num_terms} kỳ.",
+                user_fix=f"Hãy tăng lên {extended_terms} kỳ.",
+                fix_params={"terms": extended_terms},
+                root_cause_title="SỐ HỌC KỲ KHÔNG ĐỦ ĐỂ XẾP HẾT CÁC MÔN CÒN LẠI",
+                culprits=[
+                    f"Không xếp được trong {num_terms} kỳ; {extended_terms} kỳ là số kỳ ít nhất tìm được lời giải "
+                    f"(đã thử tăng dần từng kỳ)."
+                ],
                 explanation=(
-                    f"Giới hạn {num_terms} học kỳ hiện tại không đủ để xếp toàn bộ chuỗi môn tiên quyết "
-                    f"kèm các ràng buộc mở lớp. Kéo dài lộ trình lên {extended_terms} kỳ sẽ giúp bài toán có nghiệm."
+                    f"Giới hạn {num_terms} học kỳ không đủ để xếp các môn còn lại theo đúng tiên quyết, "
+                    f"lịch mở lớp và trần {max_tc} TC/kỳ. Kéo dài lộ trình lên {extended_terms} kỳ thì có nghiệm."
                 ),
                 relaxed_condition=f"Tăng số học kỳ tối đa từ {num_terms} lên {extended_terms} kỳ",
-                relaxation_reason="Độ dài đường găng tiên quyết vượt quá số học kỳ cho phép.",
+                relaxation_reason="Chuỗi tiên quyết và lịch mở lớp cần nhiều học kỳ hơn số kỳ cho phép.",
                 diagnostic_limitations="Kéo dài thời gian đào tạo so với kế hoạch chuẩn.",
                 actionable_recommendations=[
                     f"Lập kế hoạch tốt nghiệp trong {extended_terms} học kỳ thay vì {num_terms} kỳ.",
@@ -985,20 +1083,82 @@ def diagnose_and_relax(
             )
 
     # -------------------------------------------------------------------------
+    # TẦNG 4B: KẾT HỢP CÁC NỚI LỎNG PHÍA SINH VIÊN (kéo dài + bỏ sàn / nâng trần)
+    # Vẫn giữ nguyên quy định của trường (lịch mở môn, tiên quyết, chỉ tiêu CTĐT), nên được thử
+    # trước khi phá các ràng buộc ở tầng 5 trở đi.
+    # -------------------------------------------------------------------------
+    # Số kỳ đã được kéo dài nên không cần trần theo số kỳ gốc (floor_tc): nâng từng bước nhỏ.
+    combos = []
+    if min_tc > 0:
+        combos.append((0, max_tc, f"bỏ sàn tín chỉ ({min_tc} -> 0 TC/kỳ)", "bỏ sàn tín chỉ"))
+    for combo_tc in (max_tc + 2, max_tc + 4):
+        combos.append((min_tc, combo_tc, f"nâng trần {max_tc} -> {combo_tc} TC/kỳ", f"nâng trần lên {combo_tc} TC/kỳ"))
+    if min_tc > 0:
+        combo_tc = max_tc + 4
+        combos.append((0, combo_tc, f"bỏ sàn tín chỉ và nâng trần {max_tc} -> {combo_tc} TC/kỳ",
+                       f"bỏ sàn, nâng trần lên {combo_tc} TC/kỳ"))
+
+    if config:
+        for extended_terms in extension_range:
+            for combo_min, combo_max, combo_text, combo_short in combos:
+                combo_cfg = with_limits(max_credits=combo_max, terms=extended_terms)
+                combo_cfg.min_credits_per_term = combo_min
+                out_combo = trial(combo_cfg, extended_terms, ConstraintBit.ALL_STRICT)
+                if not rescued(out_combo):
+                    continue
+                relaxed_cond = f"Kéo dài lộ trình {num_terms} -> {extended_terms} kỳ, đồng thời {combo_text}"
+                history.append(RelaxationStep(
+                    level=4,
+                    rule_name=f"Kết hợp: kéo dài {num_terms} -> {extended_terms} kỳ + {combo_text}",
+                    label=f"Kéo dài lên {extended_terms} kỳ và {combo_short}",
+                    description="Chỉ nới các giới hạn phía sinh viên, giữ nguyên quy định của trường",
+                    status=out_combo.status,
+                    is_feasible=True
+                ))
+                return DiagnosticReport(
+                    is_infeasible=True,
+                    root_cause_type=RootCauseType.COMPLEX_CONFLICT,
+                    user_message=f"Không học kịp trong {num_terms} kỳ với {min_tc}-{max_tc} TC/kỳ.",
+                    user_fix=f"Hãy tăng lên {extended_terms} kỳ và {combo_short}.",
+                    fix_params={"terms": extended_terms, "min_credits": combo_min, "max_credits": combo_max},
+                    root_cause_title="CẦN NỚI ĐỒNG THỜI SỐ HỌC KỲ VÀ KHUNG TÍN CHỈ MỖI KỲ",
+                    culprits=[
+                        f"Chỉ kéo dài số kỳ (tới {extension_range[-1]} kỳ) hoặc chỉ đổi khung tín chỉ "
+                        f"({min_tc}-{max_tc} TC/kỳ) đều không đủ.",
+                        f"Lộ trình cứu nguy: {relaxed_cond}.",
+                    ],
+                    explanation=(
+                        f"Với khung {min_tc}-{max_tc} TC/kỳ trong {num_terms} kỳ không xếp được các môn còn lại. "
+                        f"Cần kéo dài lên {extended_terms} kỳ và {combo_text}."
+                    ),
+                    relaxed_condition=relaxed_cond,
+                    relaxation_reason="Khung tín chỉ mỗi kỳ và số kỳ hiện tại cùng lúc quá chặt.",
+                    diagnostic_limitations="Lộ trình vẫn tuân thủ đầy đủ tiên quyết, lịch mở môn và chỉ tiêu nhóm CTĐT.",
+                    actionable_recommendations=[
+                        f"Lập kế hoạch {extended_terms} học kỳ và điều chỉnh khung tín chỉ: {combo_text}.",
+                    ],
+                    relaxation_history=history,
+                    fallback_output=out_combo,
+                    relaxed_mask=ConstraintBit.ALL_STRICT
+                )
+        history.append(RelaxationStep(
+            level=4,
+            rule_name="Kết hợp kéo dài + đổi khung tín chỉ",
+            label=f"Kéo dài (tới {extension_range[-1]} kỳ) kèm đổi khung tín chỉ",
+            description=f"Đã thử {len(combos) * len(extension_range)} tổ hợp, đến {extension_range[-1]} kỳ",
+            status="INFEASIBLE",
+            is_feasible=False
+        ))
+
+    # -------------------------------------------------------------------------
     # TẦNG 5: NỚI LỎNG LỊCH MỞ MÔN CỦA TRƯỜNG (OFFERING SCHEDULE - BIT 1)
     # -------------------------------------------------------------------------
-    out_no_offering = solve_academic_plan(
-        groups=groups, courses=courses, config=config,
-        num_terms=num_terms, terms_per_year=terms_per_year,
-        constraint_mask=ConstraintBit.WITHOUT_OFFERING,
-        time_limit_seconds=time_limit_per_trial,
-        num_workers=num_workers,
-        auto_fallback=False, **options
-    )
-    step_offering_ok = out_no_offering.status in ("OPTIMAL", "FEASIBLE")
+    out_no_offering = trial(config, num_terms, ConstraintBit.WITHOUT_OFFERING)
+    step_offering_ok = rescued(out_no_offering)
     history.append(RelaxationStep(
         level=5,
         rule_name="Bỏ ràng buộc lịch mở môn của trường (Bit 1)",
+        label="Xếp môn vào kỳ trường chưa mở lớp",
         description="Tắt OFFERING_SCHEDULE (Cho phép mở lớp tự do)",
         status=out_no_offering.status,
         is_feasible=step_offering_ok
@@ -1006,20 +1166,16 @@ def diagnose_and_relax(
 
     if step_offering_ok:
         # Đối chiếu để tìm chính xác môn học nào bị xếp vào kỳ trường không mở
-        bundle_temp = prepare_academic_data(
-            groups=groups, courses=courses, config=config,
-            num_terms=num_terms, terms_per_year=terms_per_year, **options
-        )
-        O = bundle_temp["O"]
-        course_id_map = bundle_temp["course_to_id"]
-        c_objs = {c.id: c for c in bundle_temp["courses"]}
+        O = bundle["O"]
+        course_id_map = bundle["course_to_id"]
+        c_objs = {c.id: c for c in bundle["courses"]}
 
         blocked_courses = []
         for ts in out_no_offering.schedule:
             t_idx = ts.term - 1
             for sc in ts.courses:
                 i_idx = course_id_map.get(sc.course_id)
-                if i_idx is not None and t_idx < bundle_temp["Ns"]:
+                if i_idx is not None and t_idx < bundle["Ns"]:
                     if O[i_idx, t_idx] == 0:
                         c_name = getattr(c_objs.get(sc.course_id), "name", sc.course_id)
                         blocked_courses.append(f"Môn [{sc.course_id}] {c_name}: xếp Kỳ {ts.term} (nhưng trường ĐÓNG LỚP kỳ này)")
@@ -1027,6 +1183,8 @@ def diagnose_and_relax(
         return DiagnosticReport(
             is_infeasible=True,
             root_cause_type=RootCauseType.OFFERING_CONFLICT,
+            user_message="Có môn không mở lớp đúng lúc cần học.",
+            user_fix=f"Cần xin Khoa mở thêm lớp cho {len(blocked_courses)} môn bị kẹt lịch.",
             root_cause_title="KẸT CHU KỲ MỞ MÔN CỦA NHÀ TRƯỜNG (OFFERING WINDOW DEADLOCK)",
             culprits=blocked_courses or ["Nhiều môn chuyên ngành chỉ mở 1 lần/năm"],
             explanation=(
@@ -1051,18 +1209,12 @@ def diagnose_and_relax(
     # TẦNG 6: NỚI LỎNG NHÓM MÔN THAY THẾ LOẠI TRỪ (BIT 5: MUTUALLY_EXCLUSIVE)
     # -------------------------------------------------------------------------
     mask_no_mut = ConstraintBit.ALL_STRICT & ~ConstraintBit.MUTUALLY_EXCLUSIVE
-    out_no_mut = solve_academic_plan(
-        groups=groups, courses=courses, config=config,
-        num_terms=num_terms, terms_per_year=terms_per_year,
-        constraint_mask=mask_no_mut,
-        time_limit_seconds=time_limit_per_trial,
-        num_workers=num_workers,
-        auto_fallback=False, **options
-    )
-    if out_no_mut.status in ("OPTIMAL", "FEASIBLE"):
+    out_no_mut = trial(config, num_terms, mask_no_mut)
+    if rescued(out_no_mut):
         history.append(RelaxationStep(
             level=6,
             rule_name="Bỏ ràng buộc môn thay thế loại trừ (Bit 5)",
+            label="Cho học nhiều môn thay thế nhau",
             description="Tắt MUTUALLY_EXCLUSIVE",
             status=out_no_mut.status,
             is_feasible=True
@@ -1070,6 +1222,8 @@ def diagnose_and_relax(
         return DiagnosticReport(
             is_infeasible=True,
             root_cause_type=RootCauseType.MUTUALLY_EXCLUSIVE_CONFLICT,
+            user_message="Các môn thay thế nhau bị xung đột.",
+            user_fix="Cần xin công nhận môn tương đương.",
             root_cause_title="XUNG ĐỘT NHÓM MÔN HỌC THAY THẾ LOẠI TRỪ",
             culprits=["Nhóm môn thay thế chỉ được chọn tối đa 1 môn (Bit 5: MUTUALLY_EXCLUSIVE)"],
             explanation="Quy chế loại trừ lẫn nhau giữa các môn trong cùng nhóm thay thế gây bế tắc trong việc chọn môn.",
@@ -1085,18 +1239,12 @@ def diagnose_and_relax(
     # -------------------------------------------------------------------------
     # TẦNG 7: NỚI LỎNG TIÊN QUYẾT DAG (PREREQUISITES - BIT 3)
     # -------------------------------------------------------------------------
-    out_no_prereq = solve_academic_plan(
-        groups=groups, courses=courses, config=config,
-        num_terms=num_terms, terms_per_year=terms_per_year,
-        constraint_mask=ConstraintBit.WITHOUT_PREREQUISITES,
-        time_limit_seconds=time_limit_per_trial,
-        num_workers=num_workers,
-        auto_fallback=False, **options
-    )
-    if out_no_prereq.status in ("OPTIMAL", "FEASIBLE"):
+    out_no_prereq = trial(config, num_terms, ConstraintBit.WITHOUT_PREREQUISITES)
+    if rescued(out_no_prereq):
         history.append(RelaxationStep(
             level=7,
             rule_name="Bỏ ràng buộc tiên quyết DAG (Bit 3)",
+            label="Bỏ qua thứ tự môn học trước",
             description="Tắt PREREQUISITE_DAG",
             status=out_no_prereq.status,
             is_feasible=True
@@ -1104,6 +1252,8 @@ def diagnose_and_relax(
         return DiagnosticReport(
             is_infeasible=True,
             root_cause_type=RootCauseType.PREREQUISITE_LOCK,
+            user_message="Chuỗi môn tiên quyết quá dài so với số kỳ.",
+            user_fix="Cần xin học song hành các môn học trước.",
             root_cause_title="XUNG ĐỘT RÀNG BUỘC MÔN HỌC TIÊN QUYẾT",
             culprits=["Chuỗi tiên quyết DAG quá dài hoặc có vòng phụ thuộc"],
             explanation="Các ràng buộc môn tiên quyết u -> v tạo ra nút thắt cổ chai không thể xếp kịp trong khung thời gian.",
@@ -1121,19 +1271,14 @@ def diagnose_and_relax(
 
     # -------------------------------------------------------------------------
     # TẦNG 8: NỚI LỎNG CHỈ TIÊU CTĐT (CURRICULUM REQUIREMENTS - BIT 4)
+    # Lộ trình rỗng (không học gì) cũng thỏa khi tắt chỉ tiêu -> _is_rescue loại bỏ trường hợp đó.
     # -------------------------------------------------------------------------
-    out_no_curr = solve_academic_plan(
-        groups=groups, courses=courses, config=config,
-        num_terms=num_terms, terms_per_year=terms_per_year,
-        constraint_mask=ConstraintBit.WITHOUT_CURRICULUM,
-        time_limit_seconds=time_limit_per_trial,
-        num_workers=num_workers,
-        auto_fallback=False, **options
-    )
-    if out_no_curr.status in ("OPTIMAL", "FEASIBLE"):
+    out_no_curr = trial(config, num_terms, ConstraintBit.WITHOUT_CURRICULUM)
+    if rescued(out_no_curr):
         history.append(RelaxationStep(
             level=8,
             rule_name="Bỏ chỉ tiêu nhóm CTĐT (Bit 4)",
+            label="Bỏ chỉ tiêu tốt nghiệp",
             description="Tắt CURRICULUM_REQUIREMENTS",
             status=out_no_curr.status,
             is_feasible=True
@@ -1141,6 +1286,8 @@ def diagnose_and_relax(
         return DiagnosticReport(
             is_infeasible=True,
             root_cause_type=RootCauseType.CURRICULUM_UNMET,
+            user_message="Không đủ môn mở để đạt chỉ tiêu tốt nghiệp.",
+            user_fix="Cần Khoa mở thêm môn để đủ chỉ tiêu tốt nghiệp.",
             root_cause_title="KHÔNG ĐỦ MÔN HỌC ĐỂ ĐẠT CHỈ TIÊU TỐT NGHIỆP CÁC NHÓM",
             culprits=["Chỉ tiêu tín chỉ của một hoặc nhiều nhóm CTĐT (Đại cương / Tự chọn)"],
             explanation="Số môn học mở thực tế không đủ để tích lũy đủ số tín chỉ yêu cầu trong một số nhóm tự chọn.",
@@ -1157,32 +1304,26 @@ def diagnose_and_relax(
     # TẦNG 9: NỚI LỎNG KẾT HỢP HAI YẾU TỐ THỰC TẾ NHẤT
     # (Tăng trần tín chỉ + Mở môn tự do)
     # -------------------------------------------------------------------------
-    multi_cfg = copy.deepcopy(config) if config else None
-    if multi_cfg:
-        multi_cfg.max_credits_per_term = max_tc + 4
-    out_multi = solve_academic_plan(
-        groups=groups, courses=courses, config=multi_cfg,
-        num_terms=num_terms, terms_per_year=terms_per_year,
-        constraint_mask=ConstraintBit.WITHOUT_OFFERING,
-        time_limit_seconds=time_limit_per_trial,
-        num_workers=num_workers,
-        auto_fallback=False, **options
-    )
-    if out_multi.status in ("OPTIMAL", "FEASIBLE"):
+    multi_tc = max(max_tc + 4, floor_tc)
+    out_multi = trial(with_limits(max_credits=multi_tc), num_terms, ConstraintBit.WITHOUT_OFFERING)
+    if rescued(out_multi):
         history.append(RelaxationStep(
             level=9,
             rule_name="Kết hợp: Nâng trần tín chỉ + Mở môn linh hoạt",
-            description=f"Trần {max_tc + 4} TC/kỳ và tắt OFFERING_SCHEDULE",
+            label=f"Nâng trần lên {multi_tc} TC/kỳ và xếp môn vào kỳ chưa mở lớp",
+            description=f"Trần {multi_tc} TC/kỳ và tắt OFFERING_SCHEDULE",
             status=out_multi.status,
             is_feasible=True
         ))
         return DiagnosticReport(
             is_infeasible=True,
             root_cause_type=RootCauseType.COMPLEX_CONFLICT,
+            user_message=f"Trần {max_tc} TC/kỳ thấp và lịch mở lớp quá chặt.",
+            user_fix=f"Cần nâng trần lên {multi_tc} TC/kỳ và xin mở thêm lớp.",
             root_cause_title="XUNG ĐỘT ĐỒNG THỜI: TRẦN TÍN CHỈ VÀ CHU KỲ MỞ MÔN",
             culprits=[f"Kết hợp: Trần tín chỉ {max_tc} TC/kỳ quá thấp và Lịch mở môn khắt khe"],
             explanation="Bài toán không thể giải quyết bằng việc nới lỏng đơn lẻ 1 điều kiện, mà đòi hỏi đồng thời cả tăng trần tín chỉ và mở thêm lớp.",
-            relaxed_condition=f"Nâng trần tín chỉ lên {max_tc + 4} TC/kỳ VÀ cho phép mở lớp linh hoạt",
+            relaxed_condition=f"Nâng trần tín chỉ lên {multi_tc} TC/kỳ VÀ cho phép mở lớp linh hoạt",
             relaxation_reason="Cần sự phối hợp điều chỉnh từ cả sinh viên và nhà trường.",
             diagnostic_limitations="Đòi hỏi sinh viên học tải trọng cao hơn và trường mở thêm lớp phụ.",
             actionable_recommendations=["Nộp đơn xin nâng trần tín chỉ VÀ xin mở thêm lớp trong học kỳ hè."],
@@ -1197,6 +1338,8 @@ def diagnose_and_relax(
     return DiagnosticReport(
         is_infeasible=True,
         root_cause_type=RootCauseType.UNCERTAIN,
+        user_message="Không tìm được lộ trình với các điều kiện này.",
+        user_fix="Hãy thử tăng số kỳ hoặc trần tín chỉ.",
         root_cause_title="CHƯA ĐỦ CĂN CỨ XÁC ĐỊNH DUY NHẤT (MÂU THUẪN PHỨC HỢP)",
         culprits=["Đồng thời bị kẹt bởi nhiều nhóm ràng buộc đan xen"],
         explanation=(
@@ -1204,7 +1347,7 @@ def diagnose_and_relax(
             "Điều này cho thấy có sự mâu thuẫn phức hợp đan xen giữa nhiều nhóm ràng buộc cùng lúc "
             "(ví dụ: chuỗi tiên quyết quá dài kết hợp với việc thiếu môn mở và giới hạn tín chỉ chặt chẽ)."
         ),
-        relaxed_condition="Chưa tìm thấy tập nới lỏng khả thi đơn lẻ",
+        relaxed_condition="",
         relaxation_reason="Không có phép nới lỏng đơn biến nào đủ điều kiện giúp bộ giải tìm thấy nghiệm.",
         diagnostic_limitations="Thuật toán nới lỏng đơn lẻ không đủ căn cứ để quy trách nhiệm cho một điều kiện duy nhất.",
         actionable_recommendations=[
