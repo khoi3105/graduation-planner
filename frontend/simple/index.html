@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lộ trình học tập</title>
+<link rel="icon" type="image/jpeg" href="/assets/huy.jpg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1 data-i18n="title"></h1>
+  <label class="lang"><span data-i18n="theme"></span> <select id="theme" aria-label="Theme"></select></label>
+  <label class="lang">🌐 <select id="lang" aria-label="Language"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
+</header>
+<main>
+  <form id="form" class="panel">
+    <label><span data-i18n="student"></span><select id="case"></select></label>
+    <label><span data-i18n="program"></span>
+      <select id="program">
+        <option value="clc" data-i18n="prog_clc"></option>
+        <option value="dai_tra" data-i18n="prog_dai_tra"></option>
+        <option value="tieng_anh" data-i18n="prog_tieng_anh"></option>
+      </select>
+    </label>
+    <label><span data-i18n="major"></span><select id="major"></select></label>
+    <div class="actions">
+      <button type="button" id="importBtn" class="btn" data-i18n="import"></button>
+      <input type="file" id="importFile" accept=".json,.csv,.txt" hidden>
+      <button type="submit" class="btn primary" data-i18n="build"></button>
+    </div>
+    <details class="more">
+      <summary data-i18n="more"></summary>
+      <label><span data-i18n="min_cr"></span><input type="number" id="min" min="1" max="30" data-i18n-ph="default"></label>
+      <label><span data-i18n="max_cr"></span><input type="number" id="max" min="1" max="40" data-i18n-ph="default"></label>
+      <label><span data-i18n="terms_n"></span><input type="number" id="terms" min="1" max="30" data-i18n-ph="default"></label>
+    </details>
+  </form>
+
+  <div id="message" hidden></div>
+  <p id="summary"></p>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-view="terms" data-i18n="tab_terms"></button>
+    <button type="button" role="tab" data-view="groups" data-i18n="tab_groups"></button>
+  </div>
+  <div id="plan"></div>
+  <details id="removed" hidden><summary></summary><ul></ul></details>
+</main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="addDialog">
+  <div class="dlg-head"><h2 id="addTitle"></h2><button type="button" id="addClose" class="icon always" data-i18n-title="close">✕</button></div>
+  <div class="dlg-filters">
+    <input type="search" id="addSearch" data-i18n-ph="search">
+    <select id="addGroup" aria-label="Lọc theo nhóm"></select>
+  </div>
+  <p id="addCount" class="muted"></p>
+  <div class="dlg-list"><table><tbody id="addList"></tbody></table></div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

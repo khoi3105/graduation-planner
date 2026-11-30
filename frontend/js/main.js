@@ -14,6 +14,7 @@ import {
 import { initParamPanel } from "./params.js";
 import { initImporter, parseStudiedData } from "./importer.js";
 import { Revealer } from "./reveal.js";
+import { THEMES, SIMPLE_URL, applyCssTheme, getTheme, saveTheme } from "./theme.js";
 import {
   hideBanner,
   renderExcludeTray,
@@ -99,7 +100,25 @@ const importer = initImporter(ui.importModal, {
     getValues: () => paramPanel.getSelection(),
     onChange: (partial) => paramPanel.setSelection(partial),
   },
+  theme: {
+    getOptions: () => THEMES,
+    getValue: getTheme,
+    onChange: (name) => switchTheme(name),
+  },
 });
+
+// Bauhaus and Regular are one app in two stylesheets, so they swap live. The graph reads its theme
+// colours each time it opens, and the popup is only reachable outside the graph, so nothing else
+// needs a redraw. Simple is its own page.
+async function switchTheme(name) {
+  if (name === getTheme()) return;
+  if (name === "simple") {
+    window.location.assign(SIMPLE_URL);
+    return;
+  }
+  saveTheme(name);
+  await applyCssTheme(name);
+}
 
 function isFirstVisit() {
   // Pop the import menu up only when no parameter is set at all (empty query string).
