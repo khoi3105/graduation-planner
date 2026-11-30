@@ -5,7 +5,8 @@ const INK = "#111111";
 const PAPER = "#ffffff";
 const BLUE = "#1a4fd6";
 const RED = "#d92b2b";
-const FONT = "Jost, Futura, ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif";
+// Same stack as --font-ui in themes/bauhaus.css.
+const FONT = 'Mali, "Comic Sans MS", "Comic Sans", ui-sans-serif, "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif';
 
 function bauhausStyle() {
   const STATUS_COLORS = palette().status;
