@@ -1,7 +1,7 @@
 const DICT = {
   vi: {
     restore_failed: "Dữ liệu đã lưu không còn cho ra lộ trình hợp lệ nên đã được xóa. Đang hiển thị lộ trình mặc định.", toast_failed: "Lập lộ trình thất bại", toast_not_applied: "Chưa áp dụng được thay đổi", toast_built: "Lập lộ trình thành công", toast_updated: "Đã cập nhật lộ trình",
-    title: "Lộ trình học tập", student: "Sinh viên", program: "Chương trình", major: "Chuyên ngành",
+    title: "Lộ trình học tập", theme: "Giao diện", student: "Sinh viên", program: "Chương trình", major: "Chuyên ngành",
     prog_clc: "Chất lượng cao", prog_dai_tra: "Đại trà", prog_tieng_anh: "Tiếng Anh",
     import: "Nhập điểm", build: "Lập lộ trình", more: "Tùy chọn khác",
     min_cr: "Tín chỉ tối thiểu / kỳ", max_cr: "Tín chỉ tối đa / kỳ", terms_n: "Số kỳ", default: "mặc định",
@@ -38,7 +38,7 @@ const DICT = {
   },
   en: {
     restore_failed: "The saved data no longer produces a valid plan, so it was cleared. Showing the default plan.", toast_failed: "Could not build the plan", toast_not_applied: "Change not applied", toast_built: "Plan built successfully", toast_updated: "Plan updated",
-    title: "Study plan", student: "Student", program: "Program", major: "Major",
+    title: "Study plan", theme: "Theme", student: "Student", program: "Program", major: "Major",
     prog_clc: "High-quality", prog_dai_tra: "Standard", prog_tieng_anh: "English-taught",
     import: "Import grades", build: "Build plan", more: "More options",
     min_cr: "Min credits / term", max_cr: "Max credits / term", terms_n: "Number of terms", default: "default",

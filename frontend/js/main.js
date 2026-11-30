@@ -14,6 +14,7 @@ import {
 import { initParamPanel } from "./params.js";
 import { initImporter, parseStudiedData } from "./importer.js";
 import { Revealer } from "./reveal.js";
+import { THEMES, SIMPLE_URL, applyCssTheme, getTheme, saveTheme } from "./theme.js";
 import {
   hideBanner,
   renderExcludeTray,
@@ -94,7 +95,35 @@ const importer = initImporter(ui.importModal, {
   onImport: applyCompletedImport,
   onClear: clearCompletedImport,
   hasImported: hasImportedCourses,
+  settings: {
+    getOptions: () => paramPanel.getSelectOptions(),
+    getValues: () => paramPanel.getSelection(),
+    onChange: (partial) => paramPanel.setSelection(partial),
+  },
+  theme: {
+    getOptions: () => THEMES,
+    getValue: getTheme,
+    onChange: (name) => switchTheme(name),
+  },
 });
+
+// Bauhaus and Regular are one app in two stylesheets, so they swap live. The graph reads its theme
+// colours each time it opens, and the popup is only reachable outside the graph, so nothing else
+// needs a redraw. Simple is its own page.
+async function switchTheme(name) {
+  if (name === getTheme()) return;
+  if (name === "simple") {
+    window.location.assign(SIMPLE_URL);
+    return;
+  }
+  saveTheme(name);
+  await applyCssTheme(name);
+}
+
+function isFirstVisit() {
+  // Pop the import menu up only when no parameter is set at all (empty query string).
+  return [...new URLSearchParams(window.location.search).keys()].length === 0;
+}
 
 function playFlash() {
   if (REDUCED_MOTION) return;
@@ -117,7 +146,7 @@ function goTo(next, { force = false } = {}) {
   if (state.phase === Phase.GRAPH) graphView.close();
   state.phase = next;
   document.body.dataset.phase = next;
-  ui.hint.textContent = PHASE_HINTS[next];
+  if (ui.hint) ui.hint.textContent = PHASE_HINTS[next];
   ui.viewBtn.textContent = next === Phase.TERMS ? "By category" : "By term";
 
   switch (next) {
@@ -222,6 +251,7 @@ function consumeHashImport() {
 
 async function init() {
   bindControls();
+  const firstVisit = isFirstVisit() && !(window.location.hash || "").startsWith("#imported=");
   const hashRows = consumeHashImport();
   try {
     state.data = await fetchPlan();
@@ -251,6 +281,7 @@ async function init() {
     return;
   }
   renderAll();
+  if (firstVisit) importer.open();
 }
 
 function renderPhaseView(phase, { animate = true } = {}) {

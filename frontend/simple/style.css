@@ -2,6 +2,8 @@
 * { box-sizing: border-box; }
 body { margin:0; font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#1d2125; background:var(--bg); }
 .top { background:#fff; border-bottom:1px solid var(--line); padding:14px 28px; display:flex; justify-content:space-between; align-items:center; }
+.top { gap:14px; flex-wrap:wrap; }
+.top h1 { margin-right:auto; }
 .lang { flex-direction:row; align-items:center; gap:6px; }
 .lang select { min-width:0; }
 h1 { margin:0; font-size:26px; font-weight:600; }
