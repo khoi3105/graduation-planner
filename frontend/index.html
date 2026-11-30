@@ -5,7 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CP-SAT Course Planner</title>
   <link rel="icon" type="image/jpeg" href="/assets/huy.jpg">
-  <link rel="stylesheet" href="/styles.css">
+  <script>
+    // Pick the saved theme before first paint: no flash of the wrong look. Keep in sync with js/theme.js.
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("ctplanner.theme"); } catch (e) {}
+      t = t === "regular" ? "regular" : "bauhaus";
+      document.documentElement.setAttribute("data-theme", t);
+      document.write('<link id="themeCss" rel="stylesheet" href="/themes/' + t + '.css">');
+    })();
+  </script>
+  <noscript><link rel="stylesheet" href="/themes/bauhaus.css"></noscript>
 </head>
 <body data-phase="categories">
   <div class="toggle-bar">
