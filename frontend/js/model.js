@@ -1,5 +1,6 @@
 // Pure helpers that derive view data from the API payload.
-import { CATEGORY_LABELS, GROUP_COLORS, STATUS_COLORS } from "./config.js";
+import { CATEGORY_LABELS } from "./config.js";
+import { palette } from "./theme.js";
 
 export const hasTerm = (course) => Boolean(course.term);
 export const groupOf = (course) => course.group_id || "Other";
@@ -9,7 +10,7 @@ export function statusOf(course) {
   return course.status ?? (course.passed ? "passed" : hasTerm(course) ? "scheduled" : "unavailable");
 }
 
-export const statusColorOf = (course) => STATUS_COLORS[statusOf(course)];
+export const statusColorOf = (course) => palette().status[statusOf(course)];
 
 export function shortCategory(groupId) {
   return CATEGORY_LABELS[groupId] || groupId.replaceAll("_", " ");
@@ -34,7 +35,10 @@ export function groupByCategory(courses) {
 /** Sorted group ids and a stable colour per group. */
 export function describeGroups(courses) {
   const ids = [...new Set(courses.map(groupOf))].sort();
-  return { ids, colorOf: (id) => GROUP_COLORS[ids.indexOf(id) % GROUP_COLORS.length] };
+  return { ids, colorOf: (id) => {
+    const { groups: colors } = palette();
+    return colors[ids.indexOf(id) % colors.length];
+  } };
 }
 
 /** Terms that hold a scheduled or passed course, latest first. */

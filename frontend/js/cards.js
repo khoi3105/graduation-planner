@@ -8,6 +8,14 @@ import {
   usedTerms,
 } from "./model.js";
 
+const MARKER_LABELS = {
+  passed: "Passed",
+  scheduled: "Scheduled",
+  unselected: "Not selected",
+  unavailable: "Unavailable",
+  critical: "Critical path",
+};
+
 function createBand(title, dataset, extraClass = "") {
   const grid = el("div", { class: "category-course-grid" });
   const section = el(
@@ -88,6 +96,8 @@ export function createCard(
   const reasons = formatReasons(course.reasons);
   const tooltip = reasons.join("\n");
   const offered = (course.offered_terms || []).join(",");
+  // One marker per card, as in the graph: critical overrides the status until passed.
+  const marker = course.critical && status !== "passed" ? "critical" : status;
   const actions = [
     ...(excludable ? [createExcludeButton(course, term, excluded)] : []),
     ...(pinnable ? [createPinButton(course, term, pinned)] : []),
@@ -110,6 +120,10 @@ export function createCard(
       ...(actions.length
         ? [el("div", { class: "card-actions" }, actions)]
         : []),
+      el("i", {
+        class: ["status-swatch", "card-status", marker],
+        attrs: { role: "img", "aria-label": MARKER_LABELS[marker] || marker },
+      }),
       el("span", { class: "code", text: course.id }),
       el("h3", { text: course.name }),
       el("div", { class: "course-meta" }, [

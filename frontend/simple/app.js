@@ -1,6 +1,7 @@
 import { parseStudiedData } from "../js/importer.js";
 import { getEligibleCoursesForTerm, getValidPinTerms } from "../js/model.js";
 import { t, setLang, getLang, translatePage } from "./i18n.js";
+import { THEMES, MAIN_URL, saveTheme } from "../js/theme.js";
 
 const $ = (id) => document.getElementById(id);
 const MAJORS = ["cntt", "ktpm", "khmt", "attt", "httt", "khdl", "cngt", "mmt", "tgmt"];
@@ -315,6 +316,14 @@ function applyLanguage() {
   if (state.data) render();
 }
 $("lang").addEventListener("change", () => { setLang($("lang").value); applyLanguage(); });
+
+// Theme menu: this page is the "simple" theme; the others live on the main page.
+$("theme").replaceChildren(...THEMES.map((th) => el("option", { value: th.value, textContent: th.label })));
+$("theme").value = "simple";
+$("theme").addEventListener("change", () => {
+  saveTheme($("theme").value);
+  if ($("theme").value !== "simple") window.location.assign(MAIN_URL);
+});
 applyLanguage();
 $("form").addEventListener("submit", (e) => { e.preventDefault(); state.pins = {}; state.excluded.clear(); load(undefined, "toast_built"); });
 $("case").addEventListener("change", () => { state.completed = null; state.cohort = null; });

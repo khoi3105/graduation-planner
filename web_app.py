@@ -116,6 +116,8 @@ class Handler(BaseHTTPRequestHandler):
         file_path: Path | None = None
         try:
             candidate = (FRONTEND_DIR / relative).resolve()
+            if candidate.is_dir():  # "/simple/" -> "/simple/index.html"
+                candidate = (candidate / "index.html").resolve()
             if candidate.is_relative_to(FRONTEND_DIR) and candidate.is_file():
                 file_path = candidate
         except (OSError, ValueError):
