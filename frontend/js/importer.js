@@ -315,7 +315,7 @@ window.open(${JSON.stringify(appOrigin)}+"/\\x23imported="+encodeURIComponent(JS
   return "javascript:" + code.replace(/\n+/g, "");
 }
 
-export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImported, settings }) {
+export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImported, settings, theme }) {
   if (!modalEl) return { open: () => {}, close: () => {}, setStatus: () => {} };
 
   const bookmarkletHref = buildBookmarkletHref();
@@ -382,6 +382,21 @@ export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImport
       select,
     ]);
   };
+  // Theme menu: same field style as the settings below, always first in the popup.
+  const themeSelect = el("select", { class: "param-select", attrs: { "aria-label": "Theme" } });
+  themeSelect.addEventListener("change", () => theme?.onChange(themeSelect.value));
+  const themeSection = theme
+    ? el("section", { class: "import-section" }, [
+        el("h3", { text: "Theme" }),
+        el("div", { class: "param-selects" }, [
+          el("label", { class: "param-select-field param-select-field-full" }, [
+            el("span", { class: "param-slider-label", text: "Look & layout" }),
+            themeSelect,
+          ]),
+        ]),
+      ])
+    : null;
+
   const settingsSection = settings
     ? el("section", { class: "import-section" }, [
         el("h3", { text: "Cohort, scenario & specialization" }),
@@ -392,6 +407,14 @@ export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImport
         ]),
       ])
     : null;
+
+  function refreshTheme() {
+    if (!theme) return;
+    themeSelect.replaceChildren(
+      ...theme.getOptions().map((opt) => el("option", { attrs: { value: opt.value }, text: opt.label })),
+    );
+    themeSelect.value = theme.getValue();
+  }
 
   function refreshSettings() {
     if (!settings) return;
@@ -412,6 +435,7 @@ export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImport
       el("h2", { text: "Import Studied Courses" }),
       closeBtn,
     ]),
+    ...(themeSection ? [themeSection] : []),
     ...(settingsSection ? [settingsSection] : []),
     el("section", { class: "import-section" }, [
       el("h3", { text: "1. One-click Portal Bookmarklet" }),
@@ -485,6 +509,7 @@ export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImport
     modalEl.hidden = true;
   };
   const open = () => {
+    refreshTheme();
     refreshSettings();
     clearBtn.hidden = !hasImported();
     modalEl.hidden = false;

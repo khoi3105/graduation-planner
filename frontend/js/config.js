@@ -38,7 +38,6 @@ export const GRAPH = Object.freeze({
   wheelSensitivity: 0.12,
   lodZoom: 0.3,            // below this, edges are hidden and nodes stop floating
   focusMinZoom: 0.6,
-  fitPadding: 80,
   cullMarginX: 110,
   cullMarginY: 32,
   keepVisibleMargin: 80,
@@ -79,15 +78,7 @@ export const FLOAT = Object.freeze({
   minSpeed: 0.01,
 });
 
-export const GROUP_COLORS = ["#1a4fd6", "#d92b2b", "#f0a800", "#111111", "#6b6b69", "#0f2f80", "#8c1c1c", "#8a6d00"];
-
-export const STATUS_COLORS = Object.freeze({
-  passed: "#1a4fd6",
-  scheduled: "#f0a800",
-  unselected: "#111111",
-  unavailable: "#6b6b69",
-  critical: "#d92b2b",
-});
+// Group and status colours (and the graph fit padding) are per theme: see theme.js.
 
 export const STATUS_LABELS = Object.freeze({
   passed: "Passed",
