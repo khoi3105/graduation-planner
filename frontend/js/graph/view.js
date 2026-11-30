@@ -6,6 +6,7 @@ import { el } from "../dom.js";
 import { describeGroups, groupOf, shortCategory, shortName, statusColorOf, statusOf } from "../model.js";
 import { Floating } from "./floating.js";
 import { layoutCategories } from "./layout.js";
+import { palette } from "../theme.js";
 import { buildStyle } from "./style.js";
 
 const GRID_PX = 48;
@@ -115,7 +116,7 @@ export class GraphView {
       button("Zoom in", "+", { "data-z": GRAPH.zoomInFactor }),
       this.zoomReadout,
       button("Zoom out", "−", { "data-z": GRAPH.zoomOutFactor }),
-      button("Fit all", "⛲", { "data-fit": "1" }),
+      button("Fit all", palette().fitLabel, { "data-fit": "1" }),
     ]);
     hud.addEventListener("click", (event) => {
       const btn = event.target.closest("button");
@@ -324,8 +325,8 @@ export class GraphView {
   #fit() {
     const cy = this.cy;
     cy.stop();
-    if (REDUCED_MOTION) cy.fit(undefined, GRAPH.fitPadding);
-    else cy.animate({ fit: { eles: cy.elements(), padding: GRAPH.fitPadding } }, { duration: GRAPH.glideMs, easing: "ease-out-cubic" });
+    if (REDUCED_MOTION) cy.fit(undefined, palette().fitPadding);
+    else cy.animate({ fit: { eles: cy.elements(), padding: palette().fitPadding } }, { duration: GRAPH.glideMs, easing: "ease-out-cubic" });
   }
 
   #zoomBy(factor) {

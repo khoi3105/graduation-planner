@@ -114,7 +114,14 @@ function matchingPresetId(values) {
 }
 
 export function initParamPanel(container, { onApply }) {
-  if (!container) return { sync: () => {} };
+  if (!container) {
+    return {
+      sync: () => {},
+      getSelection: () => ({}),
+      getSelectOptions: () => ({ cases: [], cohorts: [], majors: [] }),
+      setSelection: () => {},
+    };
+  }
 
   let values = readValuesFromUrlAndLimits();
   let collapsed = true;
@@ -309,7 +316,30 @@ export function initParamPanel(container, { onApply }) {
 
   syncInputs();
 
+  function setSelection(partial = {}) {
+    if (partial.case != null && partial.case !== values.case) {
+      values.case = partial.case;
+      const matched = caseOptions.find((c) => c.value === partial.case);
+      if (matched?.cohort != null) values.cohort = String(matched.cohort);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("completed");
+      url.searchParams.delete("passed");
+      history.replaceState(null, "", url);
+    }
+    if (partial.cohort != null) values.cohort = String(partial.cohort);
+    if (partial.major != null) values.major = partial.major;
+    syncInputs();
+    commit();
+  }
+
   return {
+    getSelection: () => ({ case: values.case, cohort: values.cohort, major: values.major }),
+    getSelectOptions: () => ({
+      cases: caseOptions,
+      cohorts: COHORT_OPTIONS,
+      majors: MAJOR_OPTIONS,
+    }),
+    setSelection,
     sync(limits) {
       syncCaseOptions(limits?.cases);
       values = readValuesFromUrlAndLimits(limits);
