@@ -10,9 +10,36 @@ import { palette } from "../theme.js";
 import { buildStyle } from "./style.js";
 
 const GRID_PX = 48;
+
+// Cytoscape 3.31+ can draw through WebGL: nodes are rasterised once into a sprite sheet and then moved
+// by the GPU, which is what makes drifting nodes cheap. Older builds ignore the option, and a
+// browser without WebGL falls back to the plain canvas renderer. Set GRAPH.webgl = false to opt out.
+const WEBGL = GRAPH.webgl !== false && (() => {
+  try {
+    const probe = document.createElement("canvas");
+    return Boolean(probe.getContext("webgl2") || probe.getContext("webgl"));
+  } catch {
+    return false;
+  }
+})();
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-function buildElements(data, { ids, colorOf }) {
+/** Per-course node data that can change after a re-solve (status) or a pin/exclude (flags). */
+function courseData(course, { pins, excludes }) {
+  return {
+    statusColor: statusColorOf(course),
+    critical: course.critical ? 1 : 0,
+    passed: course.passed ? 1 : 0,
+    scheduled: statusOf(course) === "scheduled" ? 1 : 0,
+    status: statusOf(course),
+    term: course.term,
+    credits: course.credits,
+    pinned: course.id in pins ? 1 : 0,
+    excluded: excludes.has(course.id) ? 1 : 0,
+  };
+}
+
+function buildElements(data, { ids, colorOf }, prefs) {
   const nodes = ids.map((id) => ({
     group: "nodes",
     data: { id: `grp:${id}`, label: shortCategory(id), color: colorOf(id) },
@@ -26,13 +53,7 @@ function buildElements(data, { ids, colorOf }) {
         parent: `grp:${groupId}`,
         label: `${course.id}\n${shortName(course.name)}`,
         color: colorOf(groupId),
-        statusColor: statusColorOf(course),
-        critical: course.critical ? 1 : 0,
-        passed: course.passed ? 1 : 0,
-        scheduled: statusOf(course) === "scheduled" ? 1 : 0,
-        status: statusOf(course),
-        term: course.term,
-        credits: course.credits,
+        ...courseData(course, prefs),
       },
     });
   }
@@ -44,9 +65,14 @@ function buildElements(data, { ids, colorOf }) {
 }
 
 export class GraphView {
-  constructor(root, { onBack }) {
+  constructor(root, { onBack, getPrefs, onPin, onExclude }) {
     this.root = root;
     this.onBack = onBack;
+    this.getPrefs = getPrefs; // () => ({ pins: {id: term}, excludes: Set<token> })
+    this.onPin = onPin; // (anchorEl) => void; anchorEl.dataset.id / .term name the course
+    this.onExclude = onExclude;
+    this.actions = null;
+    this.selected = null; // id of the course whose action bar is showing
     this.token = 0; // bumped on every open/close so a stale deferred build can bail out
     this.cy = null;
     this.host = null;
@@ -54,6 +80,7 @@ export class GraphView {
     this.floating = null;
     this.moving = false;
     this.clamping = false;
+    this.bounds = null; // whole-graph bounding box in model space; see #measure
     this.moveTimer = 0;
     this.floatTimer = 0;
     this.wheel = { raf: 0, panX: 0, panY: 0, zoomFactor: 1, zoomAt: null };
@@ -88,7 +115,10 @@ export class GraphView {
     this.floating = null;
     this.cy?.destroy();
     this.cy = null;
+    this.bounds = null;
     this.host = null;
+    this.actions = null;
+    this.selected = null;
     this.moving = false;
     this.root.replaceChildren();
   }
@@ -106,7 +136,68 @@ export class GraphView {
     }));
 
     this.host = el("div", { class: "booting", attrs: { id: "cyHost" } });
-    this.root.replaceChildren(back, legend, this.host, this.#buildHud());
+    this.selected = null;
+    this.root.replaceChildren(back, legend, this.host, this.#buildHud(), this.#buildActions());
+  }
+
+  // ---- pin / exclude action bar -----------------------------------------------------------
+
+  #buildActions() {
+    const bar = el("div", { attrs: { id: "graphActions", role: "group", "aria-label": "Course actions" } });
+    bar.hidden = true;
+    bar.addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-graph-act]");
+      if (!btn || !this.selected) return;
+      if (btn.dataset.graphAct === "pin") this.onPin(bar);
+      else this.onExclude(bar);
+    });
+    this.actions = bar;
+    return bar;
+  }
+
+  #renderActions() {
+    const bar = this.actions;
+    if (!bar) return;
+    const node = this.cy && this.selected ? this.cy.getElementById(this.selected) : null;
+    if (!node || node.empty() || node.isParent()) {
+      bar.hidden = true;
+      return;
+    }
+    const d = node.data();
+    const { pins, excludes } = this.getPrefs();
+    const pinned = d.id in pins;
+    const excluded = excludes.has(d.id);
+    bar.dataset.id = d.id;
+    bar.dataset.term = d.term || "";
+
+    const name = String(d.label).split("\n")[1] || "";
+    const info = el("div", { class: "graph-actions-info" }, [
+      el("strong", { text: d.id }),
+      el("span", { text: [name, d.term ? `Term ${d.term}` : STATUS_LABELS[d.status]].filter(Boolean).join(" · ") }),
+    ]);
+    const button = (act, text, active) => {
+      const b = el("button", { class: ["graph-act", active && "active"], attrs: { type: "button", "data-graph-act": act, "aria-pressed": String(active) }, text });
+      return b;
+    };
+    const buttons = [];
+    if (d.status !== "passed" && d.status !== "unavailable") buttons.push(button("pin", pinned ? "Unpin" : "Pin", pinned));
+    if (d.status !== "passed") buttons.push(button("exclude", excluded ? "Allow" : "Exclude", excluded));
+    bar.replaceChildren(info, ...buttons);
+    bar.hidden = false;
+  }
+
+  /** Re-read plan data after a re-solve or a pin/exclude change, keeping the camera where it is. */
+  update(data) {
+    const cy = this.cy;
+    if (!cy) return;
+    const prefs = this.getPrefs();
+    cy.batch(() => {
+      for (const course of data.courses) {
+        const node = cy.getElementById(course.id);
+        if (node.nonempty()) node.data(courseData(course, prefs));
+      }
+    });
+    this.#renderActions();
   }
 
   #buildHud() {
@@ -133,11 +224,11 @@ export class GraphView {
     this.cy?.destroy();
     const cy = (this.cy = cytoscape({
       container: this.host,
-      elements: buildElements(data, groups),
+      elements: buildElements(data, groups, this.getPrefs()),
       layout: { name: "null" },
-      wheelSensitivity: GRAPH.wheelSensitivity,
       minZoom: GRAPH.minZoom,
       maxZoom: GRAPH.maxZoom,
+      renderer: { name: "canvas", webgl: WEBGL },
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       motionBlur: false,
       style: buildStyle(),
@@ -152,6 +243,7 @@ export class GraphView {
     cy.zoom(1);
     if (hub) cy.center(hub);
     else cy.center();
+    this.#measure();
     this.#updateMap();
 
     this.#revealWhenPainted(cy, token, resolve);
@@ -193,12 +285,16 @@ export class GraphView {
         predecessors.edges().addClass("up");
         cy.elements(".hl").edges().removeClass("cull");
       });
+      this.selected = node.isParent() ? null : node.id();
+      this.#renderActions();
       this.#focusNode(node);
     });
     cy.on("tapstart", () => { if (cy.animated()) cy.stop(); });
     cy.on("tap", (event) => {
       if (event.target !== cy) return;
       cy.batch(() => cy.elements().removeClass("hl up dim"));
+      this.selected = null;
+      this.#renderActions();
       this.#updateMap();
     });
     cy.on("mouseover", "node", (event) => {
@@ -210,7 +306,10 @@ export class GraphView {
 
   #bindMap(cy) {
     cy.on("viewport", () => this.#onMapMove());
-    cy.on("dragfree", () => this.#updateMap());
+    cy.on("dragfree", () => {
+      this.#measure();
+      this.#updateMap();
+    });
     cy.on("mouseover", "node", (event) => {
       if (cy.elements(".hl").length) return;
       const edges = event.target.connectedEdges();
@@ -286,12 +385,21 @@ export class GraphView {
     this.moveTimer = setTimeout(() => this.#updateMap(), GRAPH.moveSettleMs);
   }
 
+  /** The graph's extent changes only on layout and drag, not on every pan, so measure it then. */
+  #measure() {
+    const b = this.cy.elements().boundingBox();
+    this.bounds = [b.x1, b.y1, b.x2, b.y2].every(Number.isFinite) ? b : null;
+  }
+
   /** Never let the whole graph be panned out of sight. */
   #keepVisible() {
     const cy = this.cy;
-    if (this.clamping) return;
-    const b = cy.elements().renderedBoundingBox();
-    if (![b.x1, b.y1, b.x2, b.y2].every(Number.isFinite)) return;
+    if (this.clamping || !this.bounds) return;
+    // Model box -> screen box with the current zoom and pan: no per-event walk over every element.
+    const { x: px, y: py } = cy.pan();
+    const z = cy.zoom();
+    const m = this.bounds;
+    const b = { x1: m.x1 * z + px, x2: m.x2 * z + px, y1: m.y1 * z + py, y2: m.y2 * z + py };
 
     const margin = GRAPH.keepVisibleMargin;
     let dx = 0;
