@@ -402,6 +402,7 @@ def _forced_courses(data: Dict[str, Any]) -> set:
     đóng kín theo các môn học trước (tiên quyết) chưa đỗ.
     """
     P, M_must, G = data["P"], data["M_must"], data["G"]
+    F = data.get("F")
     c2i = data["course_to_id"]
 
     forced = {i for i in range(data["Nc"]) if P[i] == 0 and M_must[:, i].any()}
@@ -414,7 +415,7 @@ def _forced_courses(data: Dict[str, Any]) -> set:
     while stack:
         v = stack.pop()
         for u in G.predecessors(v):
-            if P[u] == 0 and u not in forced:
+            if P[u] == 0 and not (F is not None and F[u] == 1) and u not in forced:
                 forced.add(u)
                 stack.append(u)
     return forced
@@ -423,7 +424,14 @@ def _forced_courses(data: Dict[str, Any]) -> set:
 def _forced_critical_path(data: Dict[str, Any]) -> List[int]:
     """Chuỗi tiên quyết dài nhất (theo số môn) trong tập môn BUỘC phải học."""
     forced = _forced_courses(data)
-    return nx.dag_longest_path(data["G"].subgraph(forced)) if forced else []
+    if not forced:
+        return []
+    sub = data["G"].subgraph(forced)
+    F = data.get("F")
+    if F is not None and np.any(F):
+        sub = sub.copy()
+        sub.remove_edges_from([(u, v) for u, v in list(sub.edges()) if F[u] == 1])
+    return nx.dag_longest_path(sub)
 
 
 def _earliest_terms(data: Dict[str, Any]) -> Dict[int, Tuple[Optional[int], Optional[int]]]:
@@ -433,13 +441,14 @@ def _earliest_terms(data: Dict[str, Any]) -> Dict[int, Tuple[Optional[int], Opti
     None = không mở lớp trong toàn bộ khung kỳ của `data`.
     """
     G, P, O, Ns = data["G"], data["P"], data["O"], data["Ns"]
+    F = data.get("F")
     current = min(int(data.get("current_term", 0) or 0), Ns)
     forced = _forced_courses(data)
     result: Dict[int, Tuple[Optional[int], Optional[int]]] = {}
     for i in nx.topological_sort(G.subgraph(forced)):
         start, gate, blocked = current, None, False
         for u in G.predecessors(i):
-            if P[u] == 1:
+            if P[u] == 1 or (F is not None and F[u] == 1):
                 continue
             t_u = result.get(u, (None, None))[0]
             if t_u is None:
@@ -484,8 +493,10 @@ def explain_why_no_plan(
 
     # 2. Thời gian: môn buộc học có kỳ sớm nhất (theo môn học trước + lịch mở lớp) vượt số kỳ cho phép.
     earliest = _earliest_terms(data)
+    F = data.get("F")
     never = [i for i, (t, _) in earliest.items() if t is None and all(
-        data["P"][u] == 1 or earliest.get(u, (0, None))[0] is not None for u in data["G"].predecessors(i))]
+        data["P"][u] == 1 or (F is not None and F[u] == 1) or earliest.get(u, (0, None))[0] is not None
+        for u in data["G"].predecessors(i))]
     late = {i: t for i, (t, _) in earliest.items() if t is not None and t + 1 > num_terms}
     if late:
         i = max(late, key=late.get)

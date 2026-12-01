@@ -5,7 +5,7 @@ presentation layer owns wording and language. The frontend formats them in `js/r
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from .graph import CourseGraph
@@ -25,6 +25,7 @@ class ExplainContext:
     horizon: Horizon
     # False when the request could not be planned at all (the page then shows why, not a plan).
     has_plan: bool = True
+    failed: Mapping[str, int] = field(default_factory=dict)
 
 
 def explain_course(course, ctx: ExplainContext) -> list[Reason]:
@@ -35,9 +36,15 @@ def explain_course(course, ctx: ExplainContext) -> list[Reason]:
     prereqs = ctx.graph.prerequisites.get(cid, ())
     term = ctx.placed_term.get(cid)
     if term is None:
-        return _explain_unscheduled(cid, prereqs, ctx)
+        reasons = _explain_unscheduled(cid, prereqs, ctx)
+        if cid in ctx.failed:
+            reasons.insert(0, {"code": "retake_failed", "term": ctx.failed[cid]})
+        return reasons
 
-    reasons = [_prerequisite_reason(prereqs, ctx)]
+    reasons = []
+    if cid in ctx.failed:
+        reasons.append({"code": "retake_failed", "term": ctx.failed[cid]})
+    reasons.append(_prerequisite_reason(prereqs, ctx))
 
     floor = ctx.graph.earliest(cid)
     if term <= floor:
@@ -78,7 +85,7 @@ def _explain_unscheduled(cid: str, prereqs, ctx: ExplainContext) -> list[Reason]
     reasons: list[Reason] = [first]
     if not ctx.has_plan:
         return reasons
-    missing = [p for p in prereqs if p not in ctx.placed_term]
+    missing = [p for p in prereqs if p not in ctx.placed_term and p not in ctx.failed]
     if missing:
         reasons.append({"code": "prereqs_unscheduled", "courses": missing})
     return reasons
@@ -87,7 +94,10 @@ def _explain_unscheduled(cid: str, prereqs, ctx: ExplainContext) -> list[Reason]
 def _prerequisite_reason(prereqs, ctx: ExplainContext) -> Reason:
     if not prereqs:
         return {"code": "no_prereqs"}
-    latest = max(prereqs, key=lambda p: ctx.placed_term.get(p, 0))
+    blocking = [p for p in prereqs if p not in ctx.failed]
+    if not blocking:
+        return {"code": "prereq_unlocked_by_attempt", "courses": list(prereqs)}
+    latest = max(blocking, key=lambda p: ctx.placed_term.get(p, 0))
     when = ctx.placed_term.get(latest)
     if when:
         return {"code": "after_prereq", "course": latest, "term": when}
