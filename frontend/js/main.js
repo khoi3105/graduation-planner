@@ -3,8 +3,8 @@ import { fetchPlan, peekLastPlan, peekPlan, prefetchPlan, typicalSolveMs } from 
 import { createCard, renderCategoryView, renderTermView } from "./cards.js";
 import { Phase, PHASE_HINTS, REDUCED_MOTION } from "./config.js";
 import { $ } from "./dom.js";
-import { installGestures } from "./gestures.js";
 import { GraphView } from "./graph/view.js";
+import { installGestures } from "./gestures.js";
 import { diffTerms, guessPlan } from "./guess.js";
 import { createSolveStatus, factsFrom, showSkeleton } from "./solving.js";
 import {
@@ -56,8 +56,13 @@ const state = {
 
 const revealer = new Revealer();
 const solveStatus = createSolveStatus(ui.solveStrip);
+// The graph's action bar passes itself as the "card": it carries data-id / data-term, which is all
+// togglePin and toggleExclude read, so graph and card views share one code path.
 const graphView = new GraphView(ui.graph, {
   onBack: () => goTo(Phase.CATEGORIES, { force: true }),
+  getPrefs: () => ({ pins: currentPins(), excludes: new Set(currentExcludes()) }),
+  onPin: (anchor) => togglePin(anchor),
+  onExclude: (anchor) => toggleExclude(anchor),
 });
 const paramPanel = initParamPanel(ui.paramPanel, {
   onApply: () => applyPreferences({ subject: "parameter change" }),
@@ -137,7 +142,7 @@ function playFlash() {
   flash.addEventListener("animationend", () => flash.remove());
 }
 
-function goTo(next, { force = false } = {}) {
+function goTo(next, { force = false, fromScroll = false } = {}) {
   if (next === state.phase || (state.locked && !force)) return;
 
   const id = ++state.transition;
@@ -163,9 +168,10 @@ function goTo(next, { force = false } = {}) {
         renderPhaseView(Phase.TERMS, { animate: false });
       }
       revealer.replay(ui.terms);
-      // land at the bottom so scrolling up walks back through the timeline
+      // Scrolling up out of the categories continues from the bottom of the timeline; the button
+      // starts at the top.
       window.scrollTo({
-        top: document.documentElement.scrollHeight - window.innerHeight,
+        top: fromScroll ? document.documentElement.scrollHeight - window.innerHeight : 0,
         behavior: "instant",
       });
       requestAnimationFrame(unlock);
@@ -238,7 +244,7 @@ function bindControls() {
     canvas: ui.canvas,
     getPhase: () => state.phase,
     isLocked: () => state.locked,
-    onSwitch: goTo,
+    onSwitch: (phase) => goTo(phase, { fromScroll: true }),
   });
 }
 
@@ -254,13 +260,17 @@ function consumeHashImport() {
   }
 }
 
+// Solves take ~3s. A draft shown immediately would flash and then be corrected for solves that
+// finish quickly (cache hit, in-flight prefetch), so the draft only appears if the solver is slow.
+const DRAFT_AFTER_MS = 600;
+
 // ---- hover prefetch --------------------------------------------------------------------------
 // Resting the pointer (or focus) on a pin/exclude button warms the plan that click would request,
 // so the click often resolves from cache. One prefetch at a time; see api.prefetchPlan.
 
 function excludeChange(card) {
   const id = card.dataset.id;
-  const isTermView = state.phase === Phase.TERMS;
+  const isTermView = Boolean(card.closest("#termGroups")); // the card says where it lives
   const cardTerm = Number(card.dataset.term);
   const token = isTermView && cardTerm > 0 ? `${id}:${cardTerm}` : id;
   const current = currentExcludes();
@@ -287,17 +297,19 @@ function pinChange(card) {
 function bindPrefetch() {
   let timer = 0;
   const arm = (event) => {
-    const button = event.target.closest?.(".pin-btn, .exclude-btn");
+    const button = event.target.closest?.(".pin-btn, .exclude-btn, [data-graph-act]");
     if (!button || state.refreshing || !state.data) return;
-    const card = button.closest(".course-card");
+    const card = button.closest(".course-card, #graphActions");
+    if (!card) return;
+    const isPin = button.classList.contains("pin-btn") || button.dataset.graphAct === "pin";
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const change = button.classList.contains("pin-btn") ? pinChange(card) : excludeChange(card);
+      const change = isPin ? pinChange(card) : excludeChange(card);
       if (change) prefetchPlan(preferenceUrl(change.pins, change.excludes).search);
     }, 150);
   };
   const disarm = () => clearTimeout(timer);
-  for (const container of [ui.categories, ui.terms]) {
+  for (const container of [ui.categories, ui.terms, ui.graph]) {
     container.addEventListener("pointerover", arm);
     container.addEventListener("focusin", arm);
     container.addEventListener("pointerout", disarm);
@@ -391,7 +403,8 @@ function renderAll({ animate = true } = {}) {
 
   state.dirty.categories = true;
   state.dirty.terms = true;
-  if (state.phase === Phase.CATEGORIES || state.phase === Phase.TERMS) {
+  if (state.phase === Phase.GRAPH) graphView.update(state.data); // keep the open map in step
+  else if (state.phase === Phase.CATEGORIES || state.phase === Phase.TERMS) {
     renderPhaseView(state.phase, { animate });
   }
 }
@@ -711,7 +724,7 @@ function togglePin(card, targetTerm = null) {
 
 function toggleExclude(card) {
   const id = card.dataset.id;
-  const isTermView = state.phase === Phase.TERMS;
+  const isTermView = Boolean(card.closest("#termGroups")); // the card says where it lives
   const cardTerm = Number(card.dataset.term);
   const token = isTermView && cardTerm > 0 ? `${id}:${cardTerm}` : id;
 
@@ -773,19 +786,23 @@ async function applyPreferences({
 
   // Already prefetched? Then there is nothing to wait for. Otherwise show a draft and the strip.
   let draft = null;
+  let draftTimer = 0;
   if (!peekPlan(url.search)) {
-    draft = guessPlan(prev, { pins, excludes });
-    if (draft) {
-      state.data = draft;
-      document.body.classList.add("draft");
-      renderAll({ animate: false });
-    }
+    draftTimer = setTimeout(() => {
+      draft = guessPlan(prev, { pins, excludes });
+      if (draft) {
+        state.data = draft;
+        document.body.classList.add("draft");
+        renderAll({ animate: false });
+      }
+    }, DRAFT_AFTER_MS);
     solveStatus.start({ expectedMs: typicalSolveMs(), facts: factsFrom(prev), label: "Re-solving" });
   }
 
   let applied = false;
   try {
     const data = await fetchPlan(url.search);
+    clearTimeout(draftTimer);
     if (data?.summary_text) {
       console.log(data.summary_text);
     }
@@ -833,6 +850,7 @@ async function applyPreferences({
     renderAll({ animate: false });
     applied = true;
   } catch (error) {
+    clearTimeout(draftTimer);
     state.data = prev;
     document.body.classList.remove("draft");
     if (draft) renderAll({ animate: false });
