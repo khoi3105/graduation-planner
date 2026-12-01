@@ -1,10 +1,12 @@
 // Page controller: owns the single `phase` and every transition between phases.
-import { fetchPlan } from "./api.js";
+import { fetchPlan, peekLastPlan, peekPlan, prefetchPlan, typicalSolveMs } from "./api.js";
 import { createCard, renderCategoryView, renderTermView } from "./cards.js";
 import { Phase, PHASE_HINTS, REDUCED_MOTION } from "./config.js";
 import { $ } from "./dom.js";
 import { installGestures } from "./gestures.js";
 import { GraphView } from "./graph/view.js";
+import { diffTerms, guessPlan } from "./guess.js";
+import { createSolveStatus, factsFrom, showSkeleton } from "./solving.js";
 import {
   getEligibleCoursesForTerm,
   getValidPinTerms,
@@ -39,6 +41,7 @@ const ui = {
   hideUnselected: $("#hideUnselected"),
   showReasons: $("#showReasons"),
   paramPanel: $("#paramPanel"),
+  solveStrip: $("#solveStrip"),
 };
 
 const state = {
@@ -52,6 +55,7 @@ const state = {
 };
 
 const revealer = new Revealer();
+const solveStatus = createSolveStatus(ui.solveStrip);
 const graphView = new GraphView(ui.graph, {
   onBack: () => goTo(Phase.CATEGORIES, { force: true }),
 });
@@ -195,6 +199,7 @@ function bindControls() {
       }
     });
   }
+  bindPrefetch();
   document.addEventListener("click", (event) => {
     const addCard = event.target.closest(".add-course-card");
     if (addCard) {
@@ -249,10 +254,73 @@ function consumeHashImport() {
   }
 }
 
+// ---- hover prefetch --------------------------------------------------------------------------
+// Resting the pointer (or focus) on a pin/exclude button warms the plan that click would request,
+// so the click often resolves from cache. One prefetch at a time; see api.prefetchPlan.
+
+function excludeChange(card) {
+  const id = card.dataset.id;
+  const isTermView = state.phase === Phase.TERMS;
+  const cardTerm = Number(card.dataset.term);
+  const token = isTermView && cardTerm > 0 ? `${id}:${cardTerm}` : id;
+  const current = currentExcludes();
+  if (current.includes(token)) return { pins: currentPins(), excludes: current.filter((t) => t !== token) };
+  const pins = { ...currentPins() };
+  if (id in pins && (!isTermView || pins[id] === cardTerm)) delete pins[id];
+  return { pins, excludes: [...current, token] };
+}
+
+function pinChange(card) {
+  const id = card.dataset.id;
+  const pins = currentPins();
+  if (id in pins) {
+    delete pins[id];
+    return { pins, excludes: currentExcludes() };
+  }
+  const terms = getValidPinTerms(id, state.data);
+  const current = Number(card.dataset.term) || null;
+  const target = terms.length === 1 ? terms[0] : terms.length === 0 ? current : null; // a picker decides otherwise
+  if (!target) return null;
+  return { pins: { ...pins, [id]: target }, excludes: currentExcludes() };
+}
+
+function bindPrefetch() {
+  let timer = 0;
+  const arm = (event) => {
+    const button = event.target.closest?.(".pin-btn, .exclude-btn");
+    if (!button || state.refreshing || !state.data) return;
+    const card = button.closest(".course-card");
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const change = button.classList.contains("pin-btn") ? pinChange(card) : excludeChange(card);
+      if (change) prefetchPlan(preferenceUrl(change.pins, change.excludes).search);
+    }, 150);
+  };
+  const disarm = () => clearTimeout(timer);
+  for (const container of [ui.categories, ui.terms]) {
+    container.addEventListener("pointerover", arm);
+    container.addEventListener("focusin", arm);
+    container.addEventListener("pointerout", disarm);
+    container.addEventListener("focusout", disarm);
+  }
+}
+
 async function init() {
   bindControls();
   const firstVisit = isFirstVisit() && !(window.location.hash || "").startsWith("#imported=");
   const hashRows = consumeHashImport();
+
+  // Show something immediately: the last plan this browser saw (as a draft), or a skeleton.
+  const saved = hashRows ? null : peekLastPlan();
+  if (saved) {
+    state.data = saved;
+    document.body.classList.add("draft");
+    renderAll();
+  } else {
+    showSkeleton(ui.categories);
+  }
+  solveStatus.start({ expectedMs: typicalSolveMs(), facts: factsFrom(saved), label: "Solving" });
+
   try {
     state.data = await fetchPlan();
     if (hashRows && Array.isArray(hashRows)) {
@@ -274,13 +342,17 @@ async function init() {
       console.warn(state.data.error);
     }
   } catch (error) {
+    solveStatus.finish();
+    document.body.classList.remove("draft");
     showBanner(ui.banner, {
-      title: "Could not load the plan",
+      title: saved ? "Could not refresh the plan (showing your last saved plan)" : "Could not load the plan",
       headline: error.message,
     });
     return;
   }
-  renderAll();
+  solveStatus.finish();
+  document.body.classList.remove("draft");
+  renderAll({ animate: !saved });
   if (firstVisit) importer.open();
 }
 
@@ -668,9 +740,20 @@ function toggleExclude(card) {
   }
 }
 
+/** The query a preference change would send, shared by real applies and hover prefetch. */
+function preferenceUrl(pins, excludes) {
+  const url = new URL(window.location.href);
+  if (Object.keys(pins).length) url.searchParams.set("pin", pinParam(pins));
+  else url.searchParams.delete("pin");
+  if (excludes.length) url.searchParams.set("exclude", excludes.join(","));
+  else url.searchParams.delete("exclude");
+  return url;
+}
+
 /**
- * Re-solve with `pins` and `excludes`. A newly added pin that the returned plan does not keep
- * is rejected and the old plan stays on screen.
+ * Re-solve with `pins` and `excludes`. While the solver runs, a locally guessed draft of the
+ * result is shown (see guess.js). A newly added pin that the returned plan does not keep is
+ * rejected and the previous plan is put back.
  */
 async function applyPreferences({
   pins = currentPins(),
@@ -681,16 +764,25 @@ async function applyPreferences({
 } = {}) {
   if (state.refreshing) return;
   const isElement = card instanceof Element;
-  const url = new URL(window.location.href);
-
-  if (Object.keys(pins).length) url.searchParams.set("pin", pinParam(pins));
-  else url.searchParams.delete("pin");
-
-  if (excludes.length) url.searchParams.set("exclude", excludes.join(","));
-  else url.searchParams.delete("exclude");
+  const url = preferenceUrl(pins, excludes);
+  const prev = state.data;
+  const before = currentPins();
 
   state.refreshing = true;
   if (isElement) card.classList.add("pending");
+
+  // Already prefetched? Then there is nothing to wait for. Otherwise show a draft and the strip.
+  let draft = null;
+  if (!peekPlan(url.search)) {
+    draft = guessPlan(prev, { pins, excludes });
+    if (draft) {
+      state.data = draft;
+      document.body.classList.add("draft");
+      renderAll({ animate: false });
+    }
+    solveStatus.start({ expectedMs: typicalSolveMs(), facts: factsFrom(prev), label: "Re-solving" });
+  }
+
   let applied = false;
   try {
     const data = await fetchPlan(url.search);
@@ -700,7 +792,6 @@ async function applyPreferences({
     if (data?.error) {
       console.warn(data.error);
     }
-    const before = currentPins();
     const added = Object.keys(pins).filter((id) => before[id] !== pins[id]);
     const broken = unmetPins(data, pins).filter((id) => added.includes(id));
     if (broken.length) {
@@ -711,6 +802,9 @@ async function applyPreferences({
             items: [],
             suggestions: [],
           };
+      state.data = prev;
+      document.body.classList.remove("draft");
+      if (draft) renderAll({ animate: false });
       showBanner(ui.banner, {
         title: `Couldn't apply ${subject}: the solver could not keep it`,
         headline: info.headline,
@@ -719,13 +813,30 @@ async function applyPreferences({
         raw: info.raw,
         actions: [{ label: "Dismiss", onClick: renderStatus }],
       });
+      solveStatus.finish();
       return;
     }
+    // Mark where the draft guessed wrong so the real answer can flag those cards briefly.
+    if (draft) {
+      const changed = diffTerms(draft, data);
+      for (const course of data.courses) course.settled = changed.has(course.id);
+      solveStatus.finish({
+        note: changed.size ? `Solver adjusted ${changed.size} course${changed.size > 1 ? "s" : ""}` : "Solver confirmed the draft",
+      });
+    } else {
+      for (const course of data.courses) course.settled = false;
+      solveStatus.finish();
+    }
     state.data = data;
+    document.body.classList.remove("draft");
     history.replaceState(null, "", url);
     renderAll({ animate: false });
     applied = true;
   } catch (error) {
+    state.data = prev;
+    document.body.classList.remove("draft");
+    if (draft) renderAll({ animate: false });
+    solveStatus.finish();
     showBanner(ui.banner, {
       title: "Could not update the plan",
       headline: error.message,

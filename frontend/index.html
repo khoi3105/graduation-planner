@@ -15,9 +15,11 @@
       document.write('<link id="themeCss" rel="stylesheet" href="/themes/' + t + '.css">');
     })();
   </script>
+  <link rel="stylesheet" href="/themes/solving.css">
   <noscript><link rel="stylesheet" href="/themes/bauhaus.css"></noscript>
 </head>
 <body data-phase="categories">
+  <div id="solveStrip" class="solve-strip" hidden></div>
   <div class="toggle-bar">
     <label class="toggle" for="hideUnselected" title="Hide courses the solver left out of the plan (they can still be pinned into a term)">
       <input type="checkbox" id="hideUnselected" autocomplete="off" checked>
