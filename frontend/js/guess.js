@@ -75,9 +75,9 @@ export function guessPlan(data, { pins = {}, excludes = [] } = {}) {
     let missing = false;
     for (const pid of prereqs.get(c.id) ?? []) {
       const p = byId.get(pid);
-      if (!p) continue;
+      if (!p || p.passed || p.failed) continue;
       if (p.term) earliest = Math.max(earliest, p.term + 1);
-      else if (!p.passed) missing = true;
+      else missing = true;
     }
     if (missing && !fixed.has(c.id)) { if (c.term) unplace(c); continue; }
     if (fixed.has(c.id)) { if (c.term < earliest) c.guessConflict = true; continue; }
