@@ -979,8 +979,24 @@ def prepare_academic_data(
         cohort=cohort,
         terms_per_year=terms_per_year
     )
+
+    raw_failed = extra_data.get("failed_courses") or getattr(config, "failed_courses", {})
+    F, failed_term_map, failed_current_term = parse_completed_courses(
+        completed_input=raw_failed,
+        course_to_id=course_to_id,
+        courses_list=courses,
+        cohort=cohort,
+        terms_per_year=terms_per_year
+    )
+    for cid_idx in range(Nc):
+        if P[cid_idx] == 1 and F[cid_idx] == 1:
+            F[cid_idx] = 0
+            failed_term_map.pop(cid_idx, None)
+
     if extra_data.get("current_term") is not None:
         current_term = extra_data["current_term"]
+    else:
+        current_term = max(current_term, failed_current_term)
 
     # Đảm bảo các môn đã hoàn thành trong quá khứ luôn có bit khả dụng tại học kỳ đã học
     for cid_idx, t_idx in completed_term_map.items():
@@ -1034,6 +1050,7 @@ def prepare_academic_data(
         "cohort": cohort,
         "current_term": current_term,
         "completed_term_map": completed_term_map,
+        "failed_term_map": failed_term_map,
         "debt_schedule": debt_schedule,
         "debt_info_list": debt_info_list,
         "C_min": C_min,
@@ -1056,6 +1073,7 @@ def prepare_academic_data(
         "REQ": REQ,
         "delta_REQ": delta_REQ,
         "P": P,
+        "F": F,
         "dag_edges": dag_edges,
         "G": G,
         "d": d,

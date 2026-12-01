@@ -11,7 +11,7 @@ import logging
 import threading
 import time
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -50,10 +50,11 @@ class PlanInputs:
     case_name: str
     cohort: Any
     major: str
+    failed: dict[str, int] = field(default_factory=dict)
 
     @property
     def last_done_term(self) -> int:
-        return max(self.completed.values(), default=0)
+        return max(list(self.completed.values()) + list(self.failed.values()), default=0)
 
 
 class _LruCache:
@@ -197,11 +198,13 @@ def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInput
         case_name = "Imported (0 passed)"
     else:
         completed = default_completed
+    failed = {cid: t for cid, t in request.failed_courses.items() if cid not in completed}
     cohort = request.cohort if request.cohort is not None else default_cohort
     offerings = cohort_offerings_path(OFFERINGS_FILE, cohort)
     cache_key = (
         request.case,
         request.completed,
+        request.failed,
         cohort,
         major,
         str(curriculum),
@@ -218,7 +221,7 @@ def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInput
     # re-implemented here.
     groups, courses = load_curriculum_and_offerings(**paths, filter_no_offerings=True)
     _, all_courses = load_curriculum_and_offerings(**paths)
-    inputs = PlanInputs(groups, courses, all_courses, completed, case_name, cohort, major)
+    inputs = PlanInputs(groups, courses, all_courses, completed, case_name, cohort, major, failed=failed)
     _inputs_cache.put(cache_key, inputs)
     return inputs
 
@@ -229,6 +232,7 @@ def build_config(inputs: PlanInputs, request: PlanRequest, horizon: Horizon) -> 
         max_credits_per_term=horizon.max_credits,
         max_terms=horizon.terms,
         completed_courses=list(inputs.completed),
+        failed_courses=dict(inputs.failed),
         pinned_courses=request.pins,
         excluded_courses=request.excluded_courses,
         term_excluded_courses=request.term_excluded_courses,
@@ -314,8 +318,9 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
                    engine_terms: dict[str, list[int]] | None = None,
                    summary_text: str = "") -> dict:
     completed = inputs.completed
+    failed = inputs.failed
     course_by_id = {course.id: course for course in inputs.all_courses}
-    graph = CourseGraph(course_by_id.values(), completed)
+    graph = CourseGraph(course_by_id.values(), completed, failed)
 
     placed_term = dict(completed)
     term_credits: dict[int, int] = {}
@@ -342,6 +347,7 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
         future_terms=future_terms,
         horizon=horizon,
         has_plan=bool(output.schedule) or output.status in ("OPTIMAL", "FEASIBLE"),
+        failed=failed,
     )
     critical_length = graph.longest_chain()
 
@@ -359,6 +365,8 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
             "group_id": getattr(course.group, "id", "Other"),
             "term": term,
             "passed": passed,
+            "failed": cid in failed,
+            "failed_term": failed.get(cid),
             "status": _status(passed, term, cid in offered_ids, future_terms[cid]),
             "offered_terms": future_terms[cid],
             "es": es,
@@ -384,6 +392,7 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
         "cases": list_test_cases(),
         "cohort": inputs.cohort,
         "completed_count": len(completed),
+        "failed_count": len(failed),
         "courses": nodes,
         "edges": edges,
         "timeline": [_timeline_entry(term) for term in output.schedule],
