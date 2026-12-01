@@ -205,7 +205,7 @@ function entriesFromJson(parsed) {
     }
     if (map && typeof map === "object") {
       for (const [key, val] of Object.entries(map)) {
-        if (["case_id", "name", "cohort"].includes(key)) continue;
+        if (["case_id", "name", "cohort", "failed_courses"].includes(key)) continue;
         if (typeof val === "number" || typeof val === "string") {
           entries.push({ course: key, semester: "", term: Math.max(1, Number(val) || 1) });
         } else if (val && typeof val === "object") {
@@ -217,6 +217,19 @@ function entriesFromJson(parsed) {
             note: val.note ?? "",
           });
         }
+      }
+    }
+    const failedObj = parsed.failed_courses;
+    if (failedObj && typeof failedObj === "object" && !Array.isArray(failedObj)) {
+      for (const [key, val] of Object.entries(failedObj)) {
+        const term = typeof val === "object" ? Number(val?.term ?? 1) || 1 : Math.max(1, Number(val) || 1);
+        entries.push({
+          course: key,
+          semester: typeof val === "object" ? (val?.semester ?? "") : "",
+          term,
+          score: 0,
+          note: "rot",
+        });
       }
     }
   }
@@ -250,6 +263,7 @@ export function parseStudiedData(input, coursesCatalog = [], { fileName = "" } =
 
   const withTerms = assignTermNumbers(entries);
   const completedMap = {};
+  const failedMap = {};
   const unmatched = [];
   let skippedFailed = 0;
 
@@ -261,15 +275,22 @@ export function parseStudiedData(input, coursesCatalog = [], { fileName = "" } =
     }
     if (!isPassingScore(item.score, item.note)) {
       skippedFailed++;
+      failedMap[cid] = Math.max(failedMap[cid] || 0, item.term || 1);
       continue;
     }
     completedMap[cid] = Math.max(completedMap[cid] || 0, item.term || 1);
   }
 
+  for (const cid of Object.keys(completedMap)) {
+    delete failedMap[cid];
+  }
+
   return {
     completedMap,
+    failedMap,
     cohort,
     matchedCount: Object.keys(completedMap).length,
+    failedCount: Object.keys(failedMap).length,
     skippedFailed,
     unmatched,
   };
@@ -470,12 +491,12 @@ export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImport
     try {
       const text = await file.text();
       const result = parseStudiedData(text, getCatalog(), { fileName: file.name });
-      if (!result.matchedCount) {
-        setStatus("No passed courses could be matched from that file.", "error");
+      if (!result.matchedCount && !result.failedCount) {
+        setStatus("No studied courses could be matched from that file.", "error");
         return;
       }
       await onImport(result, file.name);
-      const extra = result.skippedFailed ? ` (${result.skippedFailed} non-passing skipped)` : "";
+      const extra = result.failedCount ? ` (${result.failedCount} failed — retake enabled)` : "";
       setStatus(`Loaded ${result.matchedCount} passed courses from ${file.name}${extra}.`, "success");
       clearBtn.hidden = false;
     } catch (err) {

@@ -1,0 +1,12 @@
+{
+  "case_id": "5",
+  "name": "Test Case 5 (Rớt hết 4 môn Kỳ 1: 0 TC đạt)",
+  "cohort": 2026,
+  "completed_courses": {},
+  "failed_courses": {
+    "CSC00004": 1,
+    "CSC10012": 1,
+    "MTH00009": 1,
+    "CSC10121": 1
+  }
+}

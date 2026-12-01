@@ -41,24 +41,33 @@ export function describeGroups(courses) {
   } };
 }
 
-/** Terms that hold a scheduled or passed course, latest first. */
+/** Terms that hold a scheduled, passed, or failed-attempt course, latest first. */
 export function usedTerms(courses) {
-  return [...new Set(courses.filter(hasTerm).map((c) => c.term))].sort((a, b) => b - a);
+  const terms = new Set();
+  for (const c of courses) {
+    if (c.term) terms.add(c.term);
+    if (c.failed && c.failed_term) terms.add(c.failed_term);
+  }
+  return [...terms].sort((a, b) => b - a);
 }
 
 /**
  * Where each course appears in the term view: scheduled/passed courses once in their term,
+ * failed courses in both their past failed term (read-only) and their future retake term,
  * unselected ones once in every later term they are offered (so they can be pinned there). Terms without a band are skipped.
  */
 export function termPlacements(courses, bandTerms, { includeUnselected = true } = {}) {
   const placements = [];
   for (const course of courses) {
+    if (course.failed && course.failed_term && bandTerms.has(course.failed_term)) {
+      placements.push({ course, term: course.failed_term, isFailedAttempt: true });
+    }
     const status = statusOf(course);
     if (status === "unavailable") continue; // nothing to show: it cannot be taken in any term
     if (status === "unselected" && !includeUnselected) continue;
     const terms = status === "unselected" ? course.offered_terms ?? [] : hasTerm(course) ? [course.term] : [];
     for (const term of terms) {
-      if (bandTerms.has(term)) placements.push({ course, term });
+      if (bandTerms.has(term)) placements.push({ course, term, isFailedAttempt: false });
     }
   }
   return placements;
@@ -67,6 +76,7 @@ export function termPlacements(courses, bandTerms, { includeUnselected = true } 
 export function summaryText(data) {
   const meta = [];
   if (data.case_name) meta.push(data.case_name);
+  if (data.failed_count > 0) meta.push(`${data.failed_count} failed`);
   if (data.limits?.major) meta.push(data.limits.major.toUpperCase());
   if (data.limits?.max_credits) meta.push(`Max ${data.limits.max_credits} TC`);
   if (data.limits?.fast_track) meta.push("Fast-track");
@@ -90,7 +100,7 @@ export function getValidPinTerms(courseId, data) {
   for (const pid of prereqIds) {
     const prereq = courseMap.get(pid);
     if (!prereq) continue;
-    if (prereq.passed || prereq.term) {
+    if (prereq.passed || (!prereq.failed && prereq.term)) {
       minTerm = Math.max(minTerm, (prereq.term || 0) + 1);
     }
   }
@@ -123,7 +133,9 @@ export function getEligibleCoursesForTerm(term, data) {
     for (const pid of pids) {
       const p = courseMap.get(pid);
       if (!p) continue;
-      if (p.passed) {
+      if (p.failed) {
+        continue;
+      } else if (p.passed) {
         if ((p.term || 0) >= term) {
           valid = false;
           break;
