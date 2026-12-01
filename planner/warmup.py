@@ -29,7 +29,10 @@ from .request import PlanRequest
 
 log = logging.getLogger("planner.warmup")
 
-IDLE_GRACE_SECONDS = 2.0   # how long the server must be quiet before a speculative solve starts
+# A solve now takes ~3s (compiled with Cython) instead of ~15s, so a speculative solve that happens to
+# be running when a real request arrives costs that request at most ~3s of waiting. That makes a short
+# quiet period enough; the old 2s grace only paid off when a collision could cost 15s.
+IDLE_GRACE_SECONDS = 0.75  # how long the server must be quiet before a speculative solve starts
 MAX_SEEN = 512             # bound on remembered speculative requests
 _started = False
 _queue: "queue.Queue[PlanRequest]" = queue.Queue(maxsize=64)
