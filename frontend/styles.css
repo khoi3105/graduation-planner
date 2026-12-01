@@ -336,9 +336,26 @@ body[data-phase="graph"] { overflow: hidden; height: 100vh; }
 
 /* status colour: a top bar plus the legend's marker in the top-right corner */
 .course-card.passed { box-shadow: inset 0 12px 0 var(--blue); }
+.course-card.failed { box-shadow: inset 0 12px 0 var(--red); opacity: .78; }
 .course-card.scheduled { box-shadow: inset 0 12px 0 var(--yellow); }
 .course-card.unavailable { box-shadow: inset 0 12px 0 var(--grey); }
 .course-card.critical:not(.passed) { box-shadow: inset 0 12px 0 var(--red); }
+.failed-badge {
+  margin-right: 8px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  background: rgba(217, 43, 43, 0.12);
+  color: var(--red);
+  border: 1px solid rgba(217, 43, 43, 0.35);
+}
+.course-card.pinned .failed-badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.5);
+}
 .card-status { position: absolute; top: 22px; right: 14px; }
 .card-status.status-swatch { width: 20px; height: 20px; }
 .course-card.pinned .card-status.unselected { border-color: #fff; }
@@ -673,6 +690,7 @@ body[data-phase="terms"].show-reasons .course-card:not(.add-course-card) { paddi
 .course-status-guide span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .status-swatch { display: inline-block; width: 16px; height: 16px; flex-shrink: 0; }
 .status-swatch.passed { background: var(--blue); }
+.status-swatch.failed { background: var(--red); border-radius: 2px; }
 .status-swatch.scheduled { background: var(--yellow); border-radius: 50%; }
 .status-swatch.unselected { border: 2px solid var(--ink); }
 .status-swatch.unavailable { background: var(--grey); }
