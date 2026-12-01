@@ -110,6 +110,8 @@ export function createCard(
         status,
         course.critical && "critical",
         pinned && "pinned",
+        course.guessed && "guessed",
+        course.settled && "settled",
         excluded && "excluded",
         visible && "visible",
       ],

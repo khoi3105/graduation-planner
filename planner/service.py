@@ -38,7 +38,7 @@ log = logging.getLogger("planner.service")
 # One flag per constraint implemented by constraints_engine; "1" enables it.
 ENABLE_ALL_CONSTRAINTS = "1" * 9
 MAX_CONCURRENT_SOLVES = 2
-RESULT_CACHE_SIZE = 32
+RESULT_CACHE_SIZE = 64  # headroom for speculative warm-up results
 
 
 @dataclass(frozen=True)
@@ -81,25 +81,95 @@ _results = _LruCache(RESULT_CACHE_SIZE)
 _inputs_cache = _LruCache(16)
 _solve_slots = threading.BoundedSemaphore(MAX_CONCURRENT_SOLVES)
 
+# Single-flight and activity tracking, used by planner.warmup so speculative solves never get in
+# the way of a real request and an identical request is never solved twice.
+_flight_lock = threading.Lock()
+_inflight: dict = {}
+_foreground = 0
+_last_foreground_end = 0.0
+_listeners: list = []
 
-def solve_plan(request: PlanRequest) -> dict:
+
+def add_request_listener(callback) -> None:
+    """`callback(request)` runs after every successful foreground solve."""
+    _listeners.append(callback)
+
+
+def is_idle(grace_seconds: float = 2.0) -> bool:
+    """No real request is running and none finished in the last `grace_seconds`."""
+    with _flight_lock:
+        return _foreground == 0 and (time.monotonic() - _last_foreground_end) >= grace_seconds
+
+
+def _cache_key(request: PlanRequest):
+    curriculum, _ = resolve_curriculum_path(request.major, request.ctdt)
+    return (request, file_stamp(curriculum, OFFERINGS_FILE, DEPENDENCIES_FILE))
+
+
+def has_cached(request: PlanRequest) -> bool:
+    try:
+        return _results.get(_cache_key(request)) is not None
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def solve_plan(request: PlanRequest, *, background: bool = False) -> dict:
+    """Solve (or fetch from cache). `background=True` marks a speculative warm-up solve."""
+    global _foreground
     horizon = resolve_horizon(request)
-    curriculum, major = resolve_curriculum_path(request.major, request.ctdt)
-    key = (request, file_stamp(curriculum, OFFERINGS_FILE, DEPENDENCIES_FILE))
+    key = _cache_key(request)
 
     cached = _results.get(key)
     if cached is not None:
         return cached
 
-    with _solve_slots:
-        inputs = load_inputs(request, curriculum, major)
-        config = build_config(inputs, request, horizon)
-        engine_terms = engine_offered_terms(inputs, config, horizon, request)
-        output, elapsed, summary_text = run_solver(inputs, request, horizon, config)
-    output = without_rescue_plan(output)
-    payload = serialize_plan(request, horizon, inputs, output, elapsed, engine_terms, summary_text=summary_text)
-    _results.put(key, payload)
+    # Single flight: if the same request is already being solved (possibly by the warmer), wait
+    # for that result instead of solving it again.
+    with _flight_lock:
+        waiting_on = _inflight.get(key)
+        if waiting_on is None:
+            _inflight[key] = threading.Event()
+        if not background:
+            _foreground += 1
+    if waiting_on is not None:
+        try:
+            waiting_on.wait()
+        finally:
+            if not background:
+                _end_foreground()
+        cached = _results.get(key)
+        return cached if cached is not None else solve_plan(request, background=background)
+
+    try:
+        with _solve_slots:
+            curriculum, major = resolve_curriculum_path(request.major, request.ctdt)
+            inputs = load_inputs(request, curriculum, major)
+            config = build_config(inputs, request, horizon)
+            engine_terms = engine_offered_terms(inputs, config, horizon, request)
+            output, elapsed, summary_text = run_solver(inputs, request, horizon, config)
+        output = without_rescue_plan(output)
+        payload = serialize_plan(request, horizon, inputs, output, elapsed, engine_terms, summary_text=summary_text)
+        _results.put(key, payload)
+    finally:
+        with _flight_lock:
+            _inflight.pop(key).set()
+        if not background:
+            _end_foreground()
+
+    if not background:
+        for callback in _listeners:
+            try:
+                callback(request)
+            except Exception:  # noqa: BLE001 - warm-up hooks must never break a response
+                log.warning("request listener failed", exc_info=True)
     return payload
+
+
+def _end_foreground() -> None:
+    global _foreground, _last_foreground_end
+    with _flight_lock:
+        _foreground -= 1
+        _last_foreground_end = time.monotonic()
 
 
 def without_rescue_plan(output):
