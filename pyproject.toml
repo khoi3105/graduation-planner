@@ -1,14 +1,14 @@
 [project]
 name = "computationalthinking-group3"
-version = "0.1.0"
+version = "1.0.0"
 description = "Curriculum scheduling with CP-SAT"
 requires-python = ">=3.11"
 dependencies = [
-    "hypothesis>=6.168.5",
+    "hypothesis==6.170.26",
     "networkx>=3.4.2",
     "numpy>=2.2.6",
     "ortools>=9.10",
-    "pyrefly==1.4.1",
+    "pyrefly==1.5.0",
     "pytest>=9.2.0",
 ]
 
@@ -17,4 +17,10 @@ search-path = [".", "mvp"]
 project-includes = [
     "**/*.py*",
     "**/*.ipynb",
+]
+
+[dependency-groups]
+dev = [
+    "cython>=3.3.2",
+    "setuptools>=84.2.1",
 ]
