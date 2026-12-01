@@ -1,6 +1,9 @@
 // The API returns structured reasons ({ code, ...params }); wording lives here.
 const FORMATTERS = {
   already_passed: (r) => `Already passed (term ${r.term}), nothing to schedule.`,
+  retake_failed: (r) => `Failed earlier (term ${r.term}), must be retaken to earn graduation credits.`,
+  prereq_unlocked_by_attempt: (r) =>
+    `Prerequisite(s) ${(r.courses || []).join(", ")} were already attempted, so this course is unlocked.`,
   no_offering: () => "Unavailable: the course plan has no offering for it, so the solver cannot place it.",
   no_remaining_offering: () => "Unavailable: it is only offered in terms that are already over.",
   not_selected: (r) =>
