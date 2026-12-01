@@ -1652,3 +1652,91 @@ body.solving main { padding-top: 20px; }
     body[data-phase="terms"].solving main { padding-top: 140px; }
     body.solving .toggle-bar { top: 90px; }
 }
+
+/* ---- graph: pin / exclude bar for the focused course ---------------------------------------- */
+
+#graphActions {
+    position: absolute;
+    left: 50%;
+    bottom: 88px; /* clear of the status legend */
+    z-index: 5;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px 12px;
+    max-width: calc(100% - 200px);
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: var(--shadow-sm);
+    color: var(--ink);
+}
+#graphActions[hidden] {
+    display: none;
+}
+#graphActions.pending {
+    opacity: 0.6;
+    pointer-events: none;
+}
+.graph-actions-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+.graph-actions-info strong {
+    font-size: 13px;
+    font-weight: 800;
+}
+.graph-actions-info span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 12px;
+}
+.graph-act {
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 800;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    font: inherit;
+    cursor: pointer;
+}
+.graph-act:hover {
+    border-color: var(--blue);
+}
+.graph-act[data-graph-act="pin"].active {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+}
+.graph-act[data-graph-act="exclude"].active {
+    background: #d54a7a;
+    border-color: #d54a7a;
+    color: #fff;
+}
+/* the term picker opens upwards from the bar */
+#graphActions .term-picker-popover {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 8px);
+}
+@media (max-width: 700px) {
+    #graphActions {
+        left: 16px;
+        right: 84px;
+        bottom: 112px;
+        max-width: none;
+        transform: none;
+    }
+}
+
+/* ---- solver note: click to dismiss ---------------------------------------------------------- */
+.solve-strip.lingering {
+    cursor: pointer;
+}
