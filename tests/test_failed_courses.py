@@ -147,3 +147,52 @@ def test_plan_request_and_solve_plan_with_failed_course():
     assert csc10012["passed"] is False
     assert csc10012["term"] is not None and csc10012["term"] >= 2
     assert any(r["code"] == "retake_failed" for r in csc10012["reasons"])
+
+
+def test_failed_course_can_defer_retake_when_next_offering_term_excluded():
+    req = PlanRequest.from_query({
+        "cohort": ["2026"],
+        "completed": ["CSC00004:1,MTH00009:1,CSC10121:1"],
+        "failed": ["CSC10012:1"],
+        "exclude": ["CSC10012:4"],
+    })
+    res = solve_plan(req)
+    assert res["status"] in ("OPTIMAL", "FEASIBLE")
+    by_id = {c["id"]: c for c in res["courses"]}
+    csc10012 = by_id["CSC10012"]
+    assert csc10012["failed"] is True
+    assert csc10012["term"] is not None and csc10012["term"] > 4
+    # Dependent course CSC10004 can still be scheduled before CSC10012's deferred retake
+    assert by_id["CSC10004"]["term"] is not None and by_id["CSC10004"]["term"] < csc10012["term"]
+
+
+def test_json_test_cases_4_and_5_load_failed_courses():
+    from tests.cases import get_test_case_failed, list_test_cases
+
+    case_ids = [c["id"] for c in list_test_cases()]
+    assert "4" in case_ids and "5" in case_ids
+    assert get_test_case_failed("4") == {"CSC10012": 1, "CSC10004": 2}
+    assert get_test_case_failed("5") == {
+        "CSC00004": 1,
+        "CSC10012": 1,
+        "MTH00009": 1,
+        "CSC10121": 1,
+    }
+
+    res4 = solve_plan(PlanRequest(case="4"))
+    assert res4["status"] in ("OPTIMAL", "FEASIBLE")
+    assert res4["failed_count"] == 2
+    by_id4 = {c["id"]: c for c in res4["courses"]}
+    assert by_id4["CSC10012"]["failed"] is True and by_id4["CSC10012"]["failed_term"] == 1
+    assert by_id4["CSC10004"]["failed"] is True and by_id4["CSC10004"]["failed_term"] == 2
+    assert by_id4["CSC10012"]["term"] is not None and by_id4["CSC10012"]["term"] >= 4
+    assert by_id4["CSC10004"]["term"] is not None and by_id4["CSC10004"]["term"] >= 4
+
+    res5 = solve_plan(PlanRequest(case="5"))
+    assert res5["status"] in ("OPTIMAL", "FEASIBLE")
+    assert res5["failed_count"] == 4
+    by_id5 = {c["id"]: c for c in res5["courses"]}
+    for cid in ("CSC00004", "CSC10012", "MTH00009", "CSC10121"):
+        assert by_id5[cid]["failed"] is True
+        assert by_id5[cid]["failed_term"] == 1
+        assert by_id5[cid]["term"] is not None and by_id5[cid]["term"] >= 2
