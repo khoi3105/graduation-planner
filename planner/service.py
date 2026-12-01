@@ -18,7 +18,7 @@ from typing import Any
 from constraints_engine import solve_academic_plan
 from mvp.convert_data import load_curriculum_and_offerings
 from mvp.schema import SolverConfig
-from tests.cases import get_test_case, list_test_cases
+from tests.cases import get_test_case, get_test_case_failed, list_test_cases
 
 from .diagnostics import summarize_error
 from .explain import ExplainContext, explain_course
@@ -190,15 +190,19 @@ def without_rescue_plan(output):
 
 def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInputs:
     default_completed, case_name, default_cohort = get_test_case(request.case)
+    default_failed = get_test_case_failed(request.case)
     if request.completed:
         completed = request.completed_courses
         case_name = f"Imported ({len(completed)} passed)"
+        raw_failed = request.failed_courses
     elif request.case == "imported":
         completed = {}
         case_name = "Imported (0 passed)"
+        raw_failed = request.failed_courses
     else:
         completed = default_completed
-    failed = {cid: t for cid, t in request.failed_courses.items() if cid not in completed}
+        raw_failed = request.failed_courses if request.failed else default_failed
+    failed = {cid: t for cid, t in raw_failed.items() if cid not in completed}
     cohort = request.cohort if request.cohort is not None else default_cohort
     offerings = cohort_offerings_path(OFFERINGS_FILE, cohort)
     cache_key = (
