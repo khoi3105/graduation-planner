@@ -1,0 +1,19 @@
+{
+  "case_id": "4",
+  "name": "Test Case 4 (Rớt CSC10012 Kỳ 1 & CSC10004 Kỳ 2)",
+  "cohort": 2025,
+  "completed_courses": {
+    "CSC00004": 1,
+    "MTH00009": 1,
+    "CSC10014": 1,
+    "MTH00058": 2,
+    "BAA00101": 2,
+    "CSC10003": 3,
+    "CSC10008": 3,
+    "MTH00005": 3
+  },
+  "failed_courses": {
+    "CSC10012": 1,
+    "CSC10004": 2
+  }
+}
