@@ -35,42 +35,44 @@ export class GraphView {
     const groups = describeGroups(data.courses);
     this.#mountChrome();
 
-    return loadGraphRenderer().catch((error) => error).then((loaded) => new Promise((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (token !== this.token) return resolve();
-        try {
-          if (!loaded?.ThreeGraphRenderer) throw loaded || new Error("Graph renderer failed to load");
-          const { ThreeGraphRenderer } = loaded;
-          this.renderer = new ThreeGraphRenderer(this.host, data, groups, {
-            mode: this.mode,
-            getPrefs: this.getPrefs,
-            onSelect: (id) => {
-              this.selected = id;
-              this.renderer?.select(id);
-              this.#renderActions();
-            },
-            onClear: () => {
-              this.selected = null;
-              this.renderer?.clearSelection();
-              this.#renderActions();
-            },
-          });
-        } catch (error) {
-          console.error("Could not initialize the Three.js graph renderer.", error);
-          this.host.textContent = "The prerequisite graph needs a browser with WebGL 2 support.";
-          this.host.classList.remove("booting");
-          resolve();
-          return;
-        }
-        this.host.classList.remove("booting");
-        if (!REDUCED_MOTION) {
-          this.host.classList.add("revealing");
-          this.host.addEventListener("animationend", () => this.host?.classList.remove("revealing"), { once: true });
-        }
-        this.#updateModeButtons();
-        requestAnimationFrame(resolve);
-      }));
-    }));
+    return this.#boot(token, data, groups);
+  }
+
+  async #boot(token, data, groups) {
+    const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    try {
+      const [{ ThreeGraphRenderer }] = await Promise.all([loadGraphRenderer(), frame()]);
+      if (token !== this.token) return;
+      const renderer = await ThreeGraphRenderer.create(this.host, data, groups, {
+        mode: this.mode,
+        getPrefs: this.getPrefs,
+        onSelect: (id) => {
+          this.selected = id;
+          this.renderer?.select(id);
+          this.#renderActions();
+        },
+        onClear: () => {
+          this.selected = null;
+          this.renderer?.clearSelection();
+          this.#renderActions();
+        },
+      });
+      if (token !== this.token) { renderer.destroy(); return; }   // closed while the GPU was starting
+      this.renderer = renderer;
+    } catch (error) {
+      if (token !== this.token) return;
+      console.error("Could not initialize the Three.js graph renderer.", error);
+      this.host.textContent = "The prerequisite graph needs a browser with WebGL 2 support.";
+      this.host.classList.remove("booting");
+      return;
+    }
+    this.host.classList.remove("booting");
+    if (!REDUCED_MOTION) {
+      this.host.classList.add("revealing");
+      this.host.addEventListener("animationend", () => this.host?.classList.remove("revealing"), { once: true });
+    }
+    this.#updateModeButtons();
+    await new Promise((done) => requestAnimationFrame(done));
   }
 
   close() {
