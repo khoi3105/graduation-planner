@@ -3,7 +3,11 @@ import { GRAPH, REDUCED_MOTION, STATUS_LABELS } from "../config.js";
 import { el } from "../dom.js";
 import { describeGroups, shortName } from "../model.js";
 import { palette } from "../theme.js";
-import { ThreeGraphRenderer } from "./three-renderer.js";
+import { loadGraphRenderer, warmGraph } from "./warmup.js";
+
+// Start downloading three.js, compiling shaders and loading the label font as soon as the app loads,
+// so the first click on "Prerequisite graph" finds everything hot.
+warmGraph();
 
 export class GraphView {
   constructor(root, { onBack, getPrefs, onPin, onExclude }) {
@@ -31,10 +35,12 @@ export class GraphView {
     const groups = describeGroups(data.courses);
     this.#mountChrome();
 
-    return new Promise((resolve) => {
+    return loadGraphRenderer().catch((error) => error).then((loaded) => new Promise((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (token !== this.token) return resolve();
         try {
+          if (!loaded?.ThreeGraphRenderer) throw loaded || new Error("Graph renderer failed to load");
+          const { ThreeGraphRenderer } = loaded;
           this.renderer = new ThreeGraphRenderer(this.host, data, groups, {
             mode: this.mode,
             getPrefs: this.getPrefs,
@@ -64,7 +70,7 @@ export class GraphView {
         this.#updateModeButtons();
         requestAnimationFrame(resolve);
       }));
-    });
+    }));
   }
 
   close() {
