@@ -196,3 +196,25 @@ def test_json_test_cases_4_and_5_load_failed_courses():
         assert by_id5[cid]["failed"] is True
         assert by_id5[cid]["failed_term"] == 1
         assert by_id5[cid]["term"] is not None and by_id5[cid]["term"] >= 2
+
+
+def test_graduation_milestone_blocks_early_thesis_when_real_credits_under_110():
+    # Case 2 has 58 TC passed in Terms 1-4 -> before Term 5 real earned is 58 (< 110),
+    # and even before Term 7 max reachable is 58 + 40 = 98 (< 110).
+    for early_term in (5, 7):
+        res_early = solve_plan(
+            PlanRequest(case="2", fast_track=True, pinned=(("CSC10251", early_term),))
+        )
+        assert res_early["status"] == "INFEASIBLE"
+
+    # Case 4 has 31 TC passed + 8 TC failed -> before Term 7 max reachable is 31 + 60 = 91 (< 110).
+    res_case4_early = solve_plan(
+        PlanRequest(case="4", fast_track=True, pinned=(("CSC10251", 7),))
+    )
+    assert res_case4_early["status"] == "INFEASIBLE"
+
+    # Case 2 at Term 8 (58 + 3*20 = 118 >= 110) is reachable and feasible.
+    res_ok = solve_plan(
+        PlanRequest(case="2", fast_track=True, pinned=(("CSC10251", 8),))
+    )
+    assert res_ok["status"] in ("OPTIMAL", "FEASIBLE")

@@ -128,6 +128,40 @@ def test_milestone_constraint_allows_course_once_credits_are_reachable():
     )
 
 
+def test_milestone_constraint_does_not_double_count_completed_with_term():
+    group = Group("G_BB", "Required", 9, ["A0000001", "A0000002", "A0000003"])
+    all_terms = [(1, 2025), (2, 2025), (3, 2025)]
+    courses = [
+        Course("A0000001", "First", 3, [], all_terms, "Bắt buộc", group),
+        Course("A0000002", "Second", 3, [], all_terms, "Bắt buộc", group),
+        Course("A0000003", "Milestone course", 3, [], all_terms, "Bắt buộc", group),
+    ]
+    # A0000001 (3 TC) passed in Term 1 (with COHORT_SCHEDULE, Term 1 is past so A0000002
+    # cannot be scheduled in Term 1) -> pinning A0000003 (requires 5 TC) to Term 2
+    # only has 3 real credits before Term 2, so it must be INFEASIBLE (not double-counted as 6 TC).
+    config = SolverConfig(
+        min_credits_per_term=0,
+        max_credits_per_term=9,
+        max_terms=3,
+        completed_courses={"A0000001": 1},
+        pinned_courses={"A0000003": 2},
+    )
+    mask = ConstraintBit.ALL_STRICT | ConstraintBit.COHORT_SCHEDULE
+    strict = solve_sample([group], courses, config, mask=mask, cohort=2026, milestones=[(2, 5)])
+    assert strict.status == "INFEASIBLE"
+
+    # Pinning A0000003 to Term 3 allows taking A0000002 (3 TC) in Term 2 -> 6 >= 5 TC.
+    config_ok = SolverConfig(
+        min_credits_per_term=0,
+        max_credits_per_term=9,
+        max_terms=3,
+        completed_courses={"A0000001": 1},
+        pinned_courses={"A0000003": 3},
+    )
+    feasible = solve_sample([group], courses, config_ok, mask=mask, cohort=2026, milestones=[(2, 5)])
+    assert feasible.status in {"OPTIMAL", "FEASIBLE"}
+
+
 def test_continuity_constraint_rejects_an_intermediate_empty_term():
     group = Group("G_BB", "Required", 6, ["A0000001", "A0000002"])
     courses = [
