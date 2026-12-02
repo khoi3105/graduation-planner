@@ -3,7 +3,6 @@ import { REVEAL } from "./config.js";
 /** Fades cards in as they scroll into view. */
 export class Revealer {
   constructor() {
-    this.held = null; // while set, cards are collected instead of observed (see hold / release)
     this.observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -19,20 +18,8 @@ export class Revealer {
   watch(cards) {
     cards.forEach((card, index) => {
       card.style.transitionDelay = `${(index % REVEAL.staggerSlots) * REVEAL.staggerMs}ms`;
-      if (this.held) this.held.push(card);
-      else this.observer.observe(card);
+      this.observer.observe(card);
     });
-  }
-
-  /** Keep new cards closed until release(), e.g. while a dialog covers the page. */
-  hold() {
-    this.held = [];
-  }
-
-  release() {
-    const cards = this.held;
-    this.held = null;
-    cards?.forEach((card) => card.isConnected && this.observer.observe(card));
   }
 
   /** Hide every card in `container` again and let them animate back in. */
