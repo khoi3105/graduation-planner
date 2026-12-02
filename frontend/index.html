@@ -15,8 +15,8 @@
     <script>
       // Pick the saved theme before first paint: no flash of the wrong look. Keep in sync with js/theme.js.
       (function () {
-        var t = null;
-        try {
+          let t = null;
+          try {
           t = localStorage.getItem("ctplanner.theme");
         } catch (e) {}
         t = t === "regular" ? "regular" : "bauhaus";
