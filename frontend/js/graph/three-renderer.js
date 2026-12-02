@@ -3,33 +3,34 @@ import { OrbitControls } from "../../vendor/three/OrbitControls.js";
 import { GRAPH, REDUCED_MOTION } from "../config.js";
 import { groupOf, shortName, statusOf } from "../model.js";
 import { palette } from "../theme.js";
+import { createGpuRenderer } from "./gpu.js";
 import { layoutCategoriesFlow, prerequisiteDepths } from "./layout.js";
 
 // ---- projector-scale tuning ------------------------------------------------------------------
-const NODE_RADIUS = 80;        // base size of every course shape (originally 48)
-const GROUP_LABEL_PX = 64;     // target on-screen height of a category title plate
-const TITLE_MARGIN = 200;      // room above a category circle for its title
-const TEXT_SCALE = 3;          // title canvases are drawn at 3x for sharp text on large screens
-const NAME_TEXT_SCALE = 2;     // name blocks (there are many: keep texture memory sane)
-const EDGE_RADIUS = 4.5;       // prerequisite line thickness
+const NODE_RADIUS = 80; // base size of every course shape (originally 48)
+const GROUP_LABEL_PX = 64; // target on-screen height of a category title plate
+const TITLE_MARGIN = 200; // room above a category circle for its title
+const TEXT_SCALE = 3; // title canvases are drawn at 3x for sharp text on large screens
+const NAME_TEXT_SCALE = 2; // name blocks (there are many: keep texture memory sane)
+const EDGE_RADIUS = 4.5; // prerequisite line thickness
 const EDGE_GAP = NODE_RADIUS * 1.32;
 const FIT_PADDING = 1.03;
-const FIT_PAD_PX = { top: 96, bottom: 130, side: 40 };   // keeps titles clear of the top and the legend clear of the bottom
-const SPREAD_3D = 1.25;        // pushes the category clusters apart in 3D
-const DEPTH_STEP_3D = 300;     // prerequisite levels sit this far apart on the depth axis
-const VIEW_AZIMUTH = 0.5;      // default 3D viewing angle, so depth is visible straight away
+const FIT_PAD_PX = { top: 96, bottom: 130, side: 40 }; // keeps titles clear of the top and the legend clear of the bottom
+const SPREAD_3D = 1.25; // pushes the category clusters apart in 3D
+const DEPTH_STEP_3D = 300; // prerequisite levels sit this far apart on the depth axis
+const VIEW_AZIMUTH = 0.5; // default 3D viewing angle, so depth is visible straight away
 const VIEW_ELEVATION = 0.32;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 // Course labels are wrapped text blocks (code + name), sized in world units like the old Cytoscape
 // labels. Zoomed out they are enlarged toward NAME_TARGET_PX; overlapping ones are culled by priority
 // instead of being squeezed into unreadable slivers.
-const NAME_FONT = 38;          // world units
-const NAME_WRAP = 340;         // widest line, world units
-const NAME_LINES = 3;          // longer names end in an ellipsis
-const NAME_TARGET_PX = 22;     // preferred on-screen text height when zoomed out
-const NAME_MAX_BOOST = 3.4;    // never enlarge a label more than this
-const NAME_MIN_PX = 7;         // below this a label is hidden instead of drawn as mush
+const NAME_FONT = 38; // world units
+const NAME_WRAP = 340; // widest line, world units
+const NAME_LINES = 3; // longer names end in an ellipsis
+const NAME_TARGET_PX = 22; // preferred on-screen text height when zoomed out
+const NAME_MAX_BOOST = 3.4; // never enlarge a label more than this
+const NAME_MIN_PX = 7; // below this a label is hidden instead of drawn as mush
 const LABEL_CELL_FACTOR = 2.5; // a boosted label may be this many cell-widths wide at most
 
 // Edges are a quiet background until a course is hovered or selected.
@@ -38,23 +39,24 @@ const EDGE_IDLE_UNAVAILABLE = 0.3;
 const EDGE_DIM = 0.04;
 
 // Motion
-const ARRIVE_MS = 850;         // a shape flies from where it was (or its category centre) to its place
+const ARRIVE_MS = 850; // a shape flies from where it was (or its category centre) to its place
 const ARRIVE_STAGGER_MS = 650; // first load: shapes arrive in prerequisite waves over this span
-const REVEAL_MS = 450;         // then edges and labels fade in
-const FLOW_SPEED = 0.00042;    // prerequisite "packets" per millisecond along highlighted edges
+const REVEAL_MS = 450; // then edges and labels fade in
+const FLOW_SPEED = 0.00042; // prerequisite "packets" per millisecond along highlighted edges
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 const easeOutBack = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 
 // Bauhaus vocabulary: triangle = critical path, sphere/circle = scheduled, square = everything else.
 // Distance from the shape's centre to its flat edge, in node radii (used to size outlines and labels).
 const INRADIUS = { circle: 1, square: 0.875, triangle: 0.625 };
-const RING_INK = 0.17;         // ink outline thickness, in node radii
-const RING_PIN_BLUE = 0.34;    // pinned: blue ring ends here ...
-const RING_PIN_INK = 0.46;     // ... and a second ink ring closes it
+const RING_INK = 0.17; // ink outline thickness, in node radii
+const RING_PIN_BLUE = 0.34; // pinned: blue ring ends here ...
+const RING_PIN_INK = 0.46; // ... and a second ink ring closes it
 
 function themeVars() {
   const root = getComputedStyle(document.documentElement);
-  const read = (name, fallback) => root.getPropertyValue(name).trim() || fallback;
+  const read = (name, fallback) =>
+    root.getPropertyValue(name).trim() || fallback;
   return {
     ink: read("--ink", "#111111"),
     paper: read("--paper", "#ffffff"),
@@ -73,10 +75,19 @@ function groupTitle(groups, id) {
 }
 
 // One line of text, on a themed plate (ink border, square in Bauhaus / rounded in Regular) or plain.
-function makeLabel(text, {
-  color, background, border, font, round,
-  width = 300, height = 80, weight = 800,
-}) {
+function makeLabel(
+  text,
+  {
+    color,
+    background,
+    border,
+    font,
+    round,
+    width = 300,
+    height = 80,
+    weight = 800,
+  },
+) {
   const canvas = document.createElement("canvas");
   canvas.width = width * TEXT_SCALE;
   canvas.height = height * TEXT_SCALE;
@@ -84,7 +95,14 @@ function makeLabel(text, {
   context.scale(TEXT_SCALE, TEXT_SCALE);
   const inset = 3;
   context.beginPath();
-  if (round && context.roundRect) context.roundRect(inset, inset, width - 2 * inset, height - 2 * inset, height * 0.28);
+  if (round && context.roundRect)
+    context.roundRect(
+      inset,
+      inset,
+      width - 2 * inset,
+      height - 2 * inset,
+      height * 0.28,
+    );
   else context.rect(inset, inset, width - 2 * inset, height - 2 * inset);
   context.fillStyle = background;
   context.fill();
@@ -110,13 +128,17 @@ function wrapLines(context, text, maxWidth, maxLines) {
   for (const word of words) {
     const test = line ? `${line} ${word}` : word;
     if (!line || context.measureText(test).width <= maxWidth) line = test;
-    else { lines.push(line); line = word; }
+    else {
+      lines.push(line);
+      line = word;
+    }
   }
   if (line) lines.push(line);
   if (lines.length <= maxLines) return lines;
   const kept = lines.slice(0, maxLines);
   let last = kept[maxLines - 1];
-  while (last.length > 1 && context.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+  while (last.length > 1 && context.measureText(`${last}…`).width > maxWidth)
+    last = last.slice(0, -1);
   kept[maxLines - 1] = `${last.trimEnd()}…`;
   return kept;
 }
@@ -129,10 +151,15 @@ function makeNameBlock(code, name, { color, font, strike }) {
   const probe = document.createElement("canvas").getContext("2d");
   probe.font = `700 ${F}px ${font}`;
   const lines = wrapLines(probe, name, NAME_WRAP, NAME_LINES);
-  const widest = Math.max(0, ...lines.map((line) => probe.measureText(line).width));
+  const widest = Math.max(
+    0,
+    ...lines.map((line) => probe.measureText(line).width),
+  );
   probe.font = `800 ${F * 0.92}px ${font}`;
   const codeWidth = probe.measureText(code).width;
-  const w = Math.ceil(Math.min(NAME_WRAP, Math.max(widest, codeWidth)) + pad * 2);
+  const w = Math.ceil(
+    Math.min(NAME_WRAP, Math.max(widest, codeWidth)) + pad * 2,
+  );
   const h = Math.ceil(lineHeight * (lines.length + 1) + pad * 2);
 
   const canvas = document.createElement("canvas");
@@ -168,19 +195,65 @@ function measureText(text, font, size, weight = 800) {
   return context.measureText(text).width;
 }
 
+const KEY_PAN_PX_PER_S = 900; // screen pixels per second at normal speed
+const KEY_ZOOM_PER_S = 3; // zoom multiplier per second while Q/E is held
+const KEY_ALIASES = {
+  KeyW: "up",
+  ArrowUp: "up",
+  KeyS: "down",
+  ArrowDown: "down",
+  KeyA: "left",
+  ArrowLeft: "left",
+  KeyD: "right",
+  ArrowRight: "right",
+  KeyE: "in",
+  Equal: "in",
+  NumpadAdd: "in",
+  KeyQ: "out",
+  Minus: "out",
+  NumpadSubtract: "out",
+};
+const MOVE_KEYS = new Set(Object.values(KEY_ALIASES));
+
 export class ThreeGraphRenderer {
-  constructor(host, data, groups, { mode = "2d", getPrefs, onSelect, onClear }) {
+  /** Builds the renderer (WebGPU, its WebGL 2 fallback, or classic WebGL) and then the graph. */
+  static async create(host, data, groups, options) {
+    const { renderer, backend } = await createGpuRenderer();
+    try {
+      const graph = new ThreeGraphRenderer(host, data, groups, {
+        ...options,
+        renderer,
+      });
+      graph.backend = backend;
+      host.dataset.backend = backend;
+      return graph;
+    } catch (error) {
+      renderer.dispose?.();
+      throw error;
+    }
+  }
+
+  constructor(
+    host,
+    data,
+    groups,
+    { mode = "2d", getPrefs, onSelect, onClear, renderer = null },
+  ) {
     this.host = host;
     this.groups = groups;
     this.mode = mode;
     this.getPrefs = getPrefs;
     this.onSelect = onSelect;
     this.onClear = onClear;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer =
+      renderer || new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(host.clientWidth, host.clientHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.domElement.setAttribute("aria-label", "Interactive course prerequisite graph");
+    this.renderer.domElement.setAttribute(
+      "aria-label",
+      "Interactive course prerequisite graph",
+    );
     this.host.replaceChildren(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -203,8 +276,8 @@ export class ThreeGraphRenderer {
     this.related = new Set();
     this.drag = null;
     this.fitDistance = 1;
-    this.reveal = 1;            // 0..1: edges and labels fade in once the shapes have arrived
-    this.arrival = null;        // running arrival animation, if any
+    this.reveal = 1; // 0..1: edges and labels fade in once the shapes have arrived
+    this.arrival = null; // running arrival animation, if any
     this.loopRaf = 0;
     this.resizeObserver = new ResizeObserver(() => this.#resize());
     this.resizeObserver.observe(host);
@@ -216,6 +289,18 @@ export class ThreeGraphRenderer {
     canvas.addEventListener("pointercancel", () => this.#endDrag());
     canvas.addEventListener("pointerleave", () => this.#setHover(null));
 
+    // keyboard: WASD / arrow keys move the view, Q / E (or - / +) zoom, Shift is faster
+    this.keys = new Set();
+    this.lastKeyTime = 0;
+    this.onKeyDown = (event) => this.#keyDown(event);
+    this.onKeyUp = (event) => {
+      this.keys.delete(KEY_ALIASES[event.code] || event.code);
+    };
+    this.onBlur = () => this.keys.clear();
+    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
+    window.addEventListener("blur", this.onBlur);
+
     this.update(data, { fit: true });
     // the theme font may arrive after the first build: redraw the label plates once it has
     document.fonts?.ready.then(() => {
@@ -226,6 +311,9 @@ export class ThreeGraphRenderer {
   destroy() {
     this.destroyed = true;
     cancelAnimationFrame(this.loopRaf);
+    window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
+    window.removeEventListener("blur", this.onBlur);
     this.resizeObserver.disconnect();
     this.#cancelFocus();
     this.controls?.dispose();
@@ -249,7 +337,9 @@ export class ThreeGraphRenderer {
         excluded: prefs.excludes.has(course.id),
       })),
     };
-    this.courseById = new Map(this.data.courses.map((course) => [course.id, course]));
+    this.courseById = new Map(
+      this.data.courses.map((course) => [course.id, course]),
+    );
     this.selected = this.courseById.has(this.selected) ? this.selected : null;
     this.hover = this.courseById.has(this.hover) ? this.hover : null;
     this.#buildGraph(this.data);
@@ -315,7 +405,11 @@ export class ThreeGraphRenderer {
       const progress = clamp((now - start) / GRAPH.glideMs, 0, 1);
       const eased = 1 - (1 - progress) ** 3;
       this.controls.target.lerpVectors(targetFrom, targetTo, eased);
-      this.camera.position.lerpVectors(cameraFrom, targetTo.clone().add(offset), eased);
+      this.camera.position.lerpVectors(
+        cameraFrom,
+        targetTo.clone().add(offset),
+        eased,
+      );
       this.controls.update();
       this.#updateZoom();
       this.#render();
@@ -349,15 +443,59 @@ export class ThreeGraphRenderer {
     this.#render();
   }
 
+  #keyDown(event) {
+    if (this.destroyed || event.ctrlKey || event.metaKey || event.altKey)
+      return;
+    const t = event.target;
+    if (
+      t instanceof Element &&
+      t.closest("input, textarea, select, [contenteditable]")
+    )
+      return;
+    const key = KEY_ALIASES[event.code] || event.code;
+    if (!MOVE_KEYS.has(key)) return;
+    event.preventDefault(); // arrows must not scroll the page
+    this.shift = event.shiftKey;
+    if (!this.keys.size) this.lastKeyTime = performance.now();
+    this.keys.add(key);
+    this.#startLoop();
+  }
+
+  // Held keys, applied once per frame so speed does not depend on the key-repeat rate.
+  #applyKeys(now) {
+    if (!this.keys.size) return false;
+    const dt = Math.min(0.05, Math.max(0, (now - this.lastKeyTime) / 1000));
+    this.lastKeyTime = now;
+    const k = this.keys;
+    const speed = KEY_PAN_PX_PER_S * (this.shift ? 2.5 : 1) * dt;
+    const dx = (k.has("right") ? 1 : 0) - (k.has("left") ? 1 : 0);
+    const dy = (k.has("up") ? 1 : 0) - (k.has("down") ? 1 : 0);
+    const dz = (k.has("in") ? 1 : 0) - (k.has("out") ? 1 : 0);
+    if (dx || dy) this.panByPixels(-dx * speed, dy * speed);
+    if (dz)
+      this.zoomBy(Math.pow(KEY_ZOOM_PER_S, dz * dt * (this.shift ? 2 : 1)));
+    return true;
+  }
+
   panByPixels(dx, dy) {
     if (!this.controls || !this.camera) return;
     const canvas = this.renderer.domElement;
-    const scale = this.mode === "2d"
-      ? 1 / (this.camera.zoom || 1)
-      : (this.camera.position.distanceTo(this.controls.target) * 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / canvas.clientHeight;
-    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 0);
+    const scale =
+      this.mode === "2d"
+        ? (this.camera.top - this.camera.bottom) /
+          (canvas.clientHeight * (this.camera.zoom || 1))
+        : (this.camera.position.distanceTo(this.controls.target) *
+            2 *
+            Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) /
+          canvas.clientHeight;
+    const right = new THREE.Vector3().setFromMatrixColumn(
+      this.camera.matrix,
+      0,
+    );
     const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 1);
-    const delta = right.multiplyScalar(-dx * scale).add(up.multiplyScalar(dy * scale));
+    const delta = right
+      .multiplyScalar(-dx * scale)
+      .add(up.multiplyScalar(dy * scale));
     this.controls.target.add(delta);
     this.camera.position.add(delta);
     this.controls.update();
@@ -384,22 +522,35 @@ export class ThreeGraphRenderer {
 
   #buildGraph(data) {
     // remember where every shape is, so a rebuild (new plan, 2D <-> 3D) glides instead of jumping
-    const previous = new Map([...this.nodeGroups].map(([id, group]) => [id, group.position.clone()]));
+    const previous = new Map(
+      [...this.nodeGroups].map(([id, group]) => [id, group.position.clone()]),
+    );
     this.#clearGraph();
 
     const depths = prerequisiteDepths(data.courses, data.edges);
-    const aspect = Math.max(0.8, (this.host.clientWidth || 16) / Math.max(this.host.clientHeight || 9, 1));
-    const { positions, groups, bounds } = layoutCategoriesFlow(data.courses, data.edges, this.groups.ids, {
-      aspect: aspect * 0.92,
-      depths,
-      titleMargin: TITLE_MARGIN,
-    });
+    const aspect = Math.max(
+      0.8,
+      (this.host.clientWidth || 16) / Math.max(this.host.clientHeight || 9, 1),
+    );
+    const { positions, groups, bounds } = layoutCategoriesFlow(
+      data.courses,
+      data.edges,
+      this.groups.ids,
+      {
+        aspect: aspect * 0.92,
+        depths,
+        titleMargin: TITLE_MARGIN,
+      },
+    );
     this.depths = depths;
     const depthValues = [...depths.values()];
-    const centerDepth = depthValues.length ? (Math.min(...depthValues) + Math.max(...depthValues)) / 2 : 0;
+    const centerDepth = depthValues.length
+      ? (Math.min(...depthValues) + Math.max(...depthValues)) / 2
+      : 0;
     const zMap = new Map();
-    if (this.mode === "3d") this.#layout3d(data, groups, positions, depths, centerDepth, zMap);
-    const zOf = (id) => this.mode === "3d" ? (zMap.get(id) ?? 0) : 0;
+    if (this.mode === "3d")
+      this.#layout3d(data, groups, positions, depths, centerDepth, zMap);
+    const zOf = (id) => (this.mode === "3d" ? (zMap.get(id) ?? 0) : 0);
     this.positions = positions;
     this.groupLayout = groups;
     this.edges = data.edges;
@@ -414,7 +565,12 @@ export class ThreeGraphRenderer {
     this.#buildShapeGeometry();
     this.arrowGeometry = this.#track(new THREE.ConeGeometry(25, 66, 12));
     this.particleGeometry = this.#track(new THREE.SphereGeometry(13, 14, 10));
-    this.particleMaterial = this.#track(new THREE.MeshBasicMaterial({ color: themeVars().ink, transparent: true }));
+    this.particleMaterial = this.#track(
+      new THREE.MeshBasicMaterial({
+        color: themeVars().ink,
+        transparent: true,
+      }),
+    );
     this.#buildGroups(groups, zOf);
     this.#buildEdges(data.edges, zOf);
     this.#buildNodes(data.courses, zOf);
@@ -434,7 +590,10 @@ export class ThreeGraphRenderer {
     triangle.lineTo(-k, -c / 2);
     triangle.lineTo(k, -c / 2);
     triangle.closePath();
-    const prism = new THREE.ExtrudeGeometry(triangle, { depth, bevelEnabled: false });
+    const prism = new THREE.ExtrudeGeometry(triangle, {
+      depth,
+      bevelEnabled: false,
+    });
     prism.translate(0, 0, -depth / 2);
 
     this.shapeGeometry = {
@@ -444,7 +603,9 @@ export class ThreeGraphRenderer {
     };
     this.shapeEdges = {
       square: this.#track(new THREE.EdgesGeometry(this.shapeGeometry.square)),
-      triangle: this.#track(new THREE.EdgesGeometry(this.shapeGeometry.triangle)),
+      triangle: this.#track(
+        new THREE.EdgesGeometry(this.shapeGeometry.triangle),
+      ),
     };
   }
 
@@ -480,7 +641,12 @@ export class ThreeGraphRenderer {
       const shell = Math.sqrt(Math.max(0, R * R - lx * lx - ly * ly));
       const k = count.get(gid) ?? 0;
       count.set(gid, k + 1);
-      zMap.set(course.id, g.z + (depths.get(course.id) - centerDepth) * DEPTH_STEP_3D + (k % 2 ? 1 : -1) * shell * 0.85);
+      zMap.set(
+        course.id,
+        g.z +
+          (depths.get(course.id) - centerDepth) * DEPTH_STEP_3D +
+          (k % 2 ? 1 : -1) * shell * 0.85,
+      );
     }
   }
 
@@ -492,28 +658,49 @@ export class ThreeGraphRenderer {
         .filter((course) => groupOf(course) === groupId)
         .map((course) => course.id);
       const zValues = memberIds.map(zOf);
-      const centerZ = zValues.length ? zValues.reduce((sum, z) => sum + z, 0) / zValues.length : 0;
+      const centerZ = zValues.length
+        ? zValues.reduce((sum, z) => sum + z, 0) / zValues.length
+        : 0;
       const color = colors[this.groups.ids.indexOf(groupId) % colors.length];
       const is3d = this.mode === "3d";
-      this.groupCenters.set(groupId, new THREE.Vector3(group.x, group.y, centerZ));
-      const sphereRadius = is3d
-        ? Math.max(group.radius * 0.5, ...memberIds.map((id) => {
-          const n = this.positions.get(id);
-          return n ? Math.hypot(n.x - group.x, n.y - group.y, zOf(id) - centerZ) : 0;
-        })) + NODE_RADIUS * 1.8
-        : group.radius;
-      if (is3d) this.spheres.push({ x: group.x, y: group.y, z: centerZ, r: sphereRadius });
-      const geometry = this.#track(
-        is3d ? new THREE.SphereGeometry(sphereRadius, 36, 24) : new THREE.CircleGeometry(group.radius, 64),
+      this.groupCenters.set(
+        groupId,
+        new THREE.Vector3(group.x, group.y, centerZ),
       );
-      const material = this.#track(new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: is3d ? 0.1 : 0.1,
-        wireframe: is3d,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      }));
+      const sphereRadius = is3d
+        ? Math.max(
+            group.radius * 0.5,
+            ...memberIds.map((id) => {
+              const n = this.positions.get(id);
+              return n
+                ? Math.hypot(n.x - group.x, n.y - group.y, zOf(id) - centerZ)
+                : 0;
+            }),
+          ) +
+          NODE_RADIUS * 1.8
+        : group.radius;
+      if (is3d)
+        this.spheres.push({
+          x: group.x,
+          y: group.y,
+          z: centerZ,
+          r: sphereRadius,
+        });
+      const geometry = this.#track(
+        is3d
+          ? new THREE.SphereGeometry(sphereRadius, 36, 24)
+          : new THREE.CircleGeometry(group.radius, 64),
+      );
+      const material = this.#track(
+        new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: is3d ? 0.1 : 0.1,
+          wireframe: is3d,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      );
       const mesh = new THREE.Mesh(geometry, material);
       mesh.renderOrder = -2;
       mesh.position.set(group.x, group.y, centerZ - (is3d ? 0 : 2));
@@ -522,8 +709,16 @@ export class ThreeGraphRenderer {
       if (!is3d) {
         // a solid coloured rim makes each category read as one Bauhaus disc
         const rim = new THREE.Mesh(
-          this.#track(new THREE.RingGeometry(group.radius - 14, group.radius, 96)),
-          this.#track(new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false })),
+          this.#track(
+            new THREE.RingGeometry(group.radius - 14, group.radius, 96),
+          ),
+          this.#track(
+            new THREE.MeshBasicMaterial({
+              color,
+              transparent: true,
+              depthWrite: false,
+            }),
+          ),
         );
         rim.renderOrder = -1;
         rim.position.set(group.x, group.y, -1);
@@ -531,18 +726,36 @@ export class ThreeGraphRenderer {
       }
 
       // category title: an ink plate sized to its text, sitting on the top edge of the disc / sphere
-      const title = groupTitle(this.groups, groupId).replace(/_/g, " ").toUpperCase();
-      const titleWidth = Math.ceil(Math.min(1500, Math.max(260, measureText(title, theme.font, 54) + 80)));
+      const title = groupTitle(this.groups, groupId)
+        .replace(/_/g, " ")
+        .toUpperCase();
+      const titleWidth = Math.ceil(
+        Math.min(1500, Math.max(260, measureText(title, theme.font, 54) + 80)),
+      );
       const sprite = this.#makeSprite(title, {
-        color: theme.paper, background: theme.ink, border: theme.ink, font: theme.font, round: theme.round,
-        width: titleWidth, height: 90, weight: 800,
+        color: theme.paper,
+        background: theme.ink,
+        border: theme.ink,
+        font: theme.font,
+        round: theme.round,
+        width: titleWidth,
+        height: 90,
+        weight: 800,
       });
       sprite.renderOrder = 6;
       this.scene.add(sprite);
       this.labels.push({
-        sprite, kind: "group", w: titleWidth / 2, h: 45, target: GROUP_LABEL_PX,
+        sprite,
+        kind: "group",
+        w: titleWidth / 2,
+        h: 45,
+        target: GROUP_LABEL_PX,
         cap: (group.radius * 2) / (titleWidth / 2),
-        anchor: new THREE.Vector3(group.x, group.y + (is3d ? sphereRadius : group.radius), centerZ),
+        anchor: new THREE.Vector3(
+          group.x,
+          group.y + (is3d ? sphereRadius : group.radius),
+          centerZ,
+        ),
       });
     }
   }
@@ -564,7 +777,9 @@ export class ThreeGraphRenderer {
         statusOf(targetCourse) === "unavailable";
       const color = touchesUnavailable ? unavailableColor : edgeColor;
       const crossGroup = groupOf(sourceCourse) !== groupOf(targetCourse);
-      const opacity = (touchesUnavailable ? EDGE_IDLE_UNAVAILABLE : EDGE_IDLE) * (crossGroup ? 0.55 : 1);
+      const opacity =
+        (touchesUnavailable ? EDGE_IDLE_UNAVAILABLE : EDGE_IDLE) *
+        (crossGroup ? 0.55 : 1);
       const arrowOpacity = Math.min(1, opacity + 0.12);
 
       const startPoint = new THREE.Vector3(start.x, start.y, zOf(edge.source));
@@ -576,7 +791,9 @@ export class ThreeGraphRenderer {
       const to = endPoint.clone().addScaledVector(direction, -EDGE_GAP);
       // long links arc a little more, so a bundle fans out instead of stacking on one line
       const length = from.distanceTo(to);
-      const offset = ((index % 5) - 2) * 18 + Math.sign((index % 2) - 0.5) * Math.min(260, length * 0.06);
+      const offset =
+        ((index % 5) - 2) * 18 +
+        Math.sign((index % 2) - 0.5) * Math.min(260, length * 0.06);
       const control = from.clone().add(to).multiplyScalar(0.5);
       const xy = new THREE.Vector2(to.x - from.x, to.y - from.y);
       if (xy.lengthSq() > 0) {
@@ -585,16 +802,28 @@ export class ThreeGraphRenderer {
         control.y += xy.x * offset;
       }
       const curve = new THREE.QuadraticBezierCurve3(from, control, to);
-      const geometry = this.#track(new THREE.TubeGeometry(curve, 20, EDGE_RADIUS, 6, false));
-      const material = this.#track(new THREE.MeshBasicMaterial({
-        color, transparent: true, opacity, depthWrite: false,
-      }));
+      const geometry = this.#track(
+        new THREE.TubeGeometry(curve, 20, EDGE_RADIUS, 6, false),
+      );
+      const material = this.#track(
+        new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity,
+          depthWrite: false,
+        }),
+      );
       const line = new THREE.Mesh(geometry, material);
       const arrow = new THREE.Mesh(
         this.arrowGeometry,
-        this.#track(new THREE.MeshBasicMaterial({
-          color, transparent: true, opacity: arrowOpacity, depthWrite: false,
-        })),
+        this.#track(
+          new THREE.MeshBasicMaterial({
+            color,
+            transparent: true,
+            opacity: arrowOpacity,
+            depthWrite: false,
+          }),
+        ),
       );
       const tangent = curve.getTangentAt(0.97).normalize();
       arrow.position.copy(curve.getPointAt(0.97));
@@ -639,7 +868,11 @@ export class ThreeGraphRenderer {
       let fill = statusColors[status] ?? theme.paper;
       if (status === "unselected") fill = theme.paper;
       if (kind === "triangle") fill = statusColors.critical;
-      const outline = course.excluded ? statusColors.critical : unavailable ? statusColors.unavailable : theme.ink;
+      const outline = course.excluded
+        ? statusColors.critical
+        : unavailable
+          ? statusColors.unavailable
+          : theme.ink;
       const base = course.excluded ? 0.4 : 1;
 
       const group = new THREE.Group();
@@ -650,13 +883,24 @@ export class ThreeGraphRenderer {
       group.userData.focusTarget = 1;
       const mats = [];
       const material = (color, side) => {
-        const mat = this.#track(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: base, side }));
+        const mat = this.#track(
+          new THREE.MeshBasicMaterial({
+            color,
+            transparent: true,
+            opacity: base,
+            side,
+          }),
+        );
         mats.push({ mat, base });
         return mat;
       };
-      const scaleFor = (thickness) => 1 + (thickness * R) / (INRADIUS[kind] * R);
+      const scaleFor = (thickness) =>
+        1 + (thickness * R) / (INRADIUS[kind] * R);
       const addShell = (color, thickness, order) => {
-        const shell = new THREE.Mesh(this.shapeGeometry[kind], material(color, THREE.BackSide));
+        const shell = new THREE.Mesh(
+          this.shapeGeometry[kind],
+          material(color, THREE.BackSide),
+        );
         shell.scale.setScalar(scaleFor(thickness));
         shell.renderOrder = order;
         group.add(shell);
@@ -669,14 +913,23 @@ export class ThreeGraphRenderer {
       }
       addShell(outline, RING_INK, 2);
 
-      const mesh = new THREE.Mesh(this.shapeGeometry[kind], material(fill, THREE.FrontSide));
+      const mesh = new THREE.Mesh(
+        this.shapeGeometry[kind],
+        material(fill, THREE.FrontSide),
+      );
       mesh.userData.courseId = course.id;
       mesh.renderOrder = 3;
       group.add(mesh);
       this.nodeMeshes.push(mesh);
 
       if (this.mode === "3d" && this.shapeEdges[kind]) {
-        const edgeMat = this.#track(new THREE.LineBasicMaterial({ color: outline, transparent: true, opacity: base }));
+        const edgeMat = this.#track(
+          new THREE.LineBasicMaterial({
+            color: outline,
+            transparent: true,
+            opacity: base,
+          }),
+        );
         mats.push({ mat: edgeMat, base });
         const lines = new THREE.LineSegments(this.shapeEdges[kind], edgeMat);
         lines.renderOrder = 4;
@@ -689,15 +942,21 @@ export class ThreeGraphRenderer {
       const ring = course.pinned ? RING_PIN_INK : RING_INK;
       const textTone = unavailable ? statusColors.unavailable : theme.ink;
       const block = makeNameBlock(course.id, shortName(course.name), {
-        color: textTone, font: theme.font, strike: course.excluded,
+        color: textTone,
+        font: theme.font,
+        strike: course.excluded,
       });
       const nameLabel = this.#spriteFromTexture(this.#track(block.texture));
       nameLabel.renderOrder = 5;
       group.add(nameLabel);
       const rank = { scheduled: 50, passed: 30 }[status] ?? 10;
       this.labels.push({
-        sprite: nameLabel, kind: "name", w: block.w, h: block.h,
-        drop: (bottom + ring) * R, courseId: course.id,
+        sprite: nameLabel,
+        kind: "name",
+        w: block.w,
+        h: block.h,
+        drop: (bottom + ring) * R,
+        courseId: course.id,
         rank: rank + (kind === "triangle" ? 40 : 0) + (course.pinned ? 45 : 0),
       });
       this.nodeGroups.set(course.id, group);
@@ -711,12 +970,14 @@ export class ThreeGraphRenderer {
 
   // Labels sit on top of everything in 2D (never clipped by a neighbouring shape); in 3D they are depth-tested.
   #spriteFromTexture(texture) {
-    const material = this.#track(new THREE.SpriteMaterial({
-      map: texture,
-      transparent: true,
-      depthWrite: false,
-      depthTest: this.mode === "3d",
-    }));
+    const material = this.#track(
+      new THREE.SpriteMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false,
+        depthTest: this.mode === "3d",
+      }),
+    );
     return new THREE.Sprite(material);
   }
 
@@ -738,9 +999,12 @@ export class ThreeGraphRenderer {
       const isNew = !before;
       if (before && before.distanceToSquared(to) < 4) continue;
       const course = this.courseById.get(id);
-      const from = before ?? this.groupCenters.get(groupOf(course))?.clone() ?? to.clone();
+      const from =
+        before ?? this.groupCenters.get(groupOf(course))?.clone() ?? to.clone();
       const depth = this.depths?.get(id) ?? 0;
-      const delay = firstBuild ? Math.min(ARRIVE_STAGGER_MS, depth * 110 + (index % 9) * 22) : (index % 6) * 18;
+      const delay = firstBuild
+        ? Math.min(ARRIVE_STAGGER_MS, depth * 110 + (index % 9) * 22)
+        : (index % 6) * 18;
       u.tween = { from, to, delay, isNew };
       u.pop = isNew ? 0.001 : 1;
       group.position.copy(from);
@@ -777,10 +1041,17 @@ export class ThreeGraphRenderer {
         const p = clamp((now - start - tween.delay) / ARRIVE_MS, 0, 1);
         group.position.lerpVectors(tween.from, tween.to, easeOutCubic(p));
         u.pop = tween.isNew ? Math.max(0.001, easeOutBack(p)) : 1;
-        if (p >= 1) { group.position.copy(tween.to); u.pop = 1; u.tween = null; } else pending = true;
+        if (p >= 1) {
+          group.position.copy(tween.to);
+          u.pop = 1;
+          u.tween = null;
+        } else pending = true;
       }
       const reveal = clamp((now - start - revealAt) / REVEAL_MS, 0, 1);
-      if (reveal !== this.reveal) { this.reveal = reveal; relight = true; }
+      if (reveal !== this.reveal) {
+        this.reveal = reveal;
+        relight = true;
+      }
       if (pending || reveal < 1) active = true;
       else this.arrival = null;
     }
@@ -788,7 +1059,10 @@ export class ThreeGraphRenderer {
     for (const group of this.nodeGroups.values()) {
       const u = group.userData;
       const diff = u.focusTarget - u.focusScale;
-      if (Math.abs(diff) > 0.002) { u.focusScale += diff * 0.3; active = true; } else u.focusScale = u.focusTarget;
+      if (Math.abs(diff) > 0.002) {
+        u.focusScale += diff * 0.3;
+        active = true;
+      } else u.focusScale = u.focusTarget;
       group.scale.setScalar(Math.max(0.001, u.pop * u.focusScale));
     }
 
@@ -801,6 +1075,7 @@ export class ThreeGraphRenderer {
       active = true;
     }
 
+    if (this.#applyKeys(now)) active = true;
     if (relight) this.#applyFocus(false);
     this.#render();
     if (active) this.#startLoop();
@@ -814,17 +1089,23 @@ export class ThreeGraphRenderer {
     const width = Math.max(this.host.clientWidth, 1);
     const height = Math.max(this.host.clientHeight, 1);
     if (mode === "2d") {
-      const viewHeight = Math.max(this.bounds2d.maxY - this.bounds2d.minY, 1) * FIT_PADDING;
+      const viewHeight =
+        Math.max(this.bounds2d.maxY - this.bounds2d.minY, 1) * FIT_PADDING;
       this.camera = new THREE.OrthographicCamera(
-        -(viewHeight * width / height) / 2,
-        (viewHeight * width / height) / 2,
+        -((viewHeight * width) / height) / 2,
+        (viewHeight * width) / height / 2,
         viewHeight / 2,
         -viewHeight / 2,
         0.1,
         50000,
       );
     } else {
-      this.camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 100000);
+      this.camera = new THREE.PerspectiveCamera(
+        48,
+        width / height,
+        0.1,
+        100000,
+      );
     }
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = false;
@@ -844,7 +1125,11 @@ export class ThreeGraphRenderer {
     if (fit || !previousTarget) this.#fitCamera();
     else {
       this.controls.target.copy(previousTarget);
-      this.camera.position.set(previousTarget.x, previousTarget.y, previousTarget.z + 1000);
+      this.camera.position.set(
+        previousTarget.x,
+        previousTarget.y,
+        previousTarget.z + 1000,
+      );
       this.controls.update();
     }
     this.#updateZoom();
@@ -853,19 +1138,38 @@ export class ThreeGraphRenderer {
 
   // Everything that must be on screen: whole category circles, their titles and any dragged nodes.
   #contentBounds() {
-    const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    const b = {
+      minX: Infinity,
+      minY: Infinity,
+      maxX: -Infinity,
+      maxY: -Infinity,
+    };
     const grow = (x0, y0, x1, y1) => {
-      b.minX = Math.min(b.minX, x0); b.maxX = Math.max(b.maxX, x1);
-      b.minY = Math.min(b.minY, y0); b.maxY = Math.max(b.maxY, y1);
+      b.minX = Math.min(b.minX, x0);
+      b.maxX = Math.max(b.maxX, x1);
+      b.minY = Math.min(b.minY, y0);
+      b.maxY = Math.max(b.maxY, y1);
     };
     for (const g of this.groupLayout?.values() ?? []) {
-      grow(g.x - g.radius, g.y - g.radius, g.x + g.radius, g.y + g.radius + TITLE_MARGIN * 0.35);
+      grow(
+        g.x - g.radius,
+        g.y - g.radius,
+        g.x + g.radius,
+        g.y + g.radius + TITLE_MARGIN * 0.35,
+      );
     }
     for (const [id, node] of this.nodeGroups) {
       const p = this.positions.get(id) ?? node.position;
-      grow(p.x - NODE_RADIUS * 2, p.y - NODE_RADIUS * 2, p.x + NODE_RADIUS * 2, p.y + NODE_RADIUS * 2);
+      grow(
+        p.x - NODE_RADIUS * 2,
+        p.y - NODE_RADIUS * 2,
+        p.x + NODE_RADIUS * 2,
+        p.y + NODE_RADIUS * 2,
+      );
     }
-    return Number.isFinite(b.minX) ? b : { minX: -1, minY: -1, maxX: 1, maxY: 1 };
+    return Number.isFinite(b.minX)
+      ? b
+      : { minX: -1, minY: -1, maxX: 1, maxY: 1 };
   }
 
   #fitCamera() {
@@ -880,12 +1184,14 @@ export class ThreeGraphRenderer {
       const height = Math.max(maxY - minY, 1);
       const ch = Math.max(canvas.clientHeight, 1);
       const cw = Math.max(canvas.clientWidth, 1);
-      const needH = height / Math.max(0.2, 1 - (FIT_PAD_PX.top + FIT_PAD_PX.bottom) / ch);
+      const needH =
+        height / Math.max(0.2, 1 - (FIT_PAD_PX.top + FIT_PAD_PX.bottom) / ch);
       const needW = width / Math.max(0.2, 1 - (2 * FIT_PAD_PX.side) / cw);
       const viewWidth = Math.max(needH * aspect, needW);
       const viewHeight = viewWidth / aspect;
       // content sits between the pixel margins, not in the middle of the canvas
-      center.y += ((FIT_PAD_PX.top - FIT_PAD_PX.bottom) / 2) * (viewHeight / ch) * -1;
+      center.y +=
+        ((FIT_PAD_PX.top - FIT_PAD_PX.bottom) / 2) * (viewHeight / ch) * -1;
       this.camera.left = -viewWidth / 2;
       this.camera.right = viewWidth / 2;
       this.camera.top = viewHeight / 2;
@@ -898,7 +1204,9 @@ export class ThreeGraphRenderer {
       this.controls.target.copy(center);
     } else {
       // Smallest distance at which every category sphere fits the viewport, from an angled view.
-      const spheres = this.spheres.length ? this.spheres : [{ x: 0, y: 0, z: 0, r: 100 }];
+      const spheres = this.spheres.length
+        ? this.spheres
+        : [{ x: 0, y: 0, z: 0, r: 100 }];
       const lo = new THREE.Vector3(Infinity, Infinity, Infinity);
       const hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
       for (const s of spheres) {
@@ -918,7 +1226,9 @@ export class ThreeGraphRenderer {
         this.camera.lookAt(center);
         this.camera.updateMatrixWorld(true);
         for (const s of spheres) {
-          const v = new THREE.Vector3(s.x, s.y, s.z).applyMatrix4(this.camera.matrixWorldInverse);
+          const v = new THREE.Vector3(s.x, s.y, s.z).applyMatrix4(
+            this.camera.matrixWorldInverse,
+          );
           const depth = -v.z;
           if (depth <= s.r * 1.01) return false;
           const spread = s.r / Math.sqrt(depth * depth - s.r * s.r);
@@ -931,7 +1241,8 @@ export class ThreeGraphRenderer {
       let far = 400000;
       for (let i = 0; i < 40; i++) {
         const mid = (near + far) / 2;
-        if (fits(mid)) far = mid; else near = mid;
+        if (fits(mid)) far = mid;
+        else near = mid;
       }
       this.fitDistance = far;
       this.camera.position.copy(center).addScaledVector(direction, far);
@@ -950,7 +1261,7 @@ export class ThreeGraphRenderer {
     if (this.mode === "3d") this.camera.aspect = width / height;
     else {
       const viewHeight = this.camera.top - this.camera.bottom;
-      const viewWidth = viewHeight * width / height;
+      const viewWidth = (viewHeight * width) / height;
       this.camera.left = -viewWidth / 2;
       this.camera.right = viewWidth / 2;
     }
@@ -984,11 +1295,13 @@ export class ThreeGraphRenderer {
 
     for (const [id, group] of this.nodeGroups) {
       const factor = !focus || related.has(id) ? 1 : 0.16;
-      for (const { mat, base } of group.userData.mats ?? []) mat.opacity = base * factor;
+      for (const { mat, base } of group.userData.mats ?? [])
+        mat.opacity = base * factor;
       for (const child of group.children) {
         if (child.isSprite) child.material.opacity = factor * reveal;
       }
-      group.userData.focusTarget = id === this.selected ? 1.18 : id === this.hover ? 1.12 : 1;
+      group.userData.focusTarget =
+        id === this.selected ? 1.18 : id === this.hover ? 1.12 : 1;
     }
 
     const lit = [];
@@ -1010,7 +1323,8 @@ export class ThreeGraphRenderer {
         edge.line.material.opacity = edge.arrow.material.opacity = reveal;
         lit.push(edge);
       } else {
-        edge.line.material.opacity = edge.arrow.material.opacity = EDGE_DIM * reveal;
+        edge.line.material.opacity = edge.arrow.material.opacity =
+          EDGE_DIM * reveal;
       }
     }
     this.#syncParticles(lit);
@@ -1026,10 +1340,17 @@ export class ThreeGraphRenderer {
     const per = lit.length > 60 ? 1 : 2;
     lit.forEach((edge, i) => {
       for (let k = 0; k < per; k++) {
-        const mesh = new THREE.Mesh(this.particleGeometry, this.particleMaterial);
+        const mesh = new THREE.Mesh(
+          this.particleGeometry,
+          this.particleMaterial,
+        );
         mesh.renderOrder = 4;
         this.scene.add(mesh);
-        this.particles.push({ mesh, edge, phase: (k / per + (i % 7) * 0.13) % 1 });
+        this.particles.push({
+          mesh,
+          edge,
+          phase: (k / per + (i % 7) * 0.13) % 1,
+        });
       }
     });
   }
@@ -1039,7 +1360,11 @@ export class ThreeGraphRenderer {
     const queue = [id];
     for (let i = 0; i < queue.length; i++) {
       for (const next of adjacency.get(queue[i]) ?? []) {
-        edgeSet.add(adjacency === this.incoming ? `${next}\0${queue[i]}` : `${queue[i]}\0${next}`);
+        edgeSet.add(
+          adjacency === this.incoming
+            ? `${next}\0${queue[i]}`
+            : `${queue[i]}\0${next}`,
+        );
         if (seen.has(next)) continue;
         seen.add(next);
         related.add(next);
@@ -1065,13 +1390,21 @@ export class ThreeGraphRenderer {
       };
       this.renderer.domElement.setPointerCapture(event.pointerId);
     } else {
-      this.drag = { id: null, x: event.clientX, y: event.clientY, moved: false, plane: null };
+      this.drag = {
+        id: null,
+        x: event.clientX,
+        y: event.clientY,
+        moved: false,
+        plane: null,
+      };
     }
   }
 
   #pointerMove(event) {
     if (this.drag && !this.drag.id) {
-      this.drag.moved ||= Math.hypot(event.clientX - this.drag.x, event.clientY - this.drag.y) > 4;
+      this.drag.moved ||=
+        Math.hypot(event.clientX - this.drag.x, event.clientY - this.drag.y) >
+        4;
       return;
     }
     if (this.drag?.id) {
@@ -1081,7 +1414,10 @@ export class ThreeGraphRenderer {
         this.drag.moved = true;
         const node = this.nodeGroups.get(this.drag.id);
         const normal = this.camera.getWorldDirection(new THREE.Vector3());
-        this.drag.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, node.position);
+        this.drag.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+          normal,
+          node.position,
+        );
       }
       if (this.drag.moved) this.#dragNode(event);
       return;
@@ -1117,7 +1453,10 @@ export class ThreeGraphRenderer {
     );
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(point, this.camera);
-    const world = raycaster.ray.intersectPlane(this.drag.plane, new THREE.Vector3());
+    const world = raycaster.ray.intersectPlane(
+      this.drag.plane,
+      new THREE.Vector3(),
+    );
     if (!world) return;
 
     const node = this.nodeGroups.get(this.drag.id);
@@ -1130,7 +1469,9 @@ export class ThreeGraphRenderer {
   }
 
   #rebuildConnectedEdges(id) {
-    const affected = this.edgeObjects.filter((edge) => edge.source === id || edge.target === id);
+    const affected = this.edgeObjects.filter(
+      (edge) => edge.source === id || edge.target === id,
+    );
     for (const edge of affected) {
       this.scene.remove(edge.line, edge.arrow);
       edge.line.geometry.dispose();
@@ -1140,7 +1481,9 @@ export class ThreeGraphRenderer {
       this.resources.delete(edge.line.material);
       this.resources.delete(edge.arrow.material);
     }
-    this.edgeObjects = this.edgeObjects.filter((edge) => edge.source !== id && edge.target !== id);
+    this.edgeObjects = this.edgeObjects.filter(
+      (edge) => edge.source !== id && edge.target !== id,
+    );
     const zOf = (id) => this.nodeGroups.get(id)?.position.z ?? 0;
     this.#buildEdges(
       this.edges.filter((edge) => edge.source === id || edge.target === id),
@@ -1162,9 +1505,14 @@ export class ThreeGraphRenderer {
   }
 
   #updateZoom() {
-    const zoom = this.mode === "2d"
-      ? Math.round(this.camera.zoom * 100)
-      : Math.round((this.fitDistance / this.camera.position.distanceTo(this.controls.target)) * 100);
+    const zoom =
+      this.mode === "2d"
+        ? Math.round(this.camera.zoom * 100)
+        : Math.round(
+            (this.fitDistance /
+              this.camera.position.distanceTo(this.controls.target)) *
+              100,
+          );
     this.host.dataset.zoom = String(zoom);
     this.host.dispatchEvent(new CustomEvent("graphzoom", { detail: { zoom } }));
   }
@@ -1173,9 +1521,16 @@ export class ThreeGraphRenderer {
 
   // Pixels per world unit at a world point (orthographic: constant; perspective: depends on depth).
   #ppuAt(point, canvasHeight) {
-    if (this.mode === "2d") return (canvasHeight / (this.camera.top - this.camera.bottom)) * this.camera.zoom;
+    if (this.mode === "2d")
+      return (
+        (canvasHeight / (this.camera.top - this.camera.bottom)) *
+        this.camera.zoom
+      );
     const depth = -point.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
-    return depth > 1 ? canvasHeight / (2 * depth * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) : 0;
+    return depth > 1
+      ? canvasHeight /
+          (2 * depth * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)))
+      : 0;
   }
 
   // Category titles always show. Course labels keep a readable on-screen size (enlarged when zoomed
@@ -1194,36 +1549,70 @@ export class ThreeGraphRenderer {
       point.copy(world).project(this.camera);
       const cx = (point.x * 0.5 + 0.5) * width;
       const cy = (-point.y * 0.5 + 0.5) * height;
-      return { x0: cx - (w * ppu) / 2, x1: cx + (w * ppu) / 2, y0: cy - (h * ppu) / 2, y1: cy + (h * ppu) / 2, owner };
+      return {
+        x0: cx - (w * ppu) / 2,
+        x1: cx + (w * ppu) / 2,
+        y0: cy - (h * ppu) / 2,
+        y1: cy + (h * ppu) / 2,
+        owner,
+      };
     };
-    const hits = (r, owner) => placed.some((o) => o.owner !== owner
-      && r.x0 < o.x1 + 3 && r.x1 > o.x0 - 3 && r.y0 < o.y1 + 3 && r.y1 > o.y0 - 3);
+    const hits = (r, owner) =>
+      placed.some(
+        (o) =>
+          o.owner !== owner &&
+          r.x0 < o.x1 + 3 &&
+          r.x1 > o.x0 - 3 &&
+          r.y0 < o.y1 + 3 &&
+          r.y1 > o.y0 - 3,
+      );
 
     for (const label of this.labels) {
       if (label.kind !== "group") continue;
       const ppu = this.#ppuAt(label.anchor, height);
-      const s = ppu > 0 ? clamp(label.target / (label.h * ppu), 0.6, Math.max(0.6, label.cap)) : 1;
+      const s =
+        ppu > 0
+          ? clamp(label.target / (label.h * ppu), 0.6, Math.max(0.6, label.cap))
+          : 1;
       label.sprite.scale.set(label.w * s, label.h * s, 1);
       label.sprite.position.copy(label.anchor);
       label.sprite.visible = ppu > 0;
-      if (ppu > 0) placed.push(screenRect(label.anchor, ppu, label.w * s, label.h * s, null));
+      if (ppu > 0)
+        placed.push(
+          screenRect(label.anchor, ppu, label.w * s, label.h * s, null),
+        );
     }
     // shapes are obstacles for minor labels only: the plan's own courses (scheduled, passed, critical,
     // pinned, related to the focus) are allowed to sit over a neighbouring shape rather than disappear
     const shapeRects = [];
     for (const [id, group] of this.nodeGroups) {
       const ppu = this.#ppuAt(group.position, height);
-      if (ppu > 0) shapeRects.push(screenRect(group.position, ppu, NODE_RADIUS * 2.3, NODE_RADIUS * 2.3, id));
+      if (ppu > 0)
+        shapeRects.push(
+          screenRect(
+            group.position,
+            ppu,
+            NODE_RADIUS * 2.3,
+            NODE_RADIUS * 2.3,
+            id,
+          ),
+        );
     }
 
     const candidates = [];
     for (const label of this.labels) {
       if (label.kind !== "name") continue;
       const group = this.nodeGroups.get(label.courseId);
-      if (!group) { label.sprite.visible = false; continue; }
+      if (!group) {
+        label.sprite.visible = false;
+        continue;
+      }
       const ppu = this.#ppuAt(group.position, height);
       const cap = Math.min(NAME_MAX_BOOST, (LABEL_CELL_FACTOR * 310) / label.w);
-      const s = ppu > 0 ? clamp(NAME_TARGET_PX / (NAME_FONT * ppu), 1, Math.max(1, cap)) : 1;
+      const s =
+        ppu > 0
+          ? clamp(NAME_TARGET_PX / (NAME_FONT * ppu), 1, Math.max(1, cap))
+          : 1;
       const w = label.w * s;
       const h = label.h * s;
       label.sprite.scale.set(w, h, 1);
@@ -1231,20 +1620,36 @@ export class ThreeGraphRenderer {
       const readable = ppu > 0 && NAME_FONT * ppu * s >= NAME_MIN_PX;
       let rank = label.rank;
       if (this.related.size && this.related.has(label.courseId)) rank += 100;
-      if (label.courseId === this.hover || label.courseId === this.selected) rank += 100;
+      if (label.courseId === this.hover || label.courseId === this.selected)
+        rank += 100;
       const world = group.position.clone();
       world.y += label.sprite.position.y * group.scale.y;
       candidates.push({ label, ppu, w, h, rank, world, readable });
     }
     candidates.sort((a, b) => b.rank - a.rank);
     for (const c of candidates) {
-      if (!c.readable) { c.label.sprite.visible = false; continue; }
+      if (!c.readable) {
+        c.label.sprite.visible = false;
+        continue;
+      }
       const rect = screenRect(c.world, c.ppu, c.w, c.h, c.label.courseId);
-      const onScreen = rect.x1 > 0 && rect.x0 < width && rect.y1 > 0 && rect.y0 < height;
+      const onScreen =
+        rect.x1 > 0 && rect.x0 < width && rect.y1 > 0 && rect.y0 < height;
       const minor = c.rank < 30;
-      const blockedByShape = minor && shapeRects.some((o) => o.owner !== c.label.courseId
-        && rect.x0 < o.x1 && rect.x1 > o.x0 && rect.y0 < o.y1 && rect.y1 > o.y0);
-      if (!onScreen || blockedByShape || hits(rect, c.label.courseId)) { c.label.sprite.visible = false; continue; }
+      const blockedByShape =
+        minor &&
+        shapeRects.some(
+          (o) =>
+            o.owner !== c.label.courseId &&
+            rect.x0 < o.x1 &&
+            rect.x1 > o.x0 &&
+            rect.y0 < o.y1 &&
+            rect.y1 > o.y0,
+        );
+      if (!onScreen || blockedByShape || hits(rect, c.label.courseId)) {
+        c.label.sprite.visible = false;
+        continue;
+      }
       c.label.sprite.visible = true;
       placed.push(rect);
     }
