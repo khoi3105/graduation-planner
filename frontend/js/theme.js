@@ -25,13 +25,13 @@ export const cssHref = (name) => `/themes/${CSS_THEMES.includes(name) ? name : D
 const PALETTES = Object.freeze({
   bauhaus: {
     groups: ["#1a4fd6", "#d92b2b", "#f0a800", "#111111", "#6b6b69", "#0f2f80", "#8c1c1c", "#8a6d00"],
-    status: { passed: "#1a4fd6", scheduled: "#f0a800", unselected: "#111111", unavailable: "#6b6b69", critical: "#d92b2b" },
+    status: { passed: "#1a4fd6", failed: "#d92b2b", scheduled: "#f0a800", unselected: "#111111", unavailable: "#6b6b69", critical: "#d92b2b" },
     fitPadding: 80,
     fitLabel: "FIT",
   },
   regular: {
     groups: ["#3157d5", "#20a86b", "#f0a43a", "#d54a7a", "#8a56d6", "#2aa1b8", "#7a8a2e", "#c4572b"],
-    status: { passed: "#20a86b", scheduled: "#3157d5", unselected: "#8fa3e8", unavailable: "#abb5ca", critical: "#f0a43a" },
+    status: { passed: "#20a86b", failed: "#d92b2b", scheduled: "#3157d5", unselected: "#8fa3e8", unavailable: "#abb5ca", critical: "#f0a43a" },
     fitPadding: 40,
     fitLabel: "⛲",
   },

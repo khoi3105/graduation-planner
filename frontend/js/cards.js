@@ -92,28 +92,32 @@ export function createCard(
     isFailedAttempt = false,
   } = {},
 ) {
-  const status = isFailedAttempt ? "failed" : statusOf(course);
-  const pinnable = !isFailedAttempt && showPin && status !== "passed" && status !== "unavailable";
-  const excludable = !isFailedAttempt && showExclude && status !== "passed";
+  const baseStatus = isFailedAttempt ? "failed" : statusOf(course);
+  // A failed course that has a retake term is drawn as its retake (scheduled etc.), not red.
+  // Red is only for the failed attempt itself.
+  const isRetake = !isFailedAttempt && baseStatus === "failed" && Boolean(course.term);
+  const status = isRetake
+    ? (course.status && course.status !== "failed" ? course.status : "scheduled")
+    : baseStatus;
+  const pinnable = !isFailedAttempt && showPin &&
+    baseStatus !== "passed" && baseStatus !== "failed" && baseStatus !== "unavailable";
+  const excludable = !isFailedAttempt && showExclude &&
+    baseStatus !== "passed" && baseStatus !== "failed";
   const reasons = isFailedAttempt
     ? [`Failed in term ${course.failed_term}${course.term ? ` · Retake in term ${course.term}` : ""}.`]
     : formatReasons(course.reasons);
   const tooltip = reasons.join("\n");
   const offered = (course.offered_terms || []).join(",");
   // One marker per card, as in the graph: critical overrides the status until passed.
-  const marker = isFailedAttempt ? "failed" : (course.critical && status !== "passed" ? "critical" : status);
+  const marker = status === "failed" ? "failed" : (course.critical && status !== "passed" ? "critical" : status);
   const actions = [
     ...(excludable ? [createExcludeButton(course, term, excluded)] : []),
     ...(pinnable ? [createPinButton(course, term, pinned)] : []),
   ];
-  const failedBadge = isFailedAttempt
-    ? el("span", { class: "failed-badge", text: "Failed" })
-    : course.failed
-      ? el("span", {
-          class: "failed-badge",
-          text: course.failed_term ? `Retake (T${course.failed_term})` : "Retake",
-        })
-      : null;
+  const failedCritical = status === "failed" && Boolean(course.critical);
+  const failedLabel = status === "failed"
+    ? el("span", { class: "failed-label", text: failedCritical ? "Failed · Critical" : "Failed" })
+    : null;
   return el(
     "article",
     {
@@ -122,6 +126,7 @@ export function createCard(
         status,
         !isFailedAttempt && course.critical && "critical",
         !isFailedAttempt && course.failed && "retake",
+        failedCritical && "critical-failed",
         pinned && "pinned",
         course.guessed && "guessed",
         course.settled && "settled",
@@ -132,6 +137,7 @@ export function createCard(
       attrs: tooltip ? { title: tooltip } : {},
     },
     [
+      ...(failedLabel ? [failedLabel] : []),
       ...(actions.length
         ? [el("div", { class: "card-actions" }, actions)]
         : []),
@@ -142,7 +148,6 @@ export function createCard(
       el("span", { class: "code", text: course.id }),
       el("h3", { text: course.name }),
       el("div", { class: "course-meta" }, [
-        ...(failedBadge ? [failedBadge] : []),
         el("strong", { text: `${course.credits} TC` }),
       ]),
       el(
@@ -169,9 +174,10 @@ export function renderCategoryView(
     // In category view, pinning and excluding is enabled for all unpassed courses!
     grid.append(
       ...items.map((course) => {
-        const isPinned = course.id in pins;
+        const fixed = statusOf(course) === "failed";
+        const isPinned = !fixed && course.id in pins;
         const term = isPinned ? pins[course.id] : course.term || null;
-        const isExcluded = excludeSet.has(course.id);
+        const isExcluded = !fixed && excludeSet.has(course.id);
         return createCard(course, {
           pinned: isPinned,
           term,
@@ -232,8 +238,9 @@ export function renderTermView(
     new Set(grids.keys()),
     { includeUnselected },
   )) {
-    const isPinned = !isFailedAttempt && pins[course.id] === term;
-    const isExcluded = !isFailedAttempt && excludeSet.has(`${course.id}:${term}`);
+    const fixed = statusOf(course) === "failed";
+    const isPinned = !isFailedAttempt && !fixed && pins[course.id] === term;
+    const isExcluded = !isFailedAttempt && !fixed && excludeSet.has(`${course.id}:${term}`);
     // In term view, ONLY show pin badge if this course is currently pinned by user
     grids.get(term).append(
       createCard(course, {

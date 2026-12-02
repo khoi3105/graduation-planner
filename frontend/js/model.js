@@ -5,9 +5,11 @@ import { palette } from "./theme.js";
 export const hasTerm = (course) => Boolean(course.term);
 export const groupOf = (course) => course.group_id || "Other";
 
-/** "passed" | "scheduled" | "unselected" | "unavailable" (decided by the backend). */
+/** "passed" | "failed" | "scheduled" | "unselected" | "unavailable". */
 export function statusOf(course) {
-  return course.status ?? (course.passed ? "passed" : hasTerm(course) ? "scheduled" : "unavailable");
+  if (course.passed) return "passed";
+  if (course.failed) return "failed";
+  return course.status ?? (hasTerm(course) ? "scheduled" : "unavailable");
 }
 
 export const statusColorOf = (course) => palette().status[statusOf(course)];

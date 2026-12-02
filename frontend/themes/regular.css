@@ -6,6 +6,7 @@
     --blue: #3157d5;
     --green: #20a86b;
     --orange: #f0a43a;
+    --red: #d92b2b;
     --grey: #abb5ca;
     --pale-blue: #8fa3e8;
     --shadow-sm: 0 8px 20px rgba(31, 44, 84, 0.1);
@@ -358,6 +359,42 @@ body[data-phase="graph"] .pill-btn {
 }
 .course-card.critical {
     border-bottom: 7px solid var(--orange);
+}
+.course-card.failed {
+    background: var(--red);
+    border: 1px solid var(--red);
+    color: #fff;
+}
+.course-card.failed:hover {
+    border-color: var(--red);
+    box-shadow: 0 22px 44px rgba(217, 43, 43, 0.2);
+}
+.course-card.failed .code,
+.course-card.failed h3,
+.course-card.failed .course-meta,
+.course-card.failed .course-meta strong,
+.course-card.failed .course-reasons {
+    color: #fff;
+}
+.course-card.failed .card-status.failed {
+    background: #fff;
+}
+.course-card.failed.critical-failed {
+    border-bottom: 7px solid var(--orange);
+}
+.failed-label {
+    position: absolute;
+    left: 16px;
+    bottom: 14px;
+    padding: 2px 5px;
+    background: #fff;
+    color: var(--red);
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.2;
+    text-transform: uppercase;
+    white-space: nowrap;
 }
 
 .course-card .code {
@@ -809,6 +846,9 @@ body[data-phase="graph"] .pill-btn {
 }
 .status-swatch.passed {
     background: var(--green);
+}
+.status-swatch.failed {
+    background: var(--red);
 }
 .status-swatch.scheduled {
     background: var(--blue);
