@@ -1,0 +1,46 @@
+
+/* ---- graph: pin / exclude bar for the focused course ---------------------------------------- */
+
+#graphActions {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 5;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: calc(100% - 200px);
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+#graphActions[hidden] { display: none; }
+#graphActions.pending { opacity: .6; pointer-events: none; }
+.graph-actions-info { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.graph-actions-info strong { font-size: 14px; letter-spacing: .5px; }
+.graph-actions-info span { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.graph-act {
+  padding: 6px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.graph-act:hover { background: var(--ink); color: #fff; }
+.graph-act[data-graph-act="pin"].active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.graph-act[data-graph-act="exclude"].active { background: var(--red); border-color: var(--red); color: #fff; }
+/* the term picker opens upwards from the bar */
+#graphActions .term-picker-popover { top: auto; right: 0; bottom: calc(100% + 8px); }
+
+@media (max-width: 700px) {
+  #graphActions { left: 16px; right: 84px; bottom: 76px; max-width: none; transform: none; }
+}

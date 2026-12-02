@@ -1,72 +1,149 @@
 <!doctype html>
 <html lang="vi">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CP-SAT Course Planner</title>
-  <link rel="icon" type="image/jpeg" href="/assets/huy.jpg">
-  <script>
-    // Pick the saved theme before first paint: no flash of the wrong look. Keep in sync with js/theme.js.
-    (function () {
-      var t = null;
-      try { t = localStorage.getItem("ctplanner.theme"); } catch (e) {}
-      t = t === "regular" ? "regular" : "bauhaus";
-      document.documentElement.setAttribute("data-theme", t);
-      document.write('<link id="themeCss" rel="stylesheet" href="/themes/' + t + '.css">');
-    })();
-  </script>
-  <link rel="stylesheet" href="/themes/solving.css">
-  <noscript><link rel="stylesheet" href="/themes/bauhaus.css"></noscript>
-</head>
-<body data-phase="categories">
-  <div id="solveStrip" class="solve-strip" hidden></div>
-  <div class="toggle-bar">
-    <label class="toggle" for="hideUnselected" title="Hide courses the solver left out of the plan (they can still be pinned into a term)">
-      <input type="checkbox" id="hideUnselected" autocomplete="off" checked>
-      <span class="switch" aria-hidden="true"></span>
-      <span>Hide not selected</span>
-    </label>
-    <label class="toggle" for="showReasons" title="Replace the credits box with why each course is placed where it is">
-      <input type="checkbox" id="showReasons" autocomplete="off">
-      <span class="switch" aria-hidden="true"></span>
-      <span>Show reasoning</span>
-    </label>
-  </div>
-  <main>
-    <div class="canvas-heading">
-      <span id="courseCount">0 courses</span>
-      <span class="heading-right">
-        <button type="button" id="importBtn" class="pill-btn">Import scores</button>
-        <button type="button" id="viewBtn" class="pill-btn">By term</button>
-        <button type="button" id="graphBtn" class="pill-btn">
-          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4.2 4.6 11.3 7.4M4.2 11.4l7.1-2.8"/><circle cx="3.2" cy="4" r="1.9" fill="currentColor" stroke="none"/><circle cx="3.2" cy="12" r="1.9" fill="currentColor" stroke="none"/><circle cx="12.8" cy="8" r="1.9" fill="currentColor" stroke="none"/></svg>
-          Prerequisite graph
-        </button>
-      </span>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CP-SAT Course Planner</title>
+    <link rel="icon" type="image/jpeg" href="/assets/huy.jpg" />
+    <script>
+      // Pick the saved theme before first paint: no flash of the wrong look. Keep in sync with js/theme.js.
+      (function () {
+        var t = null;
+        try {
+          t = localStorage.getItem("ctplanner.theme");
+        } catch (e) {}
+        t = t === "regular" ? "regular" : "bauhaus";
+        document.documentElement.setAttribute("data-theme", t);
+        document.write(
+          '<link id="themeCss" rel="stylesheet" href="/themes/' + t + '.css">',
+        );
+      })();
+    </script>
+    <link rel="modulepreload" href="/vendor/three/three.module.js" />
+    <link rel="modulepreload" href="/js/graph/three-renderer.js" />
+    <link rel="modulepreload" href="/js/graph/layout.js" />
+    <link rel="modulepreload" href="/js/graph/gpu.js" />
+    <link rel="modulepreload" href="/vendor/three/three.core.js" />
+    <noscript><link rel="stylesheet" href="/themes/bauhaus.css" /></noscript>
+  </head>
+  <body data-phase="categories">
+    <div id="solveStrip" class="solve-strip" hidden></div>
+    <div class="toggle-bar">
+      <label
+        class="toggle"
+        for="hideUnselected"
+        title="Hide courses the solver left out of the plan (they can still be pinned into a term)"
+      >
+        <input type="checkbox" id="hideUnselected" autocomplete="off" checked />
+        <span class="switch" aria-hidden="true"></span>
+        <span>Hide not selected</span>
+      </label>
+      <label
+        class="toggle"
+        for="showReasons"
+        title="Replace the credits box with why each course is placed where it is"
+      >
+        <input type="checkbox" id="showReasons" autocomplete="off" />
+        <span class="switch" aria-hidden="true"></span>
+        <span>Show reasoning</span>
+      </label>
     </div>
-    <div id="statusBanner" class="status-banner" role="alert" hidden></div>
-    <div class="trays-wrapper">
-      <div id="pinTray" class="pin-tray" role="group" aria-label="Pinned courses" hidden></div>
-      <div id="excludeTray" class="pin-tray exclude-tray" role="group" aria-label="Excluded courses" hidden></div>
-    </div>
-    <div class="course-canvas" id="courseCanvas">
-      <div id="categoryGroups"></div>
-      <div id="termGroups"></div>
-      <div id="graphGroups" role="region" aria-label="Prerequisite graph"></div>
-    </div>
-    <aside class="course-status-guide" aria-label="Course status color guide">
-      <strong>Course status</strong>
-      <span><i class="status-swatch passed"></i>Passed</span>
-      <span><i class="status-swatch scheduled"></i>Scheduled</span>
-      <span><i class="status-swatch unselected"></i>Not selected</span>
-      <span title="No offering in the plan, or only in terms already over"><i class="status-swatch unavailable"></i>Unavailable</span>
-      <span><i class="status-swatch critical"></i>Critical path</span>
-    </aside>
-    <aside id="paramPanel" class="param-panel" aria-label="Solver parameters"></aside>
-  </main>
-  <div id="importModal" class="import-modal" hidden></div>
+    <main>
+      <div class="canvas-heading">
+        <span id="courseCount">0 courses</span>
+        <span class="heading-right">
+          <button type="button" id="importBtn" class="pill-btn">
+            Import scores
+          </button>
+          <button type="button" id="viewBtn" class="pill-btn">By term</button>
+          <button type="button" id="graphBtn" class="pill-btn">
+            <svg
+              viewBox="0 0 16 16"
+              width="15"
+              height="15"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <path d="M4.2 4.6 11.3 7.4M4.2 11.4l7.1-2.8" />
+              <circle
+                cx="3.2"
+                cy="4"
+                r="1.9"
+                fill="currentColor"
+                stroke="none"
+              />
+              <circle
+                cx="3.2"
+                cy="12"
+                r="1.9"
+                fill="currentColor"
+                stroke="none"
+              />
+              <circle
+                cx="12.8"
+                cy="8"
+                r="1.9"
+                fill="currentColor"
+                stroke="none"
+              />
+            </svg>
+            Prerequisite graph
+          </button>
+        </span>
+      </div>
+      <div id="statusBanner" class="status-banner" role="alert" hidden></div>
+      <div class="trays-wrapper">
+        <div
+          id="pinTray"
+          class="pin-tray"
+          role="group"
+          aria-label="Pinned courses"
+          hidden
+        ></div>
+        <div
+          id="excludeTray"
+          class="pin-tray exclude-tray"
+          role="group"
+          aria-label="Excluded courses"
+          hidden
+        ></div>
+      </div>
+      <div class="course-canvas" id="courseCanvas">
+        <div id="categoryGroups"></div>
+        <div id="termGroups"></div>
+        <div
+          id="graphGroups"
+          role="region"
+          aria-label="Prerequisite graph"
+        ></div>
+      </div>
+      <aside class="course-status-guide" aria-label="Course status color guide">
+        <strong>Course status</strong>
+        <span><i class="status-swatch passed"></i>Passed</span>
+        <span><i class="status-swatch scheduled"></i>Scheduled</span>
+        <span><i class="status-swatch unselected"></i>Not selected</span>
+        <span title="No offering in the plan, or only in terms already over"
+          ><i class="status-swatch unavailable"></i>Unavailable</span
+        >
+        <span><i class="status-swatch critical"></i>Critical path</span>
+      </aside>
+      <aside
+        id="paramPanel"
+        class="param-panel"
+        aria-label="Solver parameters"
+      ></aside>
+    </main>
+    <div id="importModal" class="import-modal" hidden></div>
 
-  <script src="/vendor/cytoscape.min.js"></script>
-  <script type="module" src="/js/main.js"></script>
-</body>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three/three.module.js"
+        }
+      }
+    </script>
+    <script type="module" src="/js/main.js"></script>
+  </body>
 </html>
