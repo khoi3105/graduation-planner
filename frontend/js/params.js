@@ -52,6 +52,8 @@ const CASE_OPTIONS = [
   { value: "1", label: "Test Case 1 (Hoàn thành Năm 1: 10 môn - 39 TC)", cohort: 2025 },
   { value: "2", label: "Test Case 2 (Hoàn thành 4 Kỳ: 16 môn - 58 TC)", cohort: 2025 },
   { value: "3", label: "Test Case 3 (Sinh viên mới: 0 môn)", cohort: 2026 },
+  { value: "4", label: "Test Case 4 (Rớt CSC10012 Kỳ 1 & CSC10004 Kỳ 2)", cohort: 2025 },
+  { value: "5", label: "Test Case 5 (Rớt hết 4 môn Kỳ 1: 0 TC đạt)", cohort: 2026 },
 ];
 
 const COHORT_OPTIONS = [
@@ -230,6 +232,14 @@ export function initParamPanel(container, { onApply }) {
     };
   };
 
+  const clearStudiedUrlParams = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("completed");
+    url.searchParams.delete("passed");
+    url.searchParams.delete("failed");
+    history.replaceState(null, "", url);
+  };
+
   let caseOptions = [...CASE_OPTIONS];
   const caseField = createSelect("Test Case", caseOptions, values.case, (val) => {
     values.case = val;
@@ -237,10 +247,7 @@ export function initParamPanel(container, { onApply }) {
     if (matched?.cohort != null) {
       values.cohort = String(matched.cohort);
     }
-    const url = new URL(window.location.href);
-    url.searchParams.delete("completed");
-    url.searchParams.delete("passed");
-    history.replaceState(null, "", url);
+    clearStudiedUrlParams();
     syncInputs();
     commit();
   }, { fullWidth: true });
@@ -321,10 +328,7 @@ export function initParamPanel(container, { onApply }) {
       values.case = partial.case;
       const matched = caseOptions.find((c) => c.value === partial.case);
       if (matched?.cohort != null) values.cohort = String(matched.cohort);
-      const url = new URL(window.location.href);
-      url.searchParams.delete("completed");
-      url.searchParams.delete("passed");
-      history.replaceState(null, "", url);
+      clearStudiedUrlParams();
     }
     if (partial.cohort != null) values.cohort = String(partial.cohort);
     if (partial.major != null) values.major = partial.major;

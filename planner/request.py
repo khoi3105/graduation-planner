@@ -60,6 +60,7 @@ class PlanRequest:
     term_excluded: tuple[tuple[str, int], ...] = ()
     included: tuple[str, ...] = ()
     completed: tuple[tuple[str, int], ...] = ()
+    failed: tuple[tuple[str, int], ...] = ()
 
     @classmethod
     def from_query(cls, query: Query) -> "PlanRequest":
@@ -73,6 +74,8 @@ class PlanRequest:
         inc = [c for c in parse_course_list(raw_include) if ":" not in c and "=" not in c]
         raw_completed = list(query.get("completed", query.get("passed", [])))
         completed = parse_completed_courses(raw_completed)
+        raw_failed = list(query.get("failed", []))
+        failed = parse_completed_courses(raw_failed)
 
         return cls(
             case=_first(query, "case") or "2",
@@ -97,6 +100,7 @@ class PlanRequest:
             term_excluded=tuple(sorted(t_ex_list)),
             included=tuple(sorted(inc)),
             completed=completed,
+            failed=failed,
         )
 
     @property
@@ -121,6 +125,10 @@ class PlanRequest:
     @property
     def completed_courses(self) -> dict[str, int]:
         return dict(self.completed)
+
+    @property
+    def failed_courses(self) -> dict[str, int]:
+        return dict(self.failed)
 
 
 def resolve_horizon(request: PlanRequest) -> Horizon:
