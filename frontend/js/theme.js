@@ -21,7 +21,7 @@ const CSS_THEMES = ["bauhaus", "regular"];
 
 export const cssHref = (name) => `/themes/${CSS_THEMES.includes(name) ? name : DEFAULT_THEME}.css`;
 
-/** Per-theme colours and graph tuning. Cytoscape cannot read CSS variables, so they live here. */
+/** Per-theme colours and graph tuning shared with the Three.js renderer. */
 const PALETTES = Object.freeze({
   bauhaus: {
     groups: ["#1a4fd6", "#d92b2b", "#f0a800", "#111111", "#6b6b69", "#0f2f80", "#8c1c1c", "#8a6d00"],

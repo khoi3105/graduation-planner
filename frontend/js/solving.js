@@ -4,15 +4,15 @@
 import { REDUCED_MOTION } from "./config.js";
 import { el } from "./dom.js";
 
+// Solves take about 3s, so three phases (about a second each) read calmly; five would flicker.
 const PHASES = [
-  "Reading prerequisites",
-  "Checking which terms each course is offered",
+  "Reading prerequisites and offered terms",
   "Balancing credit load across terms",
-  "Looking for a shorter path to graduation",
   "Verifying the plan",
 ];
 const SHOW_AFTER_MS = 150; // a cache hit should never flash the strip
-const FACT_EVERY_MS = 2600;
+const FACT_EVERY_MS = 3500; // a normal solve shows one fact; only slow ones rotate
+const LINGER_MS = 10000; // a result note drains from full to empty over this long, then goes
 
 /** Short, true observations about the plan on screen. */
 export function factsFrom(data) {
@@ -54,11 +54,27 @@ export function createSolveStatus(strip) {
 
   let timers = [];
   let session = 0;
+  let lingering = false; // a result note is showing and can be dismissed by a click
 
   const clear = () => { timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); timers = []; };
 
+  function hide() {
+    clear();
+    lingering = false;
+    strip.classList.remove("lingering");
+    strip.removeAttribute("title");
+    strip.hidden = true;
+    bar.style.transition = "";
+  }
+
+  strip.addEventListener("click", () => { if (lingering) hide(); });
+
   function start({ expectedMs = null, facts = [], label = "Solving" } = {}) {
     clear();
+    lingering = false;
+    strip.classList.remove("lingering");
+    strip.removeAttribute("title");
+    bar.style.transition = ""; // back to the stylesheet's quick fill
     const id = ++session;
     const t0 = performance.now();
     const expected = Math.max(expectedMs ?? 3000, 800);
@@ -95,10 +111,24 @@ export function createSolveStatus(strip) {
     clear();
     document.body.classList.remove("solving");
     if (strip.hidden) return;
+    bar.style.transition = "";
     bar.style.transform = "scaleX(1)";
     phase.textContent = note || "Done";
     clock.textContent = "";
-    timers.push(setTimeout(() => { strip.hidden = true; }, note ? 1800 : 350));
+    if (!note) {
+      timers.push(setTimeout(hide, 350));
+      return;
+    }
+    // A note stays for LINGER_MS with the bar draining from full to empty, or until it is clicked.
+    lingering = true;
+    strip.classList.add("lingering");
+    strip.title = "Click to dismiss";
+    void bar.offsetWidth; // commit the full bar before animating it down
+    if (!REDUCED_MOTION) {
+      bar.style.transition = `transform ${LINGER_MS}ms linear`;
+      bar.style.transform = "scaleX(0)";
+    }
+    timers.push(setTimeout(hide, LINGER_MS));
   }
 
   return { start, finish };
