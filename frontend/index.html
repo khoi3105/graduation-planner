@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>CP-SAT Course Planner</title>
     <link rel="icon" type="image/jpeg" href="/assets/huy.jpg" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three/three.module.js"
+        }
+      }
+    </script>
     <script>
       // Pick the saved theme before first paint: no flash of the wrong look. Keep in sync with js/theme.js.
       (function () {
@@ -135,13 +142,6 @@
     </main>
     <div id="importModal" class="import-modal" hidden></div>
 
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "/vendor/three/three.module.js"
-        }
-      }
-    </script>
     <script type="module" src="/js/main.js"></script>
   </body>
 </html>
