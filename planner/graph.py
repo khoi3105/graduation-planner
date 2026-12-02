@@ -18,8 +18,9 @@ class CourseGraph:
     Cycles are not an error here: back edges are ignored and reported in `cycle_edges`.
     """
 
-    def __init__(self, courses: Iterable, completed: Iterable[str]):
+    def __init__(self, courses: Iterable, completed: Iterable[str], failed: Iterable[str] = ()):
         self.completed = frozenset(completed)
+        self.failed = frozenset(failed) - self.completed
         unique = {course.id: course for course in courses}
         self.prerequisites: dict[str, tuple[str, ...]] = {
             cid: tuple(dict.fromkeys(p for p in course.prerequisites if p in unique))
@@ -61,6 +62,8 @@ class CourseGraph:
         visiting.add(cid)
         deepest = 0
         for prereq in self.prerequisites[cid]:
+            if prereq in self.completed or prereq in self.failed:
+                continue
             if prereq in visiting:
                 self.cycle_edges.add((prereq, cid))
                 continue
@@ -70,6 +73,9 @@ class CourseGraph:
         return deepest + 1
 
     def _tail_of(self, cid: str, visiting: set[str]) -> int:
+        if cid in self.failed:
+            self._tail[cid] = 1
+            return 1
         if cid in self._tail:
             return self._tail[cid]
         visiting.add(cid)

@@ -79,10 +79,7 @@ def list_test_cases() -> list[Dict[str, Any]]:
     return cases
 
 
-def get_test_case(case_num: str = "2") -> Tuple[Dict[str, int], str, int]:
-    """
-    Trả về bộ dữ liệu (completed_courses, case_name, default_cohort) đọc trực tiếp từ file JSON.
-    """
+def _load_case_meta_and_data(case_num: str = "2") -> Tuple[Dict[str, Any], Dict[str, Any]]:
     case_key = str(case_num)
     meta = TEST_CASES.get(case_key)
     if meta is None:
@@ -92,9 +89,23 @@ def get_test_case(case_num: str = "2") -> Tuple[Dict[str, int], str, int]:
                 break
     if meta is None:
         meta = TEST_CASES["2"]
-    filename = meta["file"]
-    data = load_case_file(filename)
+    return meta, load_case_file(meta["file"])
+
+
+def get_test_case(case_num: str = "2") -> Tuple[Dict[str, int], str, int]:
+    """
+    Trả về bộ dữ liệu (completed_courses, case_name, default_cohort) đọc trực tiếp từ file JSON.
+    """
+    meta, data = _load_case_meta_and_data(case_num)
     completed = data.get("completed_courses", {})
     name = data.get("name", meta["name"])
     cohort = data.get("cohort", meta.get("default_cohort", meta.get("cohort", DEFAULT_COHORT)))
     return completed, name, cohort
+
+
+def get_test_case_failed(case_num: str = "2") -> Dict[str, int]:
+    """
+    Trả về danh sách môn rớt mặc định (failed_courses) trong file JSON test case nếu có.
+    """
+    _, data = _load_case_meta_and_data(case_num)
+    return data.get("failed_courses", {}) or {}

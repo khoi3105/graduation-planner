@@ -70,7 +70,7 @@ const paramPanel = initParamPanel(ui.paramPanel, {
 
 function hasImportedCourses() {
   const params = new URLSearchParams(window.location.search);
-  return params.has("completed") || params.has("passed");
+  return params.has("completed") || params.has("passed") || params.has("failed");
 }
 
 function formatCompletedParam(completedMap) {
@@ -80,11 +80,14 @@ function formatCompletedParam(completedMap) {
     .join(",");
 }
 
-async function applyCompletedImport({ completedMap, cohort }) {
+async function applyCompletedImport({ completedMap, failedMap = {}, cohort }) {
   const url = new URL(window.location.href);
   const encoded = formatCompletedParam(completedMap);
   if (encoded) url.searchParams.set("completed", encoded);
   else url.searchParams.delete("completed");
+  const encodedFailed = formatCompletedParam(failedMap);
+  if (encodedFailed) url.searchParams.set("failed", encodedFailed);
+  else url.searchParams.delete("failed");
   url.searchParams.delete("passed");
   if (cohort != null) url.searchParams.set("cohort", String(cohort));
   history.replaceState(null, "", url);
@@ -94,6 +97,7 @@ async function applyCompletedImport({ completedMap, cohort }) {
 async function clearCompletedImport() {
   const url = new URL(window.location.href);
   url.searchParams.delete("completed");
+  url.searchParams.delete("failed");
   url.searchParams.delete("passed");
   history.replaceState(null, "", url);
   await applyPreferences({ subject: "clear imported scores" });
@@ -337,13 +341,18 @@ async function init() {
     state.data = await fetchPlan();
     if (hashRows && Array.isArray(hashRows)) {
       const result = parseStudiedData(hashRows, state.data?.courses || []);
-      if (result.matchedCount > 0) {
+      if (result.matchedCount > 0 || result.failedCount > 0) {
         const url = new URL(window.location.href);
-        url.searchParams.set("completed", formatCompletedParam(result.completedMap));
+        const encoded = formatCompletedParam(result.completedMap);
+        if (encoded) url.searchParams.set("completed", encoded);
+        else url.searchParams.delete("completed");
+        const encodedFailed = formatCompletedParam(result.failedMap || {});
+        if (encodedFailed) url.searchParams.set("failed", encodedFailed);
+        else url.searchParams.delete("failed");
         url.searchParams.delete("passed");
         history.replaceState(null, "", url);
         state.data = await fetchPlan(url.search);
-        const extra = result.skippedFailed ? ` (${result.skippedFailed} non-passing skipped)` : "";
+        const extra = result.failedCount ? ` (${result.failedCount} failed — retake enabled)` : "";
         importer.setStatus(`Imported ${result.matchedCount} passed courses from portal${extra}.`, "success");
       }
     }
