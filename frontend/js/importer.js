@@ -300,7 +300,7 @@ export function parseStudiedData(input, coursesCatalog = [], { fileName = "" } =
  * Build a 1-click bookmarklet using dtrung98/GPABookmarklet's ASP.NET PostBack principle:
  * fetches SinhVien.aspx?pid=211, submits '--Tất cả--', parses #tbDiemThiGK, and opens the planner.
  */
-export function buildBookmarkletHref(appOrigin = window.location.origin) {
+export function buildBookmarkletHref(appOrigin = window.location.origin, appPath = "/") {
   const code = `(async()=>{
 if(!/(?:new-)?portal\\d*\\.hcmus\\.edu\\.vn$/i.test(location.hostname)){
 alert("Please open new-portal3.hcmus.edu.vn and log in first.");return;
@@ -331,7 +331,7 @@ if(td.length<6)return null;
 return{s:td[0].textContent.trim(),c:td[1].textContent.trim(),g:td[5].textContent.trim(),n:td[6]?td[6].textContent.trim():""};
 }).filter(Boolean);
 if(!rows.length){alert("No scores table found. Please navigate to Tra cứu Kết quả học tập.");return;}
-window.open(${JSON.stringify(appOrigin)}+"/\\x23imported="+encodeURIComponent(JSON.stringify(rows)),"_blank");
+window.open(${JSON.stringify(appOrigin + appPath)}+"\\x23imported="+encodeURIComponent(JSON.stringify(rows)),"_blank");
 })().catch(e=>alert("Import error: "+e.message));`;
   return "javascript:" + code.replace(/\n+/g, "");
 }
