@@ -99,10 +99,12 @@ export function createCard(
   const status = isRetake
     ? (course.status && course.status !== "failed" ? course.status : "scheduled")
     : baseStatus;
+  // Retakes are treated like any other not-yet-passed course: they can be pinned and excluded.
   const pinnable = !isFailedAttempt && showPin &&
-    baseStatus !== "passed" && baseStatus !== "failed" && baseStatus !== "unavailable";
+    baseStatus !== "passed" && (baseStatus !== "failed" || isRetake) && baseStatus !== "unavailable";
+  // Retakes (failed before, scheduled again) can be excluded; the past failed attempt and passed courses cannot.
   const excludable = !isFailedAttempt && showExclude &&
-    baseStatus !== "passed" && baseStatus !== "failed";
+    baseStatus !== "passed" && (baseStatus !== "failed" || isRetake);
   const reasons = isFailedAttempt
     ? [`Failed in term ${course.failed_term}${course.term ? ` · Retake in term ${course.term}` : ""}.`]
     : formatReasons(course.reasons);
@@ -175,9 +177,9 @@ export function renderCategoryView(
     grid.append(
       ...items.map((course) => {
         const fixed = statusOf(course) === "failed";
-        const isPinned = !fixed && course.id in pins;
+        const isPinned = (!fixed || Boolean(course.term)) && course.id in pins;
         const term = isPinned ? pins[course.id] : course.term || null;
-        const isExcluded = !fixed && excludeSet.has(course.id);
+        const isExcluded = (!fixed || Boolean(course.term)) && excludeSet.has(course.id);
         return createCard(course, {
           pinned: isPinned,
           term,
@@ -239,8 +241,9 @@ export function renderTermView(
     { includeUnselected },
   )) {
     const fixed = statusOf(course) === "failed";
-    const isPinned = !isFailedAttempt && !fixed && pins[course.id] === term;
-    const isExcluded = !isFailedAttempt && !fixed && excludeSet.has(`${course.id}:${term}`);
+    const isPinned = !isFailedAttempt && (!fixed || Boolean(course.term)) && pins[course.id] === term;
+    const isExcluded = !isFailedAttempt && (!fixed || Boolean(course.term)) &&
+      excludeSet.has(`${course.id}:${term}`);
     // In term view, ONLY show pin badge if this course is currently pinned by user
     grids.get(term).append(
       createCard(course, {
