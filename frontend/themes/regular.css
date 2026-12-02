@@ -384,8 +384,8 @@ body[data-phase="graph"] .pill-btn {
 }
 .failed-label {
     position: absolute;
-    left: 16px;
-    bottom: 14px;
+    right: 20px;
+    bottom: 16px;
     padding: 2px 5px;
     background: #fff;
     color: var(--red);
