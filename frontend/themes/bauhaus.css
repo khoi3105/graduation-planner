@@ -11,11 +11,15 @@
     --muted: #2e2e2c;
     --line: #111111;
     --grid-line: rgba(17, 17, 17, 0.06);
+    --grid-major: rgba(17, 17, 17, 0.13);
     --page: #f5f5f3;
     --paper: #ffffff;
-    --blue: #1a4fd6;
-    --red: #d92b2b;
-    --yellow: #f0a800;
+    --blue: #0a3fd0; /* cobalt: the structural colour */
+    --red: #d62718;
+    --yellow: #ffc400;
+    /* construction: spacing snaps to one 8px unit, every structural rule is one weight */
+    --u: 8px;
+    --rule: 3px;
     --grey: #6b6b69;
     --font-ui:
         "Mali", "Comic Sans MS", "Comic Sans", ui-sans-serif, "Segoe UI",
@@ -42,9 +46,11 @@ body {
     min-width: 320px;
     background-color: var(--page);
     background-image:
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
         linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
         linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-    background-size: 24px 24px;
+    background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
     color: var(--ink);
     font-family: var(--font-ui);
     font-weight: 500;
@@ -120,7 +126,7 @@ main {
 }
 @media (hover: hover) and (pointer: fine) {
     .pill-btn:hover {
-        background: var(--ink);
+        background: var(--blue);
         color: #fff;
     }
 }
@@ -135,8 +141,8 @@ main {
 .status-banner {
     margin: 0 0 12px;
     padding: 12px 16px;
-    border: 2px solid var(--ink);
-    border-left-width: 10px;
+    border: var(--rule) solid var(--ink);
+    border-left-width: calc(var(--u) * 2);
     border-radius: 0;
     background: var(--yellow);
     color: var(--ink);
@@ -285,8 +291,32 @@ main {
     padding: 12px 0 180px;
     overflow: visible;
     background: var(--paper);
-    border: 2px solid var(--ink);
+    border: var(--rule) solid var(--ink);
     border-radius: 0;
+    box-shadow: calc(var(--u) * 1) calc(var(--u) * 1) 0 var(--blue);
+}
+
+/* construction stripe: long cobalt bar, red block, short yellow block, then ink */
+.course-canvas::before {
+    content: "";
+    display: block;
+    height: calc(var(--u) * 2);
+    margin-top: -12px; /* cancels the canvas's top padding so the stripe sits flush */
+    background: linear-gradient(
+        90deg,
+        var(--blue) 0 192px,
+        var(--red) 192px 264px,
+        var(--yellow) 264px 312px,
+        var(--ink) 312px
+    );
+    border-bottom: var(--rule) solid var(--ink);
+}
+/* the graph fills the viewport: no stripe, no offset */
+body[data-phase="graph"] .course-canvas {
+    box-shadow: none;
+}
+body[data-phase="graph"] .course-canvas::before {
+    display: none;
 }
 
 #categoryGroups,
@@ -314,44 +344,148 @@ body[data-phase="graph"] {
     height: 100vh;
 }
 
-/* ---- category / term bands --------------------------------------------------------------- */
+/* ---- category / term bands ---------------------------------------------------------------
+   CSS only, one title element per band (.category-title), two looks:
+   - closed: the band is a solid black slab and the title is massive, white, horizontal and centred on it;
+   - open: the title is the vertical label in the left column, ink on paper, sticky so it slides along with
+     the top of the viewport while its band is on screen.
+   Everything is driven by ONE number per band, --open (0 = closed, 1 = open), which is the only thing that
+   transitions. Doors, title looks and the title wipe are all static formulas of it, so there are no keyframes,
+   no delays to get out of step, and a band that is created already open (a re-render, a view switch) is
+   simply open: no transition runs, so no half-played sequence. When the band's cards are revealed (the
+   .visible class the page script adds) --open runs 0 -> 1 over --band-dur:
+   - the two black doors draw back to the left and right edges (scaleX of 1 - --open);
+   - the massive title is wiped away from the centre outward by a mask whose hole widens with --open;
+   - once --open reaches --swap (about half-way through the time, because the easing is front-loaded) the title
+     steps to its vertical look and goes UNDER the doors, so the doors themselves uncover it as they retreat:
+     it was there all along.
+   There is no per-card pop-up: cards are always in place.
+   Browsers without :has() / @property, and people who prefer reduced motion, just get open bands. */
 
 .category-band {
+    --title-fs: clamp(26px, 3vw, 48px); /* open size: the vertical label */
+    --title-zoom: 2.6; /* closed size = open size x this: the massive centred title */
+    --title-pad: calc(var(--u) * 3);
+    --title-stick: calc(var(--u) * 3); /* how far from the viewport top the vertical title slides along */
+    --title-w: calc(var(--title-fs) * 1.9 + var(--title-pad)); /* left column: room for two wrapped lines */
+    --band-dur: 1.8s; /* slower: the whole opening */
+    --band-ease: cubic-bezier(0.45, 0, 0.15, 1); /* eases in, then glides to a stop; 79% done at half time */
+    --swap: 0.8; /* --open value at which the massive title hands over to the vertical one (~ half time) */
+    --mass-y: 120px; /* the massive title is centred on the first row of cards (half a card's min-height) */
     position: relative;
     display: grid;
-    grid-template-columns: 50px minmax(0, 1fr);
-    gap: 18px;
+    grid-template-columns: var(--title-w) minmax(0, 1fr);
     align-items: start;
-    padding: 16px 20px;
-    border-bottom: 2px solid var(--ink);
+    min-height: calc(var(--u) * 45); /* room for a vertical title on short bands */
+    padding: var(--title-pad) 0;
+    background: var(--paper);
+    border-bottom: var(--rule) solid var(--ink);
     overflow: visible;
 }
+.category-band > :not(.category-title) {
+    grid-column: 2;
+}
 
+/* the title, open look: vertical, left column, reading bottom-to-top, sticking near the viewport top */
 .category-title {
+    grid-column: 1;
+    grid-row: 1 / span 20; /* the whole band is its sticky range */
+    align-self: start;
     position: sticky;
-    top: 72px;
-    margin: 0;
-    padding: 14px 8px;
-    background: var(--ink);
-    color: #fff;
+    top: var(--title-stick);
+    z-index: 1; /* under the doors (4): they uncover it as they retreat */
+    margin: 0 0 0 var(--title-pad);
+    max-height: calc(100vh - var(--title-pad) * 2); /* longer titles wrap into a second column */
     writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    font-size: 28px;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: 3px;
-    white-space: nowrap;
-    text-transform: uppercase;
+    rotate: -180deg; /* bottom-to-top; use 0deg for top-to-bottom */
     text-align: center;
+    color: var(--ink);
+    font-size: var(--title-fs);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
 }
 
 .category-course-grid {
     position: relative;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-    gap: 12px;
+    gap: calc(var(--u) * 2);
+    padding: 0 calc(var(--u) * 3);
     align-items: stretch;
     z-index: 3;
+}
+
+/* how far open the band is; inherited, so doors and title read the band's value */
+@property --open {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
+
+@supports selector(:has(*)) {
+    @media (prefers-reduced-motion: no-preference) {
+        .category-band {
+            container-type: inline-size; /* lets the closed title measure the band width (cqw) */
+            --open: 0;
+            /* derived, all static: */
+            --closed: clamp(0, calc((var(--swap) - var(--open)) * 1000), 1); /* 1 = massive look, steps to 0 at --swap */
+            --hole: calc(clamp(0, calc(var(--open) / var(--swap)), 1) * var(--closed)); /* wipe: 0 -> 1 by --swap */
+            transition: --open var(--band-dur) var(--band-ease); /* the only transition */
+        }
+        .category-band:has(.course-card.visible) {
+            --open: 1;
+        }
+
+        /* the two black doors: each shrinks toward its own outer edge, so the gap starts in the middle */
+        .category-band::before,
+        .category-band::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            z-index: 4;
+            width: calc(50% + 1px); /* the 1px overlap hides the seam between the doors */
+            background: var(--ink);
+            transform: scaleX(calc(1 - var(--open)));
+        }
+        .category-band::before {
+            left: 0;
+            transform-origin: left center;
+        }
+        .category-band::after {
+            right: 0;
+            transform-origin: right center;
+        }
+
+        /* the title: --closed = 1 is the massive look (turned a quarter turn, blown up, white, centred across
+           the band and on the first row of cards, above the doors); --closed = 0 is the vertical label.
+           Every property is a blend of the two by --closed, which only ever sits at 0 or 1. */
+        .category-title {
+            z-index: calc(1 + 4 * var(--closed));
+            color: color-mix(in srgb, #fff calc(var(--closed) * 100%), var(--ink));
+            max-height: calc(
+                var(--closed) * min(calc(100vh - var(--title-pad) * 2), calc(92cqw / var(--title-zoom))) +
+                    (1 - var(--closed)) * (100vh - var(--title-pad) * 2)
+            ); /* closed: wraps so the zoomed lines still fit the band's width */
+            translate: calc(var(--closed) * (50cqw - var(--title-pad) - 50%))
+                calc(var(--closed) * (var(--mass-y) - 50%));
+            rotate: calc(-180deg + 90deg * var(--closed));
+            scale: calc(1 + (var(--title-zoom) - 1) * var(--closed));
+            /* the mask runs along the title's own length, which the closed quarter turn lays out left to
+               right; the hole is centred and its (zoomed) half-width tracks the doors' gap, so the massive
+               title is wiped away from the centre outward. Hole 0 (open, or not started) hides nothing. */
+            mask-image: linear-gradient(
+                to bottom,
+                #000 calc(50% - var(--hole) * 50cqw / var(--title-zoom)),
+                transparent calc(50% - var(--hole) * 50cqw / var(--title-zoom)),
+                transparent calc(50% + var(--hole) * 50cqw / var(--title-zoom)),
+                #000 calc(50% + var(--hole) * 50cqw / var(--title-zoom))
+            );
+        }
+    }
 }
 
 /* ---- course cards ---------------------------------------------------------------------- */
@@ -359,16 +493,12 @@ body[data-phase="graph"] {
 .course-card {
     position: relative;
     min-height: 240px; /* fixed footprint: shrinking the name on hover must not resize the card (hover flicker) */
-    border: 2px solid var(--ink);
+    border: var(--rule) solid var(--ink);
     border-radius: 0;
     background: #fff;
     padding: 14px 16px 16px;
     box-shadow: none;
-    opacity: 0;
-    transform: translateY(120px);
     transition:
-        opacity 0.45s ease,
-        transform 0.55s cubic-bezier(0.16, 0.75, 0.18, 1),
         background-color 0.15s,
         color 0.15s,
         border-color 0.15s;
@@ -376,10 +506,6 @@ body[data-phase="graph"] {
 .course-card {
     min-width: 0;
     overflow-wrap: break-word;
-}
-.course-card.visible {
-    opacity: 1;
-    transform: translateY(0);
 }
 .course-card:hover {
     border-color: var(--blue);
@@ -472,20 +598,20 @@ body[data-phase="graph"] {
 
 /* status colour: a top bar plus the legend's marker in the top-right corner */
 .course-card.passed {
-    box-shadow: inset 0 12px 0 var(--blue);
+    box-shadow: inset 0 16px 0 var(--blue), inset 0 19px 0 var(--ink);
 }
 .course-card.scheduled {
-    box-shadow: inset 0 12px 0 var(--yellow);
+    box-shadow: inset 0 16px 0 var(--yellow), inset 0 19px 0 var(--ink);
 }
 .course-card.unavailable {
-    box-shadow: inset 0 12px 0 var(--grey);
+    box-shadow: inset 0 16px 0 var(--grey), inset 0 19px 0 var(--ink);
 }
 .course-card.critical:not(.passed) {
-    box-shadow: inset 0 12px 0 var(--red);
+    box-shadow: inset 0 16px 0 var(--red), inset 0 19px 0 var(--ink);
 }
 .card-status {
     position: absolute;
-    top: 22px;
+    top: 28px;
     right: 14px;
 }
 .card-status.status-swatch {
@@ -497,7 +623,7 @@ body[data-phase="graph"] {
 
 /* actions sit bottom-left, level with the credits, so they never push the course code around */
 .course-card:not(.add-course-card) {
-    padding-top: 22px;
+    padding-top: 28px;
     padding-bottom: 24px;
 }
 body[data-phase="terms"].show-reasons .course-card:not(.add-course-card) {
@@ -592,7 +718,7 @@ body[data-phase="terms"].show-reasons .course-card:not(.add-course-card) {
 }
 .course-card .code {
     position: absolute;
-    top: 22px;
+    top: 28px;
     left: 16px;
 }
 .course-card h3 {
@@ -716,7 +842,7 @@ body.show-reasons .course-card .exclude-btn {
     justify-content: center;
     min-height: 160px;
     padding: 18px 14px;
-    border: 2px dashed var(--ink);
+    border: var(--rule) dashed var(--ink);
     border-radius: 0;
     background: transparent;
     text-align: center;
@@ -787,7 +913,8 @@ body.show-reasons .course-card .exclude-btn {
     max-width: 580px;
     max-height: 82vh;
     overflow: hidden;
-    border: 2px solid var(--ink);
+    border: var(--rule) solid var(--ink);
+    box-shadow: calc(var(--u) * 1.25) calc(var(--u) * 1.25) 0 var(--blue);
     border-radius: 0;
     background: var(--paper);
 }
@@ -805,7 +932,7 @@ body.show-reasons .course-card .exclude-btn {
     align-items: flex-start;
     justify-content: space-between;
     padding: 16px 20px;
-    border-bottom: 2px solid var(--ink);
+    border-bottom: var(--u) solid var(--yellow);
     background: var(--ink);
     color: #fff;
 }
@@ -956,7 +1083,7 @@ body.show-reasons .course-card .exclude-btn {
     gap: 8px 14px;
     max-width: calc(100vw - 40px);
     padding: 10px 14px;
-    border: 2px solid var(--ink);
+    border: var(--rule) solid var(--ink);
     border-radius: 0;
     background: #fff;
     box-shadow: none;
@@ -965,7 +1092,9 @@ body.show-reasons .course-card .exclude-btn {
     font-weight: 700;
 }
 .course-status-guide strong {
-    color: var(--ink);
+    padding: 3px 8px;
+    background: var(--ink);
+    color: #fff;
     letter-spacing: 1px;
     text-transform: uppercase;
 }
@@ -1140,7 +1269,7 @@ body.solving .course-card:not(.skeleton) {
     z-index: 20;
     width: 390px;
     max-width: calc(100vw - 32px);
-    border: 2px solid var(--ink);
+    border: var(--rule) solid var(--ink);
     border-radius: 0;
     background: #fff;
     box-shadow: none;
@@ -1158,7 +1287,9 @@ body[data-phase="graph"] .param-panel {
     justify-content: space-between;
     gap: 8px;
     padding: 9px 12px;
-    border-bottom: 2px solid var(--ink);
+    background: var(--blue);
+    color: #fff;
+    border-bottom: var(--rule) solid var(--ink);
 }
 .param-panel.collapsed .param-header {
     border-bottom: 0;
@@ -1361,9 +1492,12 @@ body[data-phase="graph"] .action-bar {
     font-size: 14px;
     font-weight: 700;
 }
-.action-bar .pill-btn.active,
-.action-bar .pill-btn:hover {
+.action-bar .pill-btn.active {
     background: var(--ink);
+    color: #fff;
+}
+.action-bar .pill-btn:hover {
+    background: var(--blue);
     color: #fff;
 }
 
@@ -1660,13 +1794,16 @@ body[data-phase="terms"].show-reasons .course-card h3 {
         height: 12px;
     }
     .category-band {
-        grid-template-columns: 34px minmax(0, 1fr);
-        gap: 12px;
-        padding: 16px 12px;
+        --title-fs: clamp(22px, 6vw, 30px);
+        --title-zoom: 1.9;
+        --mass-y: 65px; /* half of the phone card min-height */
+        --title-pad: 12px;
+        --title-stick: 64px; /* clear of the fixed switches at the top */
+        --title-w: calc(var(--title-fs) * 2.4 + var(--title-pad));
+        min-height: 300px;
     }
-    .category-title {
-        padding: 12px 6px;
-        font-size: 12px;
+    .category-course-grid {
+        padding: 0 12px;
     }
     .course-card:not(.add-course-card) {
         min-height: 130px;
@@ -1728,7 +1865,8 @@ body[data-phase="terms"].show-reasons .course-card h3 {
     gap: 16px;
     width: min(520px, 100%);
     padding: 20px 22px;
-    border: 2px solid var(--ink);
+    border: var(--rule) solid var(--ink);
+    box-shadow: calc(var(--u) * 1.25) calc(var(--u) * 1.25) 0 var(--blue);
     border-radius: 0;
     background: var(--paper);
 }
