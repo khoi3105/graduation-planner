@@ -1456,7 +1456,7 @@ body[data-phase="terms"].show-reasons .course-card h3 {
     min-height: 480px;
 }
 
-#cyHost {
+#graphRenderer {
     position: absolute;
     inset: 0;
     cursor: grab;
@@ -1467,18 +1467,22 @@ body[data-phase="terms"].show-reasons .course-card h3 {
         linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
     background-size: 48px 48px;
 }
-#cyHost:active {
+#graphRenderer:active {
     cursor: grabbing;
 }
-/* hide cytoscape's init/layout/first-paint hitch, then fade the finished frame in */
-#cyHost.booting {
+#graphRenderer canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+#graphRenderer.booting {
     opacity: 0;
     pointer-events: none;
 }
-#cyHost.revealing {
-    animation: cyReveal 0.5s linear both;
+#graphRenderer.revealing {
+    animation: graphReveal 0.5s linear both;
 }
-@keyframes cyReveal {
+@keyframes graphReveal {
     from {
         opacity: 0;
     }
@@ -1549,37 +1553,31 @@ body[data-phase="terms"].show-reasons .course-card h3 {
     color: #fff;
 }
 
-#graphLegend {
+#graphModes {
     position: absolute;
-    right: 16px;
     top: 16px;
-    z-index: 5;
+    right: 16px;
+    z-index: 6;
     display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px 14px;
-    max-width: 50%;
-    padding: 8px 12px;
+    gap: 4px;
+    padding: 4px;
     border: 2px solid var(--ink);
-    border-radius: 0;
     background: var(--paper);
+}
+#graphModes button {
+    min-width: 42px;
+    padding: 5px 8px;
+    border: 0;
+    background: transparent;
     color: var(--ink);
-    font-size: 14px;
+    font: inherit;
     font-weight: 700;
+    cursor: pointer;
 }
-#graphLegend span {
-    display: inline-flex;
-    align-items: center;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-#graphLegend i {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    margin-right: 5px;
-    border: 2px solid var(--ink);
-    border-radius: 0;
+#graphModes button.active,
+#graphModes button:hover {
+    background: var(--ink);
+    color: var(--paper);
 }
 
 /* ---- bottom panels ------------------------------------------------------------------------- */
@@ -1661,12 +1659,6 @@ body[data-phase="terms"].show-reasons .course-card h3 {
         width: 12px;
         height: 12px;
     }
-    #graphLegend {
-        left: 16px;
-        top: 64px;
-        max-width: none;
-        justify-content: flex-start;
-    }
     .category-band {
         grid-template-columns: 34px minmax(0, 1fr);
         gap: 12px;
@@ -1698,7 +1690,7 @@ body[data-phase="terms"].show-reasons .course-card h3 {
     .phase-flash {
         display: none;
     }
-    #cyHost.revealing {
+    #graphRenderer.revealing {
         animation: none;
     }
     html {
@@ -2002,4 +1994,28 @@ body.solving main { padding-top: 14px; }
 /* ---- solver note: click to dismiss ---------------------------------------------------------- */
 .solve-strip.lingering {
     cursor: pointer;
+}
+
+/* ---- graph phase: use the whole viewport ------------------------------------------------------
+   The heading, count and tray rows only take space the graph can use; the canvas stretches to fill
+   the screen and the floating controls (legend, HUD, actions bar) overlay it instead. */
+body[data-phase="graph"] main {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding: 6px;
+}
+body[data-phase="graph"] .canvas-heading { display: none; }
+body[data-phase="graph"] .course-canvas {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0;
+}
+body[data-phase="graph"] #graphGroups {
+    height: 100%;
+    min-height: 0;
+}
+@media (max-width: 700px) {
+    body[data-phase="graph"] main { padding: 0; }
 }
