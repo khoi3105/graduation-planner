@@ -64,6 +64,9 @@ class SolverConfig:
     max_credits_per_term: int = 20
     max_terms: int = 21
     completed_courses: List[str] = field(default_factory=list)
+    # Các môn đã từng học trong quá khứ nhưng rớt (chưa đỗ): vẫn mở khóa tiên quyết cho môn sau,
+    # nhưng chưa được tính tín chỉ tốt nghiệp và cần học lại ở tương lai.
+    failed_courses: Dict[str, int] = field(default_factory=dict)
     # Các nhóm học phần tương đương (Nhiệm vụ 1). Rỗng -> không áp dụng quy đổi tương đương.
     equivalent_groups: List[EquivalentGroup] = field(default_factory=list)
     # Môn sinh viên tự ghim vào học kỳ cụ thể (Nhiệm vụ 2): {mã_môn: kỳ (đánh số từ 1)}.

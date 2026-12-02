@@ -35,11 +35,13 @@ def add_prerequisite_constraints(
     if isinstance(data_or_P, dict):
         data = data_or_P
         P = data["P"]
+        F = data.get("F")
         prereq_edges = data.get("dag_edges", [])
         coreq_edges = data.get("coreq_edges")
         Ns = data["Ns"]
     else:
         P = data_or_P
+        F = kwargs.get("F")
         prereq_edges = prereq_edges or []
         if Ns is None:
             Ns = len(x) // len(P) if len(P) > 0 else 0
@@ -64,10 +66,13 @@ def add_prerequisite_constraints(
                 if np.sum(M_must[:, i]) == 0:
                     elective_indices.add(i)
 
+    def _prereq_satisfied_in_past(u: int) -> bool:
+        return bool(P[u] == 1 or (F is not None and F[u] == 1))
+
     # 1. Ràng buộc tiên quyết (u -> v): u phải xong TRƯỚC kỳ học môn v
     for u, v in prereq_edges:
-        if P[u] == 1:
-            continue  # Đã hoàn thành trong quá khứ
+        if _prereq_satisfied_in_past(u):
+            continue  # Đã học (đỗ hoặc từng học/rớt) trong quá khứ -> mở khóa môn v
 
         # Nếu kích hoạt cờ relax_elective_prereqs và v là môn tự chọn -> nới lỏng quan hệ
         if relax_elective_prereqs and (v in elective_indices):
@@ -91,7 +96,7 @@ def add_prerequisite_constraints(
     # 2. Ràng buộc song hành (u song hành v): u có thể học cùng kỳ hoặc trước kỳ v
     if coreq_edges:
         for u, v in coreq_edges:
-            if P[u] == 1:
+            if _prereq_satisfied_in_past(u):
                 continue
             model.Add(y[u] >= y[v])
             for t in range(Ns):
