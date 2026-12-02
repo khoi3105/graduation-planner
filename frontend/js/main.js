@@ -183,6 +183,8 @@ function goTo(next, { force = false, fromScroll = false } = {}) {
     default:
       if (state.dirty.categories && state.data) {
         renderPhaseView(Phase.CATEGORIES, { animate: true });
+      } else {
+        revealer.replay(ui.categories); // coming back: the bands open again, as the terms do
       }
       window.scrollTo({ top: 0, behavior: "instant" });
       requestAnimationFrame(unlock);
@@ -325,6 +327,9 @@ async function init() {
   bindControls();
   const firstVisit = isFirstVisit() && !(window.location.hash || "").startsWith("#imported=");
   const hashRows = consumeHashImport();
+  // The import menu covers the page on a first visit; keep the bands closed until it is dismissed,
+  // otherwise they finish opening behind it and the animation is never seen.
+  if (firstVisit) revealer.hold();
 
   // Show something immediately: the last plan this browser saw (as a draft), or a skeleton.
   const saved = hashRows ? null : peekLastPlan();
@@ -365,6 +370,7 @@ async function init() {
   } catch (error) {
     solveStatus.finish();
     document.body.classList.remove("draft");
+    revealer.release();
     showBanner(ui.banner, {
       title: saved ? "Could not refresh the plan (showing your last saved plan)" : "Could not load the plan",
       headline: error.message,
@@ -373,8 +379,21 @@ async function init() {
   }
   solveStatus.finish();
   document.body.classList.remove("draft");
-  renderAll({ animate: !saved });
-  if (firstVisit) importer.open();
+  renderAll({ animate: !saved || firstVisit });
+  if (firstVisit) {
+    importer.open();
+    releaseWhenClosed(ui.importModal);
+  }
+}
+
+function releaseWhenClosed(modal) {
+  if (modal.hidden) return revealer.release();
+  const watcher = new MutationObserver(() => {
+    if (!modal.hidden) return;
+    watcher.disconnect();
+    revealer.release();
+  });
+  watcher.observe(modal, { attributes: true, attributeFilter: ["hidden"] });
 }
 
 function renderPhaseView(phase, { animate = true } = {}) {
