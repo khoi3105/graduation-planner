@@ -82,6 +82,7 @@ export const FLOAT = Object.freeze({
 
 export const STATUS_LABELS = Object.freeze({
   passed: "Passed",
+  failed: "Failed",
   scheduled: "Scheduled",
   unselected: "Not selected",
   unavailable: "Unavailable",

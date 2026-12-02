@@ -215,10 +215,10 @@ export class GraphView {
     });
 
     const buttons = [];
-    if (course.status !== "passed" && course.status !== "unavailable") {
+    if (course.status !== "passed" && course.status !== "failed" && course.status !== "unavailable") {
       buttons.push(button("pin", pinned ? "Unpin" : "Pin", pinned));
     }
-    if (course.status !== "passed") {
+    if (course.status !== "passed" && course.status !== "failed") {
       buttons.push(button("exclude", excluded ? "Allow" : "Exclude", excluded));
     }
     bar.replaceChildren(info, ...buttons);

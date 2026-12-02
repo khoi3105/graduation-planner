@@ -330,12 +330,15 @@ export class ThreeGraphRenderer {
     // every course is kept, including the unavailable ones: they are drawn as grey squares
     this.data = {
       ...data,
-      courses: data.courses.map((course) => ({
-        ...course,
-        status: statusOf(course),
-        pinned: course.id in prefs.pins,
-        excluded: prefs.excludes.has(course.id),
-      })),
+      courses: data.courses.map((course) => {
+        const status = statusOf(course);
+        return {
+          ...course,
+          status,
+          pinned: status !== "failed" && course.id in prefs.pins,
+          excluded: status !== "failed" && prefs.excludes.has(course.id),
+        };
+      }),
     };
     this.courseById = new Map(
       this.data.courses.map((course) => [course.id, course]),
@@ -846,6 +849,7 @@ export class ThreeGraphRenderer {
   // visible as solid grey squares.
   #shapeKind(course, status) {
     if (status === "unavailable") return "square";
+    if (status === "failed") return "square";
     if (course.critical && status !== "passed") return "triangle";
     if (status === "scheduled") return "circle";
     return "square";
@@ -949,7 +953,7 @@ export class ThreeGraphRenderer {
       const nameLabel = this.#spriteFromTexture(this.#track(block.texture));
       nameLabel.renderOrder = 5;
       group.add(nameLabel);
-      const rank = { scheduled: 50, passed: 30 }[status] ?? 10;
+      const rank = { scheduled: 50, failed: 40, passed: 30 }[status] ?? 10;
       this.labels.push({
         sprite: nameLabel,
         kind: "name",
