@@ -1,12 +1,14 @@
-import { parseStudiedData } from "../js/importer.js";
+import { parseStudiedData, buildBookmarkletHref } from "../js/importer.js";
 import { getEligibleCoursesForTerm, getValidPinTerms } from "../js/model.js";
-import { t, setLang, getLang, translatePage } from "./i18n.js";
+import { t, translatePage } from "./i18n.js";
 import { THEMES, MAIN_URL, saveTheme } from "../js/theme.js";
+import { initSettings } from "../js/settings.js";
 
 const $ = (id) => document.getElementById(id);
+const PROGRAM = "clc"; // the only curriculum the team supports
 const MAJORS = ["cntt", "ktpm", "khmt", "attt", "httt", "khdl", "cngt", "mmt", "tgmt"];
 
-const state = { savedCase: null, data: null, pins: {}, excluded: new Set(), completed: null, cohort: null, open: new Set(), busy: false, view: location.hash === "#groups" ? "groups" : "terms", picking: null, error: null, openGroups: new Set(location.hash === "#groups" ? ["CN_TC", "DC_TC_TOAN"] : []) };
+const state = { failed: null, extra: {}, savedCase: null, data: null, pins: {}, excluded: new Set(), completed: null, cohort: null, open: new Set(), busy: false, view: location.hash === "#groups" ? "groups" : "terms", picking: null, error: null, openGroups: new Set(location.hash === "#groups" ? ["CN_TC", "DC_TC_TOAN"] : []) };
 
 const GROUPS = ["DC_LLCT_BB", "DC_KHXH_TC", "DC_TOANTIN_BB", "DC_TC_TOAN", "DC_TC_KHTN", "CSN_BB", "CN_BB", "CN_TC", "CN_TD", "TN_TC"];
 const groupName = (id) => (GROUPS.includes(id) ? t("g_" + id) : id);
@@ -26,9 +28,9 @@ const isOk = (data) => ["OPTIMAL", "FEASIBLE"].includes(data?.status);
 function persist() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({
-      case: $("case").value, program: $("program").value, major: $("major").value,
+      case: $("case").value, major: $("major").value,
       min: $("min").value, max: $("max").value, terms: $("terms").value,
-      pins: state.pins, excluded: [...state.excluded], completed: state.completed, cohort: state.cohort, view: state.view,
+      pins: state.pins, excluded: [...state.excluded], completed: state.completed, failed: state.failed, extra: state.extra, cohort: state.cohort, view: state.view,
     }));
   } catch { /* storage blocked or full: the plan still works, it just won't be remembered */ }
 }
@@ -43,23 +45,101 @@ function restore() {
   if (!saved || typeof saved !== "object") return false;
   const isMap = (m) => m && typeof m === "object" && !Array.isArray(m) && Object.values(m).every(Number.isFinite);
   state.savedCase = typeof saved.case === "string" ? saved.case : null;
-  if (["clc", "dai_tra", "tieng_anh"].includes(saved.program)) $("program").value = saved.program;
   if (MAJORS.includes(saved.major)) $("major").value = saved.major;
   for (const k of ["min", "max", "terms"]) if (/^\d{1,3}$/.test(String(saved[k] ?? ""))) $(k).value = saved[k];
   if (isMap(saved.pins)) state.pins = saved.pins;
   if (Array.isArray(saved.excluded)) state.excluded = new Set(saved.excluded.filter((x) => typeof x === "string"));
   if (isMap(saved.completed)) state.completed = saved.completed;
+  if (isMap(saved.failed)) state.failed = saved.failed;
+  if (saved.extra && typeof saved.extra === "object" && Object.values(saved.extra).every((v) => typeof v === "string")) state.extra = saved.extra;
   if (Number.isFinite(saved.cohort)) state.cohort = saved.cohort;
   if (saved.view === "groups" || saved.view === "terms") state.view = saved.view;
-  return Boolean(state.savedCase || Object.keys(state.pins).length || state.excluded.size || state.completed);
+  return Boolean(state.savedCase || Object.keys(state.pins).length || state.excluded.size || hasPersonal());
+}
+
+// Lists may be repeated parameters separated by "," or ";", the same syntax the server accepts.
+const readList = (query, ...keys) =>
+  keys.flatMap((k) => query.getAll(k)).join(",").split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+
+// ["A:1", "B=2"] -> { A: 1, B: 2 }
+function toMap(list) {
+  const map = {};
+  for (const part of list) {
+    const [id, term] = part.split(/[:=]/).map((x) => x.trim());
+    if (id) map[id] = Number(term) || 1;
+  }
+  return map;
+}
+
+// A plan handed over in the address (theme switch, shared link) replaces what this page remembered.
+function adoptUrl() {
+  const query = new URLSearchParams(window.location.search);
+  if (![...query.keys()].length) return false;
+  const take = (...keys) => { const v = keys.map((k) => query.get(k)).find((x) => x != null); keys.forEach((k) => query.delete(k)); return v; };
+  const completed = toMap(readList(query, "completed", "passed"));
+  const failed = toMap(readList(query, "failed"));
+  const included = readList(query, "include", "included");
+  const timed = (x) => /[:=]/.test(x); // "include=A:5" is a pin; a bare "include=A" lets the solver pick the term
+  const pins = toMap([...readList(query, "pin"), ...included.filter(timed)]);
+  const excluded = readList(query, "exclude", "excluded", "exclude_term", "term_exclude");
+  for (const k of ["completed", "passed", "failed", "pin", "include", "included", "exclude", "excluded", "exclude_term", "term_exclude"]) query.delete(k);
+  const untimed = included.filter((x) => !timed(x));
+  if (untimed.length) query.set("include", untimed.join(","));
+  const personal = Object.keys(completed).length || Object.keys(failed).length;
+  const caseId = take("case") || "2";
+  state.savedCase = personal ? "imported" : caseId;
+  state.completed = personal || caseId === "imported" ? completed : null;
+  state.failed = Object.keys(failed).length ? failed : null;
+  state.pins = pins;
+  state.excluded = new Set(excluded);
+  const cohort = Number(take("cohort"));
+  state.cohort = cohort || null;
+  take("program"); // only one curriculum is supported
+  const major = take("major", "cn");
+  $("major").value = MAJORS.includes(major) ? major : "cntt";
+  for (const k of ["min", "max", "terms"]) $(k).value = take(k) ?? "";
+  state.extra = Object.fromEntries(query); // solver settings this page has no control for
+  history.replaceState(null, "", window.location.pathname + window.location.hash);
+  return true;
+}
+
+// The portal bookmarklet opens this page with the score rows after "#imported=".
+function takeHashRows() {
+  const hash = window.location.hash;
+  if (!hash.startsWith("#imported=")) return null;
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+  try { return JSON.parse(decodeURIComponent(hash.slice("#imported=".length))); } catch { return []; }
+}
+
+function dropInclude(id) {
+  if (!state.extra.include) return;
+  const rest = state.extra.include.split(",").filter((x) => x !== id).join(",");
+  const { include, ...others } = state.extra;
+  state.extra = rest ? { ...others, include: rest } : others;
+}
+
+const hasPersonal = () => Boolean(state.completed || state.failed);
+
+function resetPersonal() {
+  state.completed = null; state.failed = null; state.cohort = null;
 }
 
 async function boot() {
+  const rows = takeHashRows();
   const restored = restore();
+  const fromUrl = adoptUrl();
   await load();
-  if (restored && !isOk(state.data)) {
+  if (rows) {
+    try {
+      await applyImport(parseStudiedData(rows, state.data?.courses || []), "portal");
+    } catch (err) {
+      show("error", t("read_err", { e: err.message }));
+    }
+    return;
+  }
+  if (restored && !fromUrl && !isOk(state.data)) {
     // The remembered choices no longer give a valid plan: start clean instead of getting stuck.
-    state.pins = {}; state.excluded.clear(); state.completed = null; state.cohort = null; state.savedCase = null;
+    state.pins = {}; state.excluded.clear(); state.extra = {}; resetPersonal(); state.savedCase = null;
     $("case").value = "2";
     clearSaved();
     await load();
@@ -68,12 +148,16 @@ async function boot() {
 }
 
 function params() {
-  const p = new URLSearchParams();
-  p.set("case", $("case").value || state.savedCase || "2");
-  p.set("program", $("program").value);
+  const p = new URLSearchParams(state.extra);
+  // Personal history must never be mixed with a sample student's.
+  p.set("case", hasPersonal() ? "imported" : $("case").value || state.savedCase || "2");
+  p.set("program", PROGRAM);
   p.set("major", $("major").value);
   for (const key of ["min", "max", "terms"]) if ($(key).value) p.set(key, $(key).value);
-  if (state.completed) p.set("completed", Object.entries(state.completed).map(([id, t]) => `${id}:${t}`).join(","));
+  for (const key of ["completed", "failed"]) {
+    const list = Object.entries(state[key] || {}).map(([id, t]) => `${id}:${t}`).join(",");
+    if (list) p.set(key, list);
+  }
   if (state.cohort != null) p.set("cohort", state.cohort);
   const pins = Object.entries(state.pins).map(([id, t]) => `${id}:${t}`).join(",");
   if (pins) p.set("pin", pins);
@@ -90,7 +174,7 @@ function show(kind, ...lines) {
 
 // Run a user edit (pin, exclude...) and keep the previous plan if the new one cannot be built.
 function change(edit, at) {
-  const before = { pins: { ...state.pins }, excluded: new Set(state.excluded), at };
+  const before = { pins: { ...state.pins }, excluded: new Set(state.excluded), extra: { ...state.extra }, at };
   state.error = null;
   edit();
   return load(before, "toast_updated");
@@ -99,7 +183,7 @@ function change(edit, at) {
 async function load(rollback, toastKey) {
   if (state.busy) return;
   state.busy = true;
-  $("plan").style.opacity = "0.5";
+  showLoading();
   try {
     const res = await fetch(`/api/run?${params()}`);
     const data = await res.json();
@@ -110,7 +194,7 @@ async function load(rollback, toastKey) {
       return fail(rollback, [t("not_applied"), ...[d?.headline, ...(d?.items || [])].filter(Boolean)]);
     }
     state.data = data;
-    if (!$("case").options.length) fillCases(data);
+    fillCases(data);
     render();
     if (isOk(data)) persist();
     if (toastKey) {
@@ -123,7 +207,7 @@ async function load(rollback, toastKey) {
     show("error", t("cant_build", { e: e.message }));
   } finally {
     state.busy = false;
-    $("plan").style.opacity = "";
+    hideLoading();
   }
 }
 
@@ -131,6 +215,7 @@ async function load(rollback, toastKey) {
 function fail(rollback, lines) {
   state.pins = rollback.pins;
   state.excluded = rollback.excluded;
+  state.extra = rollback.extra;
   state.error = { at: rollback.at, lines };
   render();
   document.querySelector(".inline-error")?.scrollIntoView({ block: "nearest" });
@@ -155,8 +240,31 @@ function toast(message, kind = "ok") {
 }
 
 function fillCases(data) {
-  $("case").replaceChildren(...data.cases.map((c) => el("option", { value: c.id, textContent: c.name })));
-  $("case").value = data.case_id;
+  const options = data.cases.map((c) => el("option", { value: c.id, textContent: c.name }));
+  if (hasPersonal()) options.push(el("option", { value: "imported", textContent: t("case_imported") }));
+  $("case").replaceChildren(...options);
+  $("case").value = hasPersonal() ? "imported" : data.case_id;
+}
+
+// A hard case can keep the solver busy for a while: say so, so the page never looks frozen.
+let loadingDelay, loadingTick;
+function showLoading() {
+  const started = Date.now();
+  const draw = () => {
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    $("loadingText").textContent = t("loading");
+    $("loadingSub").textContent = t(seconds >= 6 ? "loading_slow" : "loading_time", { s: seconds });
+  };
+  loadingDelay = setTimeout(() => { // a quick answer should not flash the screen
+    draw();
+    $("loading").hidden = false;
+    loadingTick = setInterval(draw, 1000);
+  }, 300);
+}
+function hideLoading() {
+  clearTimeout(loadingDelay);
+  clearInterval(loadingTick);
+  $("loading").hidden = true;
 }
 
 function render() {
@@ -181,6 +289,12 @@ function render() {
   $("summary").textContent = planned.length
     ? t("summary", { c: sum(planned), n: lastTerm - firstPlan + 1, a: firstPlan, b: lastTerm, p: sum(passed) })
     : t("summary_done", { p: sum(passed) });
+  // A failed elective may be replaced by another course: count the two outcomes apart.
+  const failedOpen = isOk(data) ? data.courses.filter((c) => c.failed && !c.passed) : [];
+  const retakes = failedOpen.filter((c) => c.term != null).length;
+  const replaced = failedOpen.filter((c) => c.term == null && !state.excluded.has(c.id));
+  if (retakes) $("summary").textContent += " " + t("retakes", { n: retakes });
+  if (replaced.length) $("summary").textContent += " " + t("not_retaken", { n: replaced.length });
 
   const root = $("plan");
   root.replaceChildren();
@@ -190,6 +304,7 @@ function render() {
     if (passed.length) root.append(passedBlock(passed, sum(passed)));
     const terms = [...new Set(planned.map((c) => c.term))].sort((a, b) => a - b);
     for (const t of terms) root.append(termBlock(t, planned.filter((c) => c.term === t)));
+    if (replaced.length) root.append(replacedBlock(replaced));
   }
   for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-selected", b.dataset.view === state.view);
   renderRemoved();
@@ -223,6 +338,16 @@ function passedBlock(list, credits) {
     el("table", {}, el("tbody", {}, ...body)));
 }
 
+// Failed courses the plan does not repeat would otherwise be invisible in the term view.
+function replacedBlock(list) {
+  const rows = list.flatMap((c) => courseRows(c, { mode: "groups" }));
+  const box = el("details", { className: "term replaced" },
+    el("summary", {}, el("span", { textContent: t("replaced_block", { n: list.length }) })),
+    el("table", {}, el("tbody", {}, ...rows)));
+  box.open = true;
+  return box;
+}
+
 function termBlock(term, list) {
   const rows = [];
   for (const c of [...list].sort((a, b) => a.id.localeCompare(b.id))) rows.push(...courseRows(c));
@@ -253,7 +378,7 @@ function courseRows(c, { note, mode = "terms" } = {}) {
   if (!c.passed && !gone) {
     if (pinned) btn("📌", t("pinned_tip", { t: state.pins[c.id] }), "on", () => change(() => { delete state.pins[c.id]; }, { id: c.id }));
     else if (mode === "groups" && validTerms.length) btn("📌", t("pin_tip"), "", () => { state.picking = c.id; render(); });
-    if (c.term != null) btn("✕", t("remove_tip"), "", () => change(() => { state.excluded.add(c.id); delete state.pins[c.id]; }, { id: c.id }));
+    if (c.term != null) btn("✕", t("remove_tip"), "", () => change(() => { state.excluded.add(c.id); delete state.pins[c.id]; dropInclude(c.id); }, { id: c.id }));
   }
 
   let where = note || "";
@@ -275,12 +400,14 @@ function courseRows(c, { note, mode = "terms" } = {}) {
 
   const rows = [el("tr", { className: c.passed || gone ? "passed" : "" },
     el("td", { className: "id", textContent: c.id }),
-    el("td", { textContent: c.name + (mode === "terms" && note ? ` (${note})` : "") }),
+    el("td", {}, c.name + (mode === "terms" && note ? ` (${note})` : ""),
+      c.failed && !c.passed ? el("span", { className: "retake", textContent: ` (${t(c.term != null ? "retake" : "failed_mark")})` }) : null),
     el("td", { className: "cr", textContent: t("cr", { n: c.credits }) }),
     mode === "groups" ? whereCell : null,
     actions)];
   if (open) {
-    const lines = (c.reasons || []).map(reasonText);
+    // The server words every failed course as "must be retaken", which is wrong when the plan skips it.
+    const lines = (c.reasons || []).map((r) => (r.code === "retake_failed" && c.term == null ? t("r_failed_skipped", r) : reasonText(r)));
     if (pinned) lines.unshift(t("you_pinned", { t: state.pins[c.id] }));
     rows.push(el("tr", { className: "why" }, el("td", { colSpan: 5 }, el("ul", {}, ...lines.map((l) => el("li", { textContent: l }))))));
   }
@@ -311,44 +438,75 @@ function fillMajors() {
 function applyLanguage() {
   translatePage();
   fillMajors();
-  $("lang").value = getLang();
   if ($("addDialog").open) $("addDialog").close();
-  if (state.data) render();
+  if (state.data) { fillCases(state.data); render(); }
 }
-$("lang").addEventListener("change", () => { setLang($("lang").value); applyLanguage(); });
-
-// Theme menu: this page is the "simple" theme; the others live on the main page.
-$("theme").replaceChildren(...THEMES.map((th) => el("option", { value: th.value, textContent: th.label })));
-$("theme").value = "simple";
-$("theme").addEventListener("change", () => {
-  saveTheme($("theme").value);
-  if ($("theme").value !== "simple") window.location.assign(MAIN_URL);
+// Settings gear: this page is the "simple" theme; the others live on the main page.
+initSettings({
+  themes: THEMES,
+  getTheme: () => "simple",
+  onTheme: (name) => {
+    saveTheme(name);
+    if (name !== "simple") window.location.assign(`${MAIN_URL}?${params()}`); // keep the plan
+  },
+  onLanguage: applyLanguage, // also draws the page's text the first time
 });
-applyLanguage();
 $("form").addEventListener("submit", (e) => { e.preventDefault(); state.pins = {}; state.excluded.clear(); load(undefined, "toast_built"); });
-$("case").addEventListener("change", () => { state.completed = null; state.cohort = null; });
-$("importBtn").addEventListener("click", () => $("importFile").click());
+$("case").addEventListener("change", () => { if ($("case").value !== "imported") resetPersonal(); });
+const importDialog = $("importDialog");
+const bookmarklet = buildBookmarkletHref(window.location.origin, "/simple/index.html");
+$("bookmarklet").href = bookmarklet;
+$("bookmarklet").addEventListener("click", (e) => { e.preventDefault(); $("importHint").textContent = t("bm_drag"); });
+$("copyBookmarklet").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(bookmarklet);
+    $("importHint").textContent = t("bm_copied");
+  } catch {
+    $("importHint").textContent = t("bm_copy_failed");
+  }
+});
+$("importBtn").addEventListener("click", () => {
+  $("importHint").textContent = "";
+  $("clearImport").hidden = !hasPersonal();
+  importDialog.showModal();
+});
+$("importClose").addEventListener("click", () => importDialog.close());
+importDialog.addEventListener("click", (e) => { if (e.target === importDialog) importDialog.close(); });
+$("chooseFile").addEventListener("click", () => $("importFile").click());
+$("clearImport").addEventListener("click", () => {
+  importDialog.close();
+  resetPersonal();
+  state.pins = {}; state.excluded.clear(); state.savedCase = "2";
+  $("case").value = "2";
+  load(undefined, "toast_built");
+});
+
+// Shared by the file picker and the portal bookmarklet.
+async function applyImport(r, source) {
+  const known = new Set((state.data?.courses || []).map((c) => c.id));
+  const keep = (map) => Object.fromEntries(Object.entries(map || {}).filter(([id]) => known.has(id)));
+  const completed = keep(r.completedMap), failed = keep(r.failedMap);
+  const passedCount = Object.keys(completed).length, failedCount = Object.keys(failed).length;
+  if (!passedCount && !failedCount) return show("error", t("no_match_file"));
+  state.completed = completed;
+  state.failed = failedCount ? failed : null;
+  state.cohort = r.cohort ?? state.cohort;
+  state.pins = {}; state.excluded.clear();
+  await load(undefined, "toast_built");
+  if (isOk(state.data)) show("ok", t("imported", { n: passedCount, k: failedCount, f: source })); // else keep the solver's explanation visible
+}
 $("importFile").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   e.target.value = "";
   if (!file) return;
   try {
-    const r = parseStudiedData(await file.text(), state.data?.courses || [], { fileName: file.name });
-    const known = new Set((state.data?.courses || []).map((c) => c.id));
-    const kept = Object.fromEntries(Object.entries(r.completedMap).filter(([id]) => known.has(id)));
-    const keptCount = Object.keys(kept).length;
-    if (!keptCount) return show("error", t("no_match_file"));
-    state.completed = kept;
-    state.cohort = r.cohort;
-    state.pins = {}; state.excluded.clear();
-    await load(undefined, "toast_built");
-    if (isOk(state.data)) show("ok", t("imported", { n: keptCount, f: file.name })); // else keep the solver's explanation visible
+    importDialog.close();
+    await applyImport(parseStudiedData(await file.text(), state.data?.courses || [], { fileName: file.name }), file.name);
   } catch (err) {
     show("error", t("read_err", { e: err.message }));
   }
 });
 
-boot();
 
 // Add-course dialog: only courses that can actually be taken in the chosen term.
 const dialog = $("addDialog");
@@ -388,3 +546,5 @@ function openAddDialog(term) {
 }
 $("addClose").addEventListener("click", () => dialog.close());
 dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+
+boot();
