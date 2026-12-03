@@ -7,3 +7,18 @@
 .settings-panel select { font: inherit; padding: 8px; border: 1px solid #c3cbdc; border-radius: 8px; background: #fff; color: inherit; }
 :root[data-theme="bauhaus"] .settings-panel { border: 2px solid #111; border-radius: 0; box-shadow: 6px 6px 0 #111; }
 :root[data-theme="bauhaus"] .settings-panel select { border: 2px solid #111; border-radius: 0; }
+.print-plan { display: none; }
+@media print {
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body::before, body::after { display: none !important; }
+  body > :not(.print-plan) { display: none !important; }
+  .print-plan { display: block !important; color: #000; font: 12px/1.4 system-ui, "Segoe UI", Arial, sans-serif; }
+  .print-plan h1 { margin: 0 0 10px; font: 700 18px system-ui, "Segoe UI", Arial, sans-serif; color: #000; }
+  .print-plan section { break-inside: avoid; margin-bottom: 12px; }
+  .print-plan h2 { margin: 0 0 4px; font: 700 13px system-ui, "Segoe UI", Arial, sans-serif; color: #000; }
+  .print-plan table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .print-plan th, .print-plan td { border: 1px solid #999; padding: 3px 6px; text-align: left; }
+  .print-plan th:nth-child(1) { width: 90px; }
+  .print-plan th:nth-child(3) { width: 60px; }
+  .print-plan th:nth-child(4) { width: 80px; }
+}

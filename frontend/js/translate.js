@@ -19,19 +19,19 @@ const PHRASES = [
   ["Balance (M2)", "Cân bằng (M2)"], ["Depth (w1)", "Độ sâu (w1)"], ["Rarity (w2)", "Độ hiếm (w2)"],
   ["Test Case", "Sinh viên mẫu"], ["Scenario", "Sinh viên mẫu"], ["Cohort", "Khóa"], ["Specialization", "Chuyên ngành"],
   ["Cohort, scenario & specialization", "Khóa, sinh viên mẫu và chuyên ngành"], ["Theme", "Giao diện"], ["Look & layout", "Kiểu hiển thị"],
-  ["Import Studied Courses", "Menu và nhập điểm"], ["1. One-click Portal Bookmarklet", "1. Lấy điểm từ portal bằng bookmark"],
+  ["Import Studied Courses", "Menu và nhập môn đã học"], ["1. One-click Portal Bookmarklet", "1. Lấy môn đã học từ portal bằng bookmark"],
   ["Drag the button below to your bookmarks bar once. While logged into new-portal3.hcmus.edu.vn, click it to automatically fetch all semesters and open your plan here.",
-    "Kéo nút bên dưới lên thanh bookmark một lần. Khi đã đăng nhập new-portal3.hcmus.edu.vn, bấm vào đó để lấy điểm mọi học kỳ và mở lộ trình tại đây."],
-  ["HCMUS Import Scores", "HCMUS Import Scores"], ["Drag to bookmarks bar", "Kéo lên thanh bookmark"], ["Copy bookmarklet code", "Sao chép mã bookmarklet"],
+    "Kéo nút bên dưới lên thanh bookmark một lần. Khi đã đăng nhập new-portal3.hcmus.edu.vn, bấm vào đó để lấy các môn đã học ở mọi học kỳ và mở lộ trình tại đây."],
+  ["HCMUS Import Courses", "HCMUS Import Courses"], ["Drag to bookmarks bar", "Kéo lên thanh bookmark"], ["Copy bookmarklet code", "Sao chép mã bookmarklet"],
   ["2. Load .json or .csv file", "2. Nạp tệp .json hoặc .csv"], ["Choose or drop a .json / .csv file", "Chọn hoặc kéo thả tệp .json / .csv"],
   ["Supports test_case JSON, course-term maps, GPABookmarklet GPA.csv, or simple course_id,term CSV",
     "Hỗ trợ JSON test_case, bảng môn - học kỳ, GPA.csv của GPABookmarklet, hoặc CSV course_id,term"],
-  ["Clear imported scores", "Xóa điểm đã nhập"], ["Close import dialog", "Đóng bảng"],
+  ["Clear imported courses", "Xóa môn đã nhập"], ["Close import dialog", "Đóng bảng"],
   ["Drag this button to your bookmarks bar, then click it while logged into new-portal3.hcmus.edu.vn.", "Hãy kéo nút này lên thanh bookmark, rồi bấm khi đã đăng nhập new-portal3.hcmus.edu.vn."],
   ["Bookmarklet code copied! Create a new bookmark and paste it as the URL.", "Đã sao chép mã. Tạo bookmark mới và dán vào ô URL."],
   ["Could not copy automatically — drag the button to your bookmarks bar instead.", "Không sao chép được. Hãy kéo nút lên thanh bookmark."],
   ["No studied courses could be matched from that file.", "Không nhận ra môn nào trong tệp này."],
-  ["Cleared imported courses; reverted to selected test case.", "Đã xóa điểm đã nhập, quay về sinh viên mẫu đang chọn."],
+  ["Cleared imported courses; reverted to selected test case.", "Đã xóa môn đã nhập, quay về sinh viên mẫu đang chọn."],
   ["Pinned", "Đã ghim"], ["Excluded", "Đã loại"], ["Clear all", "Xóa tất cả"], ["Clear all pins", "Bỏ tất cả ghim"], ["Dismiss", "Đóng thông báo"],
   ["The solver could not keep this pin", "Solver không giữ được ghim này"],
   ["Technical details", "Chi tiết kỹ thuật"], ["No plan could be built", "Không lập được lộ trình"], ["The solver reported a problem", "Solver báo có vấn đề"],
@@ -49,6 +49,20 @@ const PHRASES = [
   ["Verifying the plan", "Kiểm tra lộ trình"], ["Working through every term the courses can be offered in.", "Đang duyệt mọi học kỳ có thể mở môn."],
   ["Tip: hover a pin or exclude button and the next plan is often ready before you click.", "Mẹo: rê chuột lên nút ghim hoặc loại, lộ trình tiếp theo thường sẵn trước khi bạn bấm."],
   ["Done", "Xong"], ["Solver confirmed the draft", "Solver xác nhận bản nháp"], ["Click to dismiss", "Bấm để đóng"],
+  ["Menu · Import & Export", "Menu · Nhập và lưu"],
+  ["2. Open Courses or Saved Plan (.json / .csv)", "2. Mở tệp môn đã học hoặc lộ trình đã lưu (.json / .csv)"],
+  ["Supports exported plan JSON, test_case JSON, GPABookmarklet GPA.csv, or simple course_id,term CSV",
+    "Hỗ trợ lộ trình đã lưu, JSON test_case, GPA.csv của GPABookmarklet, hoặc CSV course_id,term"],
+  ["3. Save or print your plan", "3. Lưu hoặc in lộ trình"],
+  ["Save: a file with your whole plan, including pins and removed courses. Load it in box 2 to continue. Print: a clean table by term (Ctrl+P works too).",
+    "Lưu: tệp chứa toàn bộ lộ trình, gồm cả môn đã ghim và đã loại. Mở lại ở mục 2 để làm tiếp. In: bảng gọn theo học kỳ (bấm Ctrl+P cũng được)."],
+  ["Save plan (.json)", "Lưu lộ trình (.json)"], ["Print / Save as PDF", "In / lưu PDF"],
+  ["There is no plan to save yet.", "Chưa có lộ trình để lưu."],
+  ["Loading plan", "Đang mở lộ trình"], ["Restored saved plan (100% match)", "Đã mở lại lộ trình đã lưu (khớp 100%)"],
+  ["Saved roadmap restored (curriculum offerings changed)", "Đã mở lộ trình đã lưu (lịch mở môn đã thay đổi)"],
+  ["Showing exact saved placements, though some slots no longer match current offerings.", "Đang giữ đúng vị trí đã lưu, dù một số môn không còn khớp lịch mở hiện tại."],
+  ["Re-solve with current rules", "Tính lại theo quy định hiện tại"], ["Keep viewing saved plan", "Giữ lộ trình đã lưu"],
+  ["Could not load imported plan", "Không mở được lộ trình"], ["Not selected in the saved plan.", "Lộ trình đã lưu không chọn môn này."],
   ["Prerequisite(s)", "Môn tiên quyết"], ["Unavailable: the course plan has no offering for it, so the solver cannot place it.", "Không mở: kế hoạch đào tạo không có lịch mở môn này nên không xếp được."],
   ["Unavailable: it is only offered in terms that are already over.", "Không mở: môn này chỉ mở ở các kỳ đã qua."],
   ["No prerequisites, so it can be placed in any term it is offered.", "Không có môn tiên quyết, xếp được vào bất kỳ kỳ nào có mở."],
@@ -57,7 +71,7 @@ const PHRASES = [
 // [pattern, replacement], by target language. $1... are the pattern's groups.
 const PATTERNS = {
   vi: [
-    [/^(\d+) courses$/i, "$1 môn"], [/^(\d+) Failed$/i, "$1 môn rớt"], [/^Imported \((\d+) passed\)$/i, "Điểm đã nhập ($1 môn đạt)"],
+    [/^(\d+) courses$/i, "$1 môn"], [/^(\d+) Failed$/i, "$1 môn rớt"], [/^Imported \((\d+) passed\)$/i, "Môn đã nhập ($1 môn đạt)"],
     [/^Max (\d+) TC$/i, "Tối đa $1 TC"], [/^Fast-track$/i, "Học vượt"], [/^TERM (\d+)$/, "HỌC KỲ $1"], [/^Term (\d+)$/, "Học kỳ $1"], [/^term (\d+)$/, "kỳ $1"],
     [/^Pin (\S+) to term (\d+)$/, "Ghim $1 vào kỳ $2"], [/^Pin (\S+)$/, "Ghim $1"], [/^Unpin (\S+)$/, "Bỏ ghim $1"],
     [/^Apply (.+) preset$/, "Áp dụng mẫu $1"],
@@ -85,6 +99,12 @@ const PATTERNS = {
     [/^Loaded (\d+) passed courses from (.+?)(?: \((\d+) failed — retake enabled\))?\.$/, (m, n, f, k) => `Đã nạp ${n} môn đạt từ ${f}${k ? ` (${k} môn rớt, cần học lại)` : ""}.`],
     [/^Imported (\d+) passed courses from portal(?: \((\d+) failed — retake enabled\))?\.$/, (m, n, k) => `Đã lấy ${n} môn đạt từ portal${k ? ` (${k} môn rớt, cần học lại)` : ""}.`],
     [/^Could not parse file: (.+)$/, "Không đọc được tệp: $1"],
+    [/^Saved (\S+)\. Load it in box 2 to get this plan back\.$/, "Đã lưu $1. Mở tệp này ở mục 2 để xem lại đúng lộ trình."],
+    [/^Restored planned roadmap from (.+)\.$/, "Đã mở lộ trình từ $1."],
+    [/^Restored exact saved plan \((\d+) courses? kept over fresh solve\)$/, "Đã mở đúng lộ trình đã lưu ($1 môn khác với kết quả tính mới)"],
+    [/^Placed at term (\d+) from saved plan\.$/, "Xếp ở kỳ $1 theo lộ trình đã lưu."],
+    [/^Removed from curriculum: (.+)$/, "Không còn trong chương trình: $1"],
+    [/^No longer offered in saved term: (.+)$/, "Không còn mở ở kỳ đã lưu: $1"],
   ],
   en: [
     [/^(\d+) môn hợp lệ thỏa môn tiên quyết và lịch mở lớp$/, "$1 courses meet the prerequisites and are offered"],
@@ -128,7 +148,7 @@ function apply(node, key, read, write, lang) {
 
 function visit(root, lang) {
   if (root.nodeType === Node.TEXT_NODE) {
-    if (!root.parentElement?.closest("script, style, pre, .item-name, .course-card:not(.add-course-card) h3")) {
+    if (!root.parentElement?.closest("script, style, pre, [data-no-translate], .item-name, .course-card:not(.add-course-card) h3")) {
       apply(root, "text", () => root.data, (v) => { root.data = v; }, lang);
     }
     return;
