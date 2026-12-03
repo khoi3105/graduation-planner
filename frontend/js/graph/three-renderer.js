@@ -3,6 +3,7 @@ import { OrbitControls } from "../../vendor/three/OrbitControls.js";
 import { GRAPH, REDUCED_MOTION } from "../config.js";
 import { groupOf, shortName, statusOf } from "../model.js";
 import { palette } from "../theme.js";
+import { FOCUS, layoutFocus } from "./focus-layout.js";
 import { createGpuRenderer } from "./gpu.js";
 import { layoutCategoriesFlow, prerequisiteDepths } from "./layout.js";
 
@@ -37,6 +38,15 @@ const LABEL_CELL_FACTOR = 2.5; // a boosted label may be this many cell-widths w
 const EDGE_IDLE = 0.17;
 const EDGE_IDLE_UNAVAILABLE = 0.3;
 const EDGE_DIM = 0.04;
+
+// Selection: the course and its whole chain move into a readable group in front of everything else.
+const RELOCATE_MS = 750;
+const RELOCATE_STAGGER_MS = 60; // per prerequisite step away from the clicked course
+const FOCUS_PAD_PX = { top: 96, bottom: 130, side: 90 }; // clear of the buttons, zoom HUD and action bar
+const FOCUS_LIFT = 600; // how far in front of the rest of the graph the group sits
+const NODE_FADED = 0.07;
+const GROUP_FADED = 0.3;
+const easeInOutCubic = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
 // Motion
 const ARRIVE_MS = 850; // a shape flies from where it was (or its category centre) to its place
@@ -275,6 +285,11 @@ export class ThreeGraphRenderer {
     this.hover = null;
     this.related = new Set();
     this.drag = null;
+    this.plan = null; // focus layout of the selected course
+    this.motion = null; // running relocation of nodes and camera
+    this.homeView = null; // camera as it was before the first selection
+    this.focusNormal = new THREE.Vector3(0, 0, 1);
+    this.groupMaterials = [];
     this.fitDistance = 1;
     this.reveal = 1; // 0..1: edges and labels fade in once the shapes have arrived
     this.arrival = null; // running arrival animation, if any
@@ -315,7 +330,7 @@ export class ThreeGraphRenderer {
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
     this.resizeObserver.disconnect();
-    this.#cancelFocus();
+    this.motion = null;
     this.controls?.dispose();
     this.renderer.dispose();
     this.#clearGraph();
@@ -346,10 +361,15 @@ export class ThreeGraphRenderer {
     this.selected = this.courseById.has(this.selected) ? this.selected : null;
     this.hover = this.courseById.has(this.hover) ? this.hover : null;
     this.#buildGraph(this.data);
-    if (!this.camera || fit) this.#setMode(this.mode, true);
+    if (!this.camera || fit) {
+      this.homeView = null;
+      this.#setMode(this.mode, true);
+    }
+    if (this.selected) this.#relocate(this.selected);
     else {
+      if (this.homeView) this.#moveCamera(this.homeView);
+      this.homeView = null;
       this.#applyFocus();
-      this.#render();
     }
     this.#startLoop();
   }
@@ -358,8 +378,11 @@ export class ThreeGraphRenderer {
     if (mode !== "2d" && mode !== "3d") return;
     if (this.mode === mode && this.camera) return;
     this.mode = mode;
+    this.motion = null;
+    this.homeView = null;
     this.#buildGraph(this.data);
     this.#setMode(mode, true);
+    if (this.selected) this.#relocate(this.selected);
     this.#startLoop();
   }
 
@@ -370,60 +393,33 @@ export class ThreeGraphRenderer {
   select(id) {
     if (!this.courseById.has(id)) return;
     this.selected = id;
-    this.#applyFocus();
-    this.focusOn(id);
+    this.#relocate(id);
   }
 
   clearSelection() {
+    if (!this.selected) return;
     this.selected = null;
-    this.#applyFocus();
+    this.plan = null;
+    this.focusNormal.set(0, 0, 1);
+    const targets = new Map(
+      [...this.nodeGroups].map(([id, g]) => [id, g.userData.home]),
+    );
+    const view = this.homeView;
+    this.homeView = null;
+    this.#startMotion(targets, view);
   }
 
   focusOn(id) {
-    const node = this.nodeGroups.get(id);
-    if (!node || !this.controls) return;
-    this.#cancelFocus();
-    const targetFrom = this.controls.target.clone();
-    const targetTo = node.position.clone();
-    const offset = this.camera.position.clone().sub(targetFrom);
-    if (this.mode === "2d") {
-      this.camera.zoom = Math.max(this.camera.zoom, GRAPH.focusMinZoom);
-      this.camera.updateProjectionMatrix();
-    } else {
-      const currentDistance = offset.length();
-      const nextDistance = Math.min(currentDistance, this.fitDistance * 0.55);
-      offset.setLength(Math.max(nextDistance, 100));
-    }
-
-    if (REDUCED_MOTION) {
-      this.controls.target.copy(targetTo);
-      this.camera.position.copy(targetTo).add(offset);
-      this.controls.update();
-      return;
-    }
-
-    const cameraFrom = this.camera.position.clone();
-    const start = performance.now();
-    const animate = (now) => {
-      const progress = clamp((now - start) / GRAPH.glideMs, 0, 1);
-      const eased = 1 - (1 - progress) ** 3;
-      this.controls.target.lerpVectors(targetFrom, targetTo, eased);
-      this.camera.position.lerpVectors(
-        cameraFrom,
-        targetTo.clone().add(offset),
-        eased,
-      );
-      this.controls.update();
-      this.#updateZoom();
-      this.#render();
-      if (progress < 1) this.focusFrame = requestAnimationFrame(animate);
-      else this.focusFrame = 0;
-    };
-    this.focusFrame = requestAnimationFrame(animate);
+    this.select(id);
   }
 
   fit() {
-    this.#cancelFocus();
+    // with a selection, "fit" means the selected group
+    if (this.selected) {
+      this.#relocate(this.selected);
+      return;
+    }
+    this.motion = null;
     this.#fitCamera();
     this.controls?.update();
     this.#updateZoom();
@@ -431,6 +427,7 @@ export class ThreeGraphRenderer {
   }
 
   zoomBy(factor) {
+    this.#releaseCamera();
     if (this.mode === "2d") {
       this.camera.zoom = clamp(this.camera.zoom * factor, 0.1, 8);
       this.camera.updateProjectionMatrix();
@@ -455,6 +452,10 @@ export class ThreeGraphRenderer {
       t.closest("input, textarea, select, [contenteditable]")
     )
       return;
+    if (event.code === "Escape" && this.selected) {
+      this.onClear();
+      return;
+    }
     const key = KEY_ALIASES[event.code] || event.code;
     if (!MOVE_KEYS.has(key)) return;
     event.preventDefault(); // arrows must not scroll the page
@@ -482,6 +483,7 @@ export class ThreeGraphRenderer {
 
   panByPixels(dx, dy) {
     if (!this.controls || !this.camera) return;
+    this.#releaseCamera();
     const canvas = this.renderer.domElement;
     const scale =
       this.mode === "2d"
@@ -521,6 +523,9 @@ export class ThreeGraphRenderer {
     this.nodeMeshes = [];
     this.edgeObjects = [];
     this.groupCenters.clear();
+    this.groupMaterials = [];
+    this.plan = null;
+    this.focusNormal.set(0, 0, 1);
   }
 
   #buildGraph(data) {
@@ -705,6 +710,7 @@ export class ThreeGraphRenderer {
         }),
       );
       const mesh = new THREE.Mesh(geometry, material);
+      this.groupMaterials.push({ mat: material, base: material.opacity });
       mesh.renderOrder = -2;
       mesh.position.set(group.x, group.y, centerZ - (is3d ? 0 : 2));
       this.scene.add(mesh);
@@ -723,6 +729,7 @@ export class ThreeGraphRenderer {
             }),
           ),
         );
+        this.groupMaterials.push({ mat: rim.material, base: 1 });
         rim.renderOrder = -1;
         rim.position.set(group.x, group.y, -1);
         this.scene.add(rim);
@@ -785,26 +792,12 @@ export class ThreeGraphRenderer {
         (crossGroup ? 0.55 : 1);
       const arrowOpacity = Math.min(1, opacity + 0.12);
 
-      const startPoint = new THREE.Vector3(start.x, start.y, zOf(edge.source));
-      const endPoint = new THREE.Vector3(end.x, end.y, zOf(edge.target));
-      const direction = endPoint.clone().sub(startPoint);
-      if (direction.lengthSq() < 1) direction.set(1, 0, 0);
-      direction.normalize();
-      const from = startPoint.clone().addScaledVector(direction, EDGE_GAP);
-      const to = endPoint.clone().addScaledVector(direction, -EDGE_GAP);
-      // long links arc a little more, so a bundle fans out instead of stacking on one line
-      const length = from.distanceTo(to);
-      const offset =
-        ((index % 5) - 2) * 18 +
-        Math.sign((index % 2) - 0.5) * Math.min(260, length * 0.06);
-      const control = from.clone().add(to).multiplyScalar(0.5);
-      const xy = new THREE.Vector2(to.x - from.x, to.y - from.y);
-      if (xy.lengthSq() > 0) {
-        xy.normalize();
-        control.x -= xy.y * offset;
-        control.y += xy.x * offset;
-      }
-      const curve = new THREE.QuadraticBezierCurve3(from, control, to);
+      const curve = this.#edgeCurve(
+        new THREE.Vector3(start.x, start.y, zOf(edge.source)),
+        new THREE.Vector3(end.x, end.y, zOf(edge.target)),
+        index,
+        false,
+      );
       const geometry = this.#track(
         new THREE.TubeGeometry(curve, 20, EDGE_RADIUS, 6, false),
       );
@@ -828,13 +821,12 @@ export class ThreeGraphRenderer {
           }),
         ),
       );
-      const tangent = curve.getTangentAt(0.97).normalize();
-      arrow.position.copy(curve.getPointAt(0.97));
-      arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+      this.#placeArrow(arrow, curve);
       this.scene.add(line, arrow);
       this.edgeObjects.push({
         source: edge.source,
         target: edge.target,
+        index,
         line,
         arrow,
         curve,
@@ -842,6 +834,54 @@ export class ThreeGraphRenderer {
         opacity,
         arrowOpacity,
       });
+    }
+  }
+
+  #edgeCurve(startPoint, endPoint, index, focused) {
+    const direction = endPoint.clone().sub(startPoint);
+    if (direction.lengthSq() < 1) direction.set(1, 0, 0);
+    direction.normalize();
+    const from = startPoint.clone().addScaledVector(direction, EDGE_GAP);
+    const to = endPoint.clone().addScaledVector(direction, -EDGE_GAP);
+    // long links arc a little more, so a bundle fans out instead of stacking on one line
+    const length = from.distanceTo(to);
+    const offset = focused
+      ? ((index % 5) - 2) * 14
+      : ((index % 5) - 2) * 18 +
+        Math.sign((index % 2) - 0.5) * Math.min(260, length * 0.06);
+    const control = from.clone().add(to).multiplyScalar(0.5);
+    const side = new THREE.Vector3().crossVectors(this.focusNormal, direction);
+    if (side.lengthSq() > 1e-6) control.addScaledVector(side.normalize(), offset);
+    return new THREE.QuadraticBezierCurve3(from, control, to);
+  }
+
+  #placeArrow(arrow, curve) {
+    const tangent = curve.getTangentAt(0.97).normalize();
+    arrow.position.copy(curve.getPointAt(0.97));
+    arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+  }
+
+  // Reshape the edges touching `ids` in place, following wherever their nodes are right now.
+  #refreshEdges(ids) {
+    for (const edge of this.edgeObjects) {
+      if (!ids.has(edge.source) && !ids.has(edge.target)) continue;
+      if (this.selected && edge.line.material.opacity === 0) continue;
+      const a = this.nodeGroups.get(edge.source);
+      const b = this.nodeGroups.get(edge.target);
+      if (!a || !b) continue;
+      const focused =
+        !!this.plan?.positions.has(edge.source) &&
+        this.plan.positions.has(edge.target);
+      edge.curve = this.#edgeCurve(a.position, b.position, edge.index, focused);
+      const next = new THREE.TubeGeometry(edge.curve, 20, EDGE_RADIUS, 6, false);
+      for (const name of ["position", "normal"]) {
+        const attribute = edge.line.geometry.attributes[name];
+        attribute.array.set(next.attributes[name].array);
+        attribute.needsUpdate = true;
+      }
+      next.dispose();
+      edge.line.geometry.boundingSphere = null; // recomputed for culling
+      this.#placeArrow(edge.arrow, edge.curve);
     }
   }
 
@@ -885,6 +925,9 @@ export class ThreeGraphRenderer {
       group.userData.pop = 1;
       group.userData.focusScale = 1;
       group.userData.focusTarget = 1;
+      group.userData.alpha = 1;
+      group.userData.alphaTarget = 1;
+      group.userData.home = group.position.clone();
       const mats = [];
       const material = (color, side) => {
         const mat = this.#track(
@@ -1068,7 +1111,23 @@ export class ThreeGraphRenderer {
         active = true;
       } else u.focusScale = u.focusTarget;
       group.scale.setScalar(Math.max(0.001, u.pop * u.focusScale));
+      const fade = u.alphaTarget - u.alpha;
+      if (Math.abs(fade) > 0.004) {
+        u.alpha += fade * 0.18;
+        active = true;
+      } else u.alpha = u.alphaTarget;
+      this.#paintNode(group);
     }
+    const groupAlpha = this.selected ? GROUP_FADED : 1;
+    for (const entry of this.groupMaterials) {
+      const fade = entry.base * groupAlpha - entry.mat.opacity;
+      if (Math.abs(fade) > 0.002) {
+        entry.mat.opacity += fade * 0.18;
+        active = true;
+      } else entry.mat.opacity = entry.base * groupAlpha;
+    }
+
+    if (this.#stepMotion(now)) active = true;
 
     if (this.particles.length) {
       for (const particle of this.particles) {
@@ -1083,6 +1142,184 @@ export class ThreeGraphRenderer {
     if (relight) this.#applyFocus(false);
     this.#render();
     if (active) this.#startLoop();
+  }
+
+  // ---- relocation ------------------------------------------------------------------------------
+
+  // Move the selected course and its whole chain into the focus layout, and centre the camera on it.
+  #relocate(id) {
+    if (!this.camera || !this.controls || !this.nodeGroups.has(id)) return;
+    this.homeView ||= this.#currentView();
+    const canvas = this.renderer.domElement;
+    const width = Math.max(canvas.clientWidth, 1);
+    const height = Math.max(canvas.clientHeight, 1);
+    const sizes = new Map(
+      this.labels
+        .filter((l) => l.kind === "name")
+        .map((l) => [l.courseId, l]),
+    );
+    const plan = layoutFocus(
+      id,
+      this.incoming,
+      this.outgoing,
+      (node) => sizes.get(node) ?? { w: 300, h: 110, drop: NODE_RADIUS },
+      {
+        width: Math.max(width - 2 * FOCUS_PAD_PX.side, width * 0.6),
+        height: Math.max(
+          height - FOCUS_PAD_PX.top - FOCUS_PAD_PX.bottom,
+          height * 0.5,
+        ),
+      },
+    );
+    this.plan = plan;
+
+    // The group faces the viewer, in front of every other object, so nothing can cover it.
+    const is3d = this.mode === "3d";
+    const normal = is3d
+      ? this.camera.position.clone().sub(this.controls.target).normalize()
+      : new THREE.Vector3(0, 0, 1);
+    const quaternion = is3d
+      ? this.camera.quaternion.clone()
+      : new THREE.Quaternion();
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(quaternion);
+    this.focusNormal.copy(normal);
+
+    const home = this.nodeGroups.get(id).userData.home;
+    const origin = home.clone();
+    if (is3d && this.spheres.length) {
+      const middle = new THREE.Vector3();
+      for (const s of this.spheres) middle.add(new THREE.Vector3(s.x, s.y, s.z));
+      middle.multiplyScalar(1 / this.spheres.length);
+      const front = Math.max(
+        ...this.spheres.map(
+          (s) => new THREE.Vector3(s.x, s.y, s.z).sub(middle).dot(normal) + s.r,
+        ),
+      );
+      origin.copy(middle).addScaledVector(normal, front + FOCUS_LIFT);
+    } else origin.z = FOCUS_LIFT;
+
+    const place = (p) =>
+      origin.clone().addScaledVector(right, p.x).addScaledVector(up, p.y);
+    const targets = new Map();
+    for (const [node, group] of this.nodeGroups) {
+      const p = plan.positions.get(node);
+      targets.set(node, p ? place(p) : group.userData.home);
+    }
+
+    // centre the group in the area left free by the on-screen controls
+    const target = place(plan.center).addScaledVector(
+      up,
+      (FOCUS_PAD_PX.top - FOCUS_PAD_PX.bottom) / 2 / plan.ppu,
+    );
+    let view;
+    if (is3d) {
+      const distance =
+        height /
+        (2 * plan.ppu * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
+      view = {
+        target,
+        position: target.clone().addScaledVector(normal, distance),
+        zoom: 1,
+      };
+    } else {
+      view = {
+        target,
+        position: new THREE.Vector3(target.x, target.y, 10000),
+        zoom: (plan.ppu * (this.camera.top - this.camera.bottom)) / height,
+      };
+    }
+    this.#startMotion(targets, view);
+  }
+
+  #currentView() {
+    return {
+      target: this.controls.target.clone(),
+      position: this.camera.position.clone(),
+      zoom: this.camera.zoom,
+    };
+  }
+
+  #moveCamera(view) {
+    this.controls.target.copy(view.target);
+    this.camera.position.copy(view.position);
+    this.camera.zoom = view.zoom;
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+    this.#updateZoom();
+  }
+
+  // The user took over the camera: let the nodes finish, but stop steering the view.
+  #releaseCamera() {
+    if (this.motion) this.motion.view = null;
+  }
+
+  #startMotion(targets, view) {
+    // a relocation replaces the arrival animation, picking up from wherever the shapes are
+    this.arrival = null;
+    this.reveal = 1;
+    const items = [];
+    let latest = 0;
+    for (const [id, group] of this.nodeGroups) {
+      group.userData.tween = null;
+      group.userData.pop = 1;
+      const to = targets.get(id);
+      if (!to || group.position.distanceToSquared(to) < 1) continue;
+      const p = this.plan?.positions.get(id);
+      const delay = p
+        ? Math.min(4, Math.round(Math.abs(p.x) / 600)) * RELOCATE_STAGGER_MS
+        : 0;
+      items.push({ id, group, from: group.position.clone(), to: to.clone(), delay });
+      latest = Math.max(latest, delay + RELOCATE_MS);
+    }
+    this.motion = {
+      start: performance.now(),
+      duration: Math.max(latest, RELOCATE_MS),
+      items,
+      from: this.#currentView(),
+      view,
+    };
+    this.#applyFocus(false);
+    // after a rebuild, edges must also catch up with shapes that are already where they belong
+    this.#refreshEdges(new Set(this.nodeGroups.keys()));
+    if (REDUCED_MOTION) this.#stepMotion(Infinity);
+    this.#render();
+    this.#startLoop();
+  }
+
+  #stepMotion(now) {
+    const motion = this.motion;
+    if (!motion) return false;
+    const elapsed = now - motion.start;
+    const moved = new Set();
+    for (const item of motion.items) {
+      const t = clamp((elapsed - item.delay) / RELOCATE_MS, 0, 1);
+      item.group.position.lerpVectors(item.from, item.to, easeInOutCubic(t));
+      moved.add(item.id);
+    }
+    this.#refreshEdges(moved);
+    const done = elapsed >= motion.duration;
+    if (motion.view) {
+      const t = easeInOutCubic(clamp(elapsed / RELOCATE_MS, 0, 1));
+      const { from, view } = motion;
+      this.#moveCamera({
+        target: from.target.clone().lerp(view.target, t),
+        position: from.position.clone().lerp(view.position, t),
+        // interpolated geometrically, so zooming feels even
+        zoom: from.zoom * (view.zoom / from.zoom) ** t,
+      });
+    }
+    if (done) this.motion = null;
+    return !done;
+  }
+
+  #paintNode(group) {
+    const alpha = group.userData.alpha;
+    for (const { mat, base } of group.userData.mats ?? [])
+      mat.opacity = base * alpha;
+    for (const child of group.children) {
+      if (child.isSprite) child.material.opacity = alpha * this.reveal;
+    }
   }
 
   // ---- camera ----------------------------------------------------------------------------------
@@ -1121,6 +1358,7 @@ export class ThreeGraphRenderer {
       this.controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
       this.controls.mouseButtons.RIGHT = THREE.MOUSE.PAN;
     }
+    this.controls.addEventListener("start", () => this.#releaseCamera());
     this.controls.addEventListener("change", () => {
       this.#updateZoom();
       this.#render();
@@ -1271,6 +1509,7 @@ export class ThreeGraphRenderer {
     }
     this.camera.updateProjectionMatrix();
     this.controls?.update();
+    if (this.selected) this.#relocate(this.selected);
     this.#render();
   }
 
@@ -1298,12 +1537,10 @@ export class ThreeGraphRenderer {
     const reveal = this.reveal;
 
     for (const [id, group] of this.nodeGroups) {
-      const factor = !focus || related.has(id) ? 1 : 0.16;
-      for (const { mat, base } of group.userData.mats ?? [])
-        mat.opacity = base * factor;
-      for (const child of group.children) {
-        if (child.isSprite) child.material.opacity = factor * reveal;
-      }
+      group.userData.alphaTarget =
+        !focus || related.has(id) ? 1 : this.selected ? NODE_FADED : 0.16;
+      if (REDUCED_MOTION) group.userData.alpha = group.userData.alphaTarget;
+      this.#paintNode(group);
       group.userData.focusTarget =
         id === this.selected ? 1.18 : id === this.hover ? 1.12 : 1;
     }
@@ -1327,8 +1564,9 @@ export class ThreeGraphRenderer {
         edge.line.material.opacity = edge.arrow.material.opacity = reveal;
         lit.push(edge);
       } else {
-        edge.line.material.opacity = edge.arrow.material.opacity =
-          EDGE_DIM * reveal;
+        edge.line.material.opacity = edge.arrow.material.opacity = this.selected
+          ? 0
+          : EDGE_DIM * reveal;
       }
     }
     this.#syncParticles(lit);
@@ -1383,7 +1621,7 @@ export class ThreeGraphRenderer {
     if (event.button !== 0) return;
     const id = this.#pickNode(event);
     if (id) {
-      this.#cancelFocus();
+      this.motion && this.#stepMotion(Infinity); // grab a settled node
       this.controls.enabled = false;
       this.drag = {
         id,
@@ -1466,34 +1704,13 @@ export class ThreeGraphRenderer {
     const node = this.nodeGroups.get(this.drag.id);
     node.userData.tween = null;
     node.position.copy(world);
-    const course = this.courseById.get(this.drag.id);
-    this.positions.set(this.drag.id, { x: world.x, y: world.y });
-    if (course) this.#rebuildConnectedEdges(this.drag.id);
-    this.#render();
-  }
-
-  #rebuildConnectedEdges(id) {
-    const affected = this.edgeObjects.filter(
-      (edge) => edge.source === id || edge.target === id,
-    );
-    for (const edge of affected) {
-      this.scene.remove(edge.line, edge.arrow);
-      edge.line.geometry.dispose();
-      edge.line.material.dispose();
-      edge.arrow.material.dispose();
-      this.resources.delete(edge.line.geometry);
-      this.resources.delete(edge.line.material);
-      this.resources.delete(edge.arrow.material);
+    // a drag inside the focus group is temporary; otherwise it moves the course for good
+    if (!this.selected) {
+      node.userData.home.copy(world);
+      this.positions.set(this.drag.id, { x: world.x, y: world.y });
     }
-    this.edgeObjects = this.edgeObjects.filter(
-      (edge) => edge.source !== id && edge.target !== id,
-    );
-    const zOf = (id) => this.nodeGroups.get(id)?.position.z ?? 0;
-    this.#buildEdges(
-      this.edges.filter((edge) => edge.source === id || edge.target === id),
-      zOf,
-    );
-    this.#applyFocus();
+    this.#refreshEdges(new Set([this.drag.id]));
+    this.#render();
   }
 
   #pickNode(event) {
@@ -1504,7 +1721,11 @@ export class ThreeGraphRenderer {
     );
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(point, this.camera);
-    const hit = raycaster.intersectObjects(this.nodeMeshes, false)[0];
+    // while a course is selected the faded ones behind it are not clickable
+    const meshes = this.selected
+      ? this.nodeMeshes.filter((m) => this.related.has(m.userData.courseId))
+      : this.nodeMeshes;
+    const hit = raycaster.intersectObjects(meshes, false)[0];
     return hit?.object.userData.courseId ?? null;
   }
 
@@ -1580,8 +1801,8 @@ export class ThreeGraphRenderer {
           : 1;
       label.sprite.scale.set(label.w * s, label.h * s, 1);
       label.sprite.position.copy(label.anchor);
-      label.sprite.visible = ppu > 0;
-      if (ppu > 0)
+      label.sprite.visible = ppu > 0 && !this.selected;
+      if (label.sprite.visible)
         placed.push(
           screenRect(label.anchor, ppu, label.w * s, label.h * s, null),
         );
@@ -1590,6 +1811,7 @@ export class ThreeGraphRenderer {
     // pinned, related to the focus) are allowed to sit over a neighbouring shape rather than disappear
     const shapeRects = [];
     for (const [id, group] of this.nodeGroups) {
+      if (this.selected && !this.related.has(id)) continue;
       const ppu = this.#ppuAt(group.position, height);
       if (ppu > 0)
         shapeRects.push(
@@ -1612,10 +1834,22 @@ export class ThreeGraphRenderer {
         continue;
       }
       const ppu = this.#ppuAt(group.position, height);
-      const cap = Math.min(NAME_MAX_BOOST, (LABEL_CELL_FACTOR * 310) / label.w);
+      // in the focus group the layout has already reserved room for labels of this size
+      const inFocus = !!this.selected && this.related.has(label.courseId);
+      if (this.selected && !inFocus) {
+        label.sprite.visible = false;
+        continue;
+      }
+      const cap = inFocus
+        ? (this.plan?.labelScale ?? 1)
+        : Math.min(NAME_MAX_BOOST, (LABEL_CELL_FACTOR * 310) / label.w);
       const s =
         ppu > 0
-          ? clamp(NAME_TARGET_PX / (NAME_FONT * ppu), 1, Math.max(1, cap))
+          ? clamp(
+              (inFocus ? FOCUS.targetTextPx : NAME_TARGET_PX) / (NAME_FONT * ppu),
+              1,
+              Math.max(1, cap),
+            )
           : 1;
       const w = label.w * s;
       const h = label.h * s;
@@ -1628,6 +1862,10 @@ export class ThreeGraphRenderer {
         rank += 100;
       const world = group.position.clone();
       world.y += label.sprite.position.y * group.scale.y;
+      if (inFocus) {
+        label.sprite.visible = ppu > 0; // every pre/post course keeps its label
+        continue;
+      }
       candidates.push({ label, ppu, w, h, rank, world, readable });
     }
     candidates.sort((a, b) => b.rank - a.rank);
@@ -1663,10 +1901,5 @@ export class ThreeGraphRenderer {
     if (!this.renderer || !this.camera) return;
     this.#updateLabels();
     this.renderer.render(this.scene, this.camera);
-  }
-
-  #cancelFocus() {
-    if (this.focusFrame) cancelAnimationFrame(this.focusFrame);
-    this.focusFrame = 0;
   }
 }
