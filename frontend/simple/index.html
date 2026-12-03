@@ -6,23 +6,18 @@
 <title>Lộ trình học tập</title>
 <link rel="icon" type="image/jpeg" href="/assets/huy.jpg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/settings.css">
 </head>
 <body>
 <header class="top">
   <h1 data-i18n="title"></h1>
-  <label class="lang"><span data-i18n="theme"></span> <select id="theme" aria-label="Theme"></select></label>
-  <label class="lang">🌐 <select id="lang" aria-label="Language"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
+  <button type="button" id="settingsBtn" class="btn" aria-haspopup="dialog" aria-expanded="false">
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.97z"/></svg>
+  </button>
 </header>
 <main>
   <form id="form" class="panel">
     <label><span data-i18n="student"></span><select id="case"></select></label>
-    <label><span data-i18n="program"></span>
-      <select id="program">
-        <option value="clc" data-i18n="prog_clc"></option>
-        <option value="dai_tra" data-i18n="prog_dai_tra"></option>
-        <option value="tieng_anh" data-i18n="prog_tieng_anh"></option>
-      </select>
-    </label>
     <label><span data-i18n="major"></span><select id="major"></select></label>
     <div class="actions">
       <button type="button" id="importBtn" class="btn" data-i18n="import"></button>
@@ -47,6 +42,19 @@
   <details id="removed" hidden><summary></summary><ul></ul></details>
 </main>
 <div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="loading" role="status" aria-live="polite" hidden>
+  <div class="loading-card"><div class="spinner" aria-hidden="true"></div><strong id="loadingText"></strong><span id="loadingSub"></span></div>
+</div>
+<dialog id="importDialog">
+  <div class="dlg-head"><h2 data-i18n="import"></h2><button type="button" id="importClose" class="icon always" data-i18n-title="close">✕</button></div>
+  <h3 data-i18n="bm_title"></h3>
+  <ol class="steps"><li data-i18n="bm_step1"></li><li data-i18n="bm_step2"></li><li data-i18n="bm_step3"></li></ol>
+  <div class="dlg-actions"><a id="bookmarklet" class="btn primary" draggable="true">HCMUS Import Scores</a><button type="button" id="copyBookmarklet" class="btn" data-i18n="bm_copy"></button></div>
+  <p id="importHint" class="muted" role="status"></p>
+  <h3 data-i18n="file_title"></h3>
+  <p class="muted" data-i18n="file_help"></p>
+  <div class="dlg-actions"><button type="button" id="chooseFile" class="btn" data-i18n="file_choose"></button><button type="button" id="clearImport" class="btn" data-i18n="import_clear" hidden></button></div>
+</dialog>
 <dialog id="addDialog">
   <div class="dlg-head"><h2 id="addTitle"></h2><button type="button" id="addClose" class="icon always" data-i18n-title="close">✕</button></div>
   <div class="dlg-filters">
