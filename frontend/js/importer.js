@@ -460,6 +460,10 @@ export function initImporter(
 
   saveBtn.addEventListener("click", () => {
     const data = getPlanData?.();
+    if (data?.stale) {
+      setStatus("Rebuild with current rules before saving this plan.", "error");
+      return;
+    }
     if (!["OPTIMAL", "FEASIBLE"].includes(data?.status)) {
       setStatus("There is no plan to save yet.", "error");
       return;
@@ -524,10 +528,11 @@ export function initImporter(
         const parsed = JSON.parse(trimmed);
         const exportedPlan = parseExportedPlan(parsed);
         if (exportedPlan) {
-          await onImportPlan(exportedPlan, file.name);
+          const restored = await onImportPlan(exportedPlan, file.name);
           refreshSettings();
           clearBtn.hidden = !hasImported();
-          setStatus(`Restored planned roadmap from ${file.name}.`, "success");
+          if (restored?.stale) setStatus("Saved plan needs review", "error");
+          else setStatus(`Restored planned roadmap from ${file.name}.`, "success");
           return;
         }
       }
@@ -545,8 +550,13 @@ export function initImporter(
     }
   }
 
+  let pendingFiles = Promise.resolve();
+  function enqueueFile(file) {
+    pendingFiles = pendingFiles.then(() => handleFile(file));
+  }
+
   fileInput.addEventListener("change", () => {
-    handleFile(fileInput.files?.[0]);
+    enqueueFile(fileInput.files?.[0]);
     fileInput.value = "";
   });
 
@@ -558,7 +568,7 @@ export function initImporter(
   dropzone.addEventListener("drop", (e) => {
     e.preventDefault();
     dropzone.classList.remove("dragover");
-    handleFile(e.dataTransfer?.files?.[0]);
+    enqueueFile(e.dataTransfer?.files?.[0]);
   });
 
   clearBtn.addEventListener("click", async () => {
