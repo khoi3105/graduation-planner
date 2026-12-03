@@ -2,6 +2,8 @@
 const FORMATTERS = {
   already_passed: (r) => `Already passed (term ${r.term}), nothing to schedule.`,
   retake_failed: (r) => `Failed earlier (term ${r.term}), must be retaken to earn graduation credits.`,
+  restored_from_plan: (r) => `Placed at term ${r.saved_term} from saved plan.`,
+  restored_unselected: () => "Not selected in the saved plan.",
   prereq_unlocked_by_attempt: (r) =>
     `Prerequisite(s) ${(r.courses || []).join(", ")} were already attempted, so this course is unlocked.`,
   no_offering: () => "Unavailable: the course plan has no offering for it, so the solver cannot place it.",
