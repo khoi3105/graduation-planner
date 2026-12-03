@@ -5,11 +5,13 @@ import { t } from "../simple/i18n.js";
 const NOTES = { passed: "print_passed", retake: "retake", failed: "failed_mark" };
 
 function content(data) {
+  if (!data) return [el("h1", { text: t("print_wait") })];
   const row = (cells, tag = "td") => el("tr", {}, cells.map((text) => el(tag, { text: String(text) })));
-  const terms = buildScheduleTerms(data ?? {});
+  const terms = buildScheduleTerms(data);
   const major = data?.limits?.major;
   return [
     el("h1", { text: major ? `${t("title")} - ${t("m_" + major)}` : t("title") }),
+    ...(data.stale ? [el("p", { text: t("print_stale") })] : []),
     ...terms.map((term) =>
       el("section", {}, [
         el("h2", { text: `${t("term", { t: term.hoc_ky })} - ${t("credits", { n: term.tong_tin_chi })}` }),

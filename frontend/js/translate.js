@@ -6,6 +6,8 @@
 
 // [English, Vietnamese]
 const PHRASES = [
+  ["Saved plan needs review", "Cần kiểm tra lại lộ trình đã lưu"],
+  ["Rebuild with current rules before saving this plan.", "Hãy tính lại theo quy định hiện tại trước khi lưu lộ trình này."],
   ["Menu", "Menu"], ["By term", "Theo học kỳ"], ["By category", "Theo nhóm môn"], ["Prerequisite graph", "Đồ thị tiên quyết"],
   ["Hide not selected", "Ẩn môn chưa chọn"], ["Show reasoning", "Hiện lý do"],
   ["Hide courses the solver left out of the plan (they can still be pinned into a term)", "Ẩn các môn không nằm trong lộ trình (vẫn ghim được vào một kỳ)"],

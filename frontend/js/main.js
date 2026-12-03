@@ -15,7 +15,7 @@ import {
 } from "./model.js";
 import { initParamPanel } from "./params.js";
 import { initImporter, parseStudiedData } from "./importer.js";
-import { buildSearchFromPlanParams, applySavedScheduleOverlay } from "./plan_export.js";
+import { buildSearchFromPlanParams, applySavedScheduleOverlay, meetsCurrentRules } from "./plan_export.js";
 import { Revealer } from "./reveal.js";
 import { THEMES, SIMPLE_URL, applyCssTheme, getTheme, saveTheme } from "./theme.js";
 import { initSettings } from "./settings.js";
@@ -109,7 +109,7 @@ async function clearCompletedImport() {
 async function applyPlanImport(plan) {
   const search = buildSearchFromPlanParams(plan.params || {});
   const nextUrl = `${window.location.pathname}${search}${window.location.hash || ""}`;
-  history.replaceState(null, "", nextUrl);
+  state.importing = true;
   solveStatus.start({ expectedMs: typicalSolveMs(), facts: factsFrom(state.data), label: "Loading plan" });
   let finishNote = "";
   try {
@@ -122,32 +122,26 @@ async function applyPlanImport(plan) {
       diffCount,
     } = applySavedScheduleOverlay(freshData, plan);
 
-    state.data = overlaid;
+    const stale = missingCourses.length > 0 || unofferedCourses.length > 0 ||
+      (plan.scheduleMap && !(await meetsCurrentRules(overlaid, search, plan.params.pin)));
+    history.replaceState(null, "", nextUrl);
+    state.data = stale ? {
+      ...overlaid,
+      stale: true,
+      staleDetails: [
+        ...(missingCourses.length ? [`Removed from curriculum: ${missingCourses.join(", ")}`] : []),
+        ...(unofferedCourses.length ? [`No longer offered in saved term: ${unofferedCourses.join(", ")}`] : []),
+      ],
+    } : overlaid;
     document.body.classList.remove("draft");
     renderAll({ animate: false });
 
-    if (missingCourses.length || unofferedCourses.length) {
-      const items = [
-        ...(missingCourses.length ? [`Removed from curriculum: ${missingCourses.join(", ")}`] : []),
-        ...(unofferedCourses.length ? [`No longer offered in saved term: ${unofferedCourses.join(", ")}`] : []),
-      ];
-      showBanner(ui.banner, {
-        title: "Saved roadmap restored (curriculum offerings changed)",
-        headline: "Showing exact saved placements, though some slots no longer match current offerings.",
-        items,
-        actions: [
-          {
-            label: "Re-solve with current rules",
-            onClick: () => applyPreferences({ subject: "re-solve plan" }),
-          },
-          { label: "Keep viewing saved plan", onClick: renderStatus },
-        ],
-      });
-    } else if (hasSavedSchedule) {
+    if (!stale && hasSavedSchedule) {
       finishNote = diffCount > 0
         ? `Restored exact saved plan (${diffCount} course${diffCount > 1 ? "s" : ""} kept over fresh solve)`
         : "Restored saved plan (100% match)";
     }
+    return state.data;
   } catch (error) {
     showBanner(ui.banner, {
       title: "Could not load imported plan",
@@ -156,13 +150,18 @@ async function applyPlanImport(plan) {
     });
     throw error;
   } finally {
+    state.importing = false;
     solveStatus.finish(finishNote ? { note: finishNote } : {});
   }
 }
 
+function confirmedPlan() {
+  return state.refreshing || state.importing || document.body.classList.contains("draft") ? null : state.data;
+}
+
 const importer = initImporter(ui.importModal, {
   getCatalog: () => state.data?.courses || [],
-  getPlanData: () => state.data,
+  getPlanData: confirmedPlan,
   onImport: applyCompletedImport,
   onImportPlan: applyPlanImport,
   onClear: clearCompletedImport,
@@ -188,7 +187,7 @@ async function switchTheme(name) {
 }
 
 initSettings({ themes: THEMES, getTheme, onTheme: switchTheme });
-initPrintView(() => state.data);
+initPrintView(confirmedPlan);
 
 function isFirstVisit() {
   // Pop the import menu up only when no parameter is set at all (empty query string).
@@ -543,6 +542,15 @@ function renderStatus() {
     onClear: () => applyPreferences({ excludes: [] }),
   });
 
+  if (data.stale) {
+    showBanner(ui.banner, {
+      title: "Saved plan needs review",
+      headline: "Rebuild with current rules before saving this plan.",
+      items: data.staleDetails,
+      actions: [{ label: "Re-solve with current rules", onClick: () => applyPreferences({ subject: "re-solve plan" }) }],
+    });
+    return;
+  }
   if (!data.error) {
     hideBanner(ui.banner);
     return;

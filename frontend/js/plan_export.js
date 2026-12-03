@@ -289,6 +289,27 @@ export function applySavedScheduleOverlay(data, savedPlan) {
   };
 }
 
+export async function meetsCurrentRules(data, search, pins = {}) {
+  if (!["FEASIBLE", "OPTIMAL"].includes(data.status)) return false;
+  const placements = new Map(data.courses.filter((c) => c.term != null).map((c) => [c.id, c.term]));
+  if (Object.entries(pins).some(([id, term]) => placements.get(id) !== Number(term))) return false;
+
+  const scheduled = data.courses.filter((c) => !c.passed && c.term != null);
+  const query = new URLSearchParams(search);
+  const required = { ...pins, ...Object.fromEntries(scheduled.map((c) => [c.id, c.term])) };
+  query.set("pin", Object.entries(required).map(([id, term]) => `${id}:${term}`).join(","));
+  try {
+    const response = await fetch(`/api/run?${query}`);
+    if (!response.ok) return false;
+    const checked = await response.json();
+    if (!["FEASIBLE", "OPTIMAL"].includes(checked.status)) return false;
+    const future = checked.courses.filter((c) => !c.passed && c.term != null);
+    return future.length === scheduled.length && future.every((c) => required[c.id] === c.term);
+  } catch {
+    return false;
+  }
+}
+
 export function buildSearchFromPlanParams(params = {}) {
   const q = new URLSearchParams();
   const formatTermMap = (obj) =>
