@@ -1,10 +1,5 @@
 import { el } from "./dom.js";
-import {
-  buildPlanCsv,
-  buildPlanExportPayload,
-  downloadTextFile,
-  parseExportedPlan,
-} from "./plan_export.js";
+import { parseExportedPlan, savePlanFile } from "./plan_export.js";
 
 const COURSE_CODE_RE = /\b([A-Z]{2,4}\d{4,5})\b/i;
 
@@ -336,7 +331,7 @@ const td=tr.querySelectorAll("td");
 if(td.length<6)return null;
 return{s:td[0].textContent.trim(),c:td[1].textContent.trim(),g:td[5].textContent.trim(),n:td[6]?td[6].textContent.trim():""};
 }).filter(Boolean);
-if(!rows.length){alert("No scores table found. Please navigate to Tra cứu Kết quả học tập.");return;}
+if(!rows.length){alert("No course results found. Please navigate to Tra cứu Kết quả học tập.");return;}
 window.open(${JSON.stringify(appOrigin + appPath)}+"\\x23imported="+encodeURIComponent(JSON.stringify(rows)),"_blank");
 })().catch(e=>alert("Import error: "+e.message));`;
   return "javascript:" + code.replace(/\n+/g, "");
@@ -353,7 +348,7 @@ export function initImporter(
   const clearBtn = el("button", {
     class: "pill-btn import-clear-btn",
     attrs: { type: "button", hidden: "" },
-    text: "Clear imported scores",
+    text: "Clear imported courses",
   });
 
   const fileInput = el("input", {
@@ -375,7 +370,7 @@ export function initImporter(
   const bookmarkLink = el("a", {
     class: "bookmarklet-pill",
     attrs: { href: bookmarkletHref, draggable: "true", title: "Drag to bookmarks bar" },
-    text: "HCMUS Import Scores",
+    text: "HCMUS Import Courses",
   });
   bookmarkLink.addEventListener("click", (e) => {
     e.preventDefault();
@@ -460,45 +455,18 @@ export function initImporter(
     }
   }
 
-  const exportJsonBtn = el("button", {
-    class: "pill-btn",
-    attrs: { type: "button" },
-    text: "Export Plan (.json)",
-  });
-  const exportCsvBtn = el("button", {
-    class: "pill-btn",
-    attrs: { type: "button" },
-    text: "Export Schedule (.csv)",
-  });
+  const saveBtn = el("button", { class: "pill-btn", attrs: { type: "button" }, text: "Save plan (.json)" });
+  const printBtn = el("button", { class: "pill-btn", attrs: { type: "button" }, text: "Print / Save as PDF" });
 
-  const exportPlanAs = (kind) => {
+  saveBtn.addEventListener("click", () => {
     const data = getPlanData?.();
-    if (!data?.courses?.length) {
-      setStatus("Wait for the current plan to finish loading before exporting.", "error");
+    if (!["OPTIMAL", "FEASIBLE"].includes(data?.status)) {
+      setStatus("There is no plan to save yet.", "error");
       return;
     }
-    const major = data.limits?.major || "plan";
-    const cohort = data.cohort ? `-k${data.cohort}` : "";
-    if (kind === "csv") {
-      const csv = buildPlanCsv(data);
-      downloadTextFile(`schedule-${major}${cohort}.csv`, csv, "text/csv;charset=utf-8");
-      setStatus(`Exported schedule CSV (schedule-${major}${cohort}.csv).`, "success");
-      return;
-    }
-    const payload = buildPlanExportPayload(data);
-    downloadTextFile(
-      `plan-${major}${cohort}.json`,
-      JSON.stringify(payload, null, 2),
-      "application/json;charset=utf-8",
-    );
-    setStatus(
-      `Exported planned roadmap (plan-${major}${cohort}.json) — re-import anytime to restore this plan.`,
-      "success",
-    );
-  };
-
-  exportJsonBtn.addEventListener("click", () => exportPlanAs("json"));
-  exportCsvBtn.addEventListener("click", () => exportPlanAs("csv"));
+    setStatus(`Saved ${savePlanFile(data)}. Load it in box 2 to get this plan back.`, "success");
+  });
+  printBtn.addEventListener("click", () => window.print());
 
   const dialog = el("div", { class: "import-dialog", attrs: { role: "dialog", "aria-modal": "true" } }, [
     el("div", { class: "import-dialog-header" }, [
@@ -516,16 +484,16 @@ export function initImporter(
       el("div", { class: "import-actions" }, [bookmarkLink, copyBtn]),
     ]),
     el("section", { class: "import-section" }, [
-      el("h3", { text: "2. Import Scores or Saved Plan (.json / .csv)" }),
+      el("h3", { text: "2. Open Courses or Saved Plan (.json / .csv)" }),
       dropzone,
     ]),
     el("section", { class: "import-section" }, [
-      el("h3", { text: "3. Export Planned Roadmap" }),
+      el("h3", { text: "3. Save or print your plan" }),
       el("p", {
         class: "import-help",
-        text: "Save the current plan, parameters, pins, and exclusions to a JSON file you can re-import later, or export the semester table as CSV.",
+        text: "Save: a file with your whole plan, including pins and removed courses. Load it in box 2 to continue. Print: a clean table by term (Ctrl+P works too).",
       }),
-      el("div", { class: "import-actions" }, [exportJsonBtn, exportCsvBtn]),
+      el("div", { class: "import-actions" }, [saveBtn, printBtn]),
     ]),
     statusEl,
     el("div", { class: "import-footer" }, [clearBtn]),

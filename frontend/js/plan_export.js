@@ -8,7 +8,7 @@ function splitParamTokens(raw) {
     .filter(Boolean);
 }
 
-function buildScheduleTerms(data) {
+export function buildScheduleTerms(data) {
   const courses = data?.courses || [];
   const byTerm = new Map();
   const pushItem = (term, item) => {
@@ -141,33 +141,6 @@ export function buildPlanExportPayload(data, search = window.location.search) {
     },
     lo_trinh_theo_hoc_ky: schedule,
   };
-}
-
-function csvCell(val) {
-  const s = String(val ?? "");
-  return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
-}
-
-export function buildPlanCsv(data) {
-  const schedule = buildScheduleTerms(data);
-  const lines = ["Hoc ky,Ma mon,Ten mon,Tin chi,Nhom,Trang thai"];
-  for (const term of schedule) {
-    for (const m of term.danh_sach_mon) {
-      lines.push(
-        [
-          term.hoc_ky,
-          m.ma_mon,
-          m.ten_mon,
-          m.tin_chi,
-          m.nhom,
-          m.trang_thai,
-        ]
-          .map(csvCell)
-          .join(","),
-      );
-    }
-  }
-  return "\uFEFF" + lines.join("\r\n");
 }
 
 function extractScheduleMap(parsed) {
@@ -356,7 +329,7 @@ export function buildSearchFromPlanParams(params = {}) {
   return s ? `?${s}` : "";
 }
 
-export function downloadTextFile(filename, content, mimeType = "application/json;charset=utf-8") {
+function downloadTextFile(filename, content, mimeType = "application/json;charset=utf-8") {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -366,4 +339,11 @@ export function downloadTextFile(filename, content, mimeType = "application/json
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function savePlanFile(data, search = window.location.search) {
+  const cohort = data.cohort ? `-k${data.cohort}` : "";
+  const filename = `plan-${data.limits?.major || "plan"}${cohort}.json`;
+  downloadTextFile(filename, JSON.stringify(buildPlanExportPayload(data, search), null, 2));
+  return filename;
 }
