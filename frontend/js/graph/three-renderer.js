@@ -471,7 +471,7 @@ export class ThreeGraphRenderer {
       this.#relocate(this.selected);
       return;
     }
-    this.motion = null;
+    this.#releaseCamera();
     this.#fitCamera();
     this.controls?.update();
     this.#updateZoom();
