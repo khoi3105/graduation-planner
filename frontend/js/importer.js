@@ -493,10 +493,8 @@ export function initImporter(
     ]),
     el("section", { class: "import-section" }, [
       el("h3", { text: "3. Save or print your plan" }),
-      el("p", {
-        class: "import-help",
-        text: "Save: a file with your whole plan, including pins and removed courses. Load it in box 2 to continue. Print: a clean table by term (Ctrl+P works too).",
-      }),
+      el("p", { class: "import-help", text: "Save: a file with your whole plan, including pins and removed courses." }),
+      el("p", { class: "import-help", text: "Print: a clean table by term (Ctrl+P works too)." }),
       el("div", { class: "import-actions" }, [saveBtn, printBtn]),
     ]),
     statusEl,
