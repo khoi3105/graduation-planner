@@ -47,13 +47,13 @@ export class GraphView {
         mode: this.mode,
         getPrefs: this.getPrefs,
         onSelect: (id) => {
-          this.selected = id;
           this.renderer?.select(id);
+          this.selected = this.renderer?.activeId ?? id;
           this.#renderActions();
         },
         onClear: () => {
-          this.selected = null;
           this.renderer?.clearSelection();
+          this.selected = this.renderer?.activeId ?? null;
           this.#renderActions();
         },
       });
@@ -88,6 +88,7 @@ export class GraphView {
 
   update(data) {
     this.renderer?.update(data);
+    this.selected = this.renderer?.activeId ?? null;
     this.#renderActions();
   }
 
