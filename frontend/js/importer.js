@@ -1,4 +1,10 @@
 import { el } from "./dom.js";
+import {
+  buildPlanCsv,
+  buildPlanExportPayload,
+  downloadTextFile,
+  parseExportedPlan,
+} from "./plan_export.js";
 
 const COURSE_CODE_RE = /\b([A-Z]{2,4}\d{4,5})\b/i;
 
@@ -336,7 +342,10 @@ window.open(${JSON.stringify(appOrigin + appPath)}+"\\x23imported="+encodeURICom
   return "javascript:" + code.replace(/\n+/g, "");
 }
 
-export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImported, settings, theme }) {
+export function initImporter(
+  modalEl,
+  { getCatalog, getPlanData, onImport, onImportPlan, onClear, hasImported, settings, theme },
+) {
   if (!modalEl) return { open: () => {}, close: () => {}, setStatus: () => {} };
 
   const bookmarkletHref = buildBookmarkletHref();
@@ -359,7 +368,7 @@ export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImport
     fileInput,
     el("strong", { text: "Choose or drop a .json / .csv file" }),
     el("span", {
-      text: "Supports test_case JSON, course-term maps, GPABookmarklet GPA.csv, or simple course_id,term CSV",
+      text: "Supports exported plan JSON, test_case JSON, GPABookmarklet GPA.csv, or simple course_id,term CSV",
     }),
   ]);
 
@@ -451,9 +460,49 @@ export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImport
     }
   }
 
+  const exportJsonBtn = el("button", {
+    class: "pill-btn",
+    attrs: { type: "button" },
+    text: "Export Plan (.json)",
+  });
+  const exportCsvBtn = el("button", {
+    class: "pill-btn",
+    attrs: { type: "button" },
+    text: "Export Schedule (.csv)",
+  });
+
+  const exportPlanAs = (kind) => {
+    const data = getPlanData?.();
+    if (!data?.courses?.length) {
+      setStatus("Wait for the current plan to finish loading before exporting.", "error");
+      return;
+    }
+    const major = data.limits?.major || "plan";
+    const cohort = data.cohort ? `-k${data.cohort}` : "";
+    if (kind === "csv") {
+      const csv = buildPlanCsv(data);
+      downloadTextFile(`schedule-${major}${cohort}.csv`, csv, "text/csv;charset=utf-8");
+      setStatus(`Exported schedule CSV (schedule-${major}${cohort}.csv).`, "success");
+      return;
+    }
+    const payload = buildPlanExportPayload(data);
+    downloadTextFile(
+      `plan-${major}${cohort}.json`,
+      JSON.stringify(payload, null, 2),
+      "application/json;charset=utf-8",
+    );
+    setStatus(
+      `Exported planned roadmap (plan-${major}${cohort}.json) — re-import anytime to restore this plan.`,
+      "success",
+    );
+  };
+
+  exportJsonBtn.addEventListener("click", () => exportPlanAs("json"));
+  exportCsvBtn.addEventListener("click", () => exportPlanAs("csv"));
+
   const dialog = el("div", { class: "import-dialog", attrs: { role: "dialog", "aria-modal": "true" } }, [
     el("div", { class: "import-dialog-header" }, [
-      el("h2", { text: "Import Studied Courses" }),
+      el("h2", { text: "Menu · Import & Export" }),
       closeBtn,
     ]),
     ...(themeSection ? [themeSection] : []),
@@ -467,8 +516,16 @@ export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImport
       el("div", { class: "import-actions" }, [bookmarkLink, copyBtn]),
     ]),
     el("section", { class: "import-section" }, [
-      el("h3", { text: "2. Load .json or .csv file" }),
+      el("h3", { text: "2. Import Scores or Saved Plan (.json / .csv)" }),
       dropzone,
+    ]),
+    el("section", { class: "import-section" }, [
+      el("h3", { text: "3. Export Planned Roadmap" }),
+      el("p", {
+        class: "import-help",
+        text: "Save the current plan, parameters, pins, and exclusions to a JSON file you can re-import later, or export the semester table as CSV.",
+      }),
+      el("div", { class: "import-actions" }, [exportJsonBtn, exportCsvBtn]),
     ]),
     statusEl,
     el("div", { class: "import-footer" }, [clearBtn]),
@@ -490,6 +547,22 @@ export function initImporter(modalEl, { getCatalog, onImport, onClear, hasImport
     if (!file) return;
     try {
       const text = await file.text();
+      const trimmed = text.trim().replace(/^\uFEFF/, "");
+      const looksJson =
+        file.name.toLowerCase().endsWith(".json") ||
+        trimmed.startsWith("{") ||
+        trimmed.startsWith("[");
+      if (looksJson && onImportPlan) {
+        const parsed = JSON.parse(trimmed);
+        const exportedPlan = parseExportedPlan(parsed);
+        if (exportedPlan) {
+          await onImportPlan(exportedPlan, file.name);
+          refreshSettings();
+          clearBtn.hidden = !hasImported();
+          setStatus(`Restored planned roadmap from ${file.name}.`, "success");
+          return;
+        }
+      }
       const result = parseStudiedData(text, getCatalog(), { fileName: file.name });
       if (!result.matchedCount && !result.failedCount) {
         setStatus("No studied courses could be matched from that file.", "error");
