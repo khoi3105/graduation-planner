@@ -17,10 +17,16 @@ const EDGE_RADIUS = 4.5; // prerequisite line thickness
 const EDGE_GAP = NODE_RADIUS * 1.32;
 const FIT_PADDING = 1.03;
 const FIT_PAD_PX = { top: 96, bottom: 130, side: 40 }; // keeps titles clear of the top and the legend clear of the bottom
-const SPREAD_3D = 1.25; // pushes the category clusters apart in 3D
-const DEPTH_STEP_3D = 300; // prerequisite levels sit this far apart on the depth axis
-const VIEW_AZIMUTH = 0.5; // default 3D viewing angle, so depth is visible straight away
-const VIEW_ELEVATION = 0.32;
+const SPREAD_3D = 1.08; // a little extra room between the category discs in 3D
+// 3D overview: the discs stand on a gently curved wall, and inside each one every prerequisite step
+// comes one level towards the viewer, so depth always means the same thing.
+const DEPTH_STEP_3D = 140; // preferred distance between prerequisite levels
+const DEPTH_RELIEF_MAX_3D = 520; // long chains are compressed to stay within this
+const WALL_RADIUS_FACTOR = 0.95; // curve radius relative to the wall width (smaller = more curved)
+const WALL_MIN_RADIUS = 3000;
+const VIEW_AZIMUTH = 0.28; // default 3D viewing angle: depth shows, titles and discs stay readable
+const VIEW_ELEVATION = 0.18;
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 // Course labels are wrapped text blocks (code + name), sized in world units like the old Cytoscape
@@ -40,22 +46,21 @@ const EDGE_IDLE_UNAVAILABLE = 0.3;
 const EDGE_DIM = 0.04;
 
 // Selection: the course and its whole chain move into a readable group in front of everything else.
-const RELOCATE_MS = 750;
-const RELOCATE_STAGGER_MS = 60; // per prerequisite step away from the clicked course
+const RELOCATE_MS = 600;
+const RELOCATE_STAGGER_MS = 30; // per prerequisite step away from the clicked course
 const FOCUS_PAD_PX = { top: 96, bottom: 130, side: 90 }; // clear of the buttons, zoom HUD and action bar (2D)
 const FOCUS_PAD_PX_3D = { top: 40, bottom: 110, side: 70 }; // the ring layout needs the room (3D)
 const FOCUS_LIFT = 600; // how far in front of the rest of the graph the group sits
 const NODE_FADED = 0.07;
 const GROUP_FADED = 0.3;
-// Focus group in 3D: stays on the planeish layout face-on and whenever all side objects remain
-// visible. On a sideway POV where side objects overlap/hide each other, it expands along depth
-// until all side objects are visible, and folds back flat when returning face-on.
-const FOCUS_SIDEWAY_MIN_ANGLE = 0.05; // radians off the face-on axis before sideway expansion applies
-const FOCUS_COLLAPSE_MAX_ANGLE = 0.22; // radians: fold back to the planeish pose near the front axis
+// Focus group in 3D: stays flat unless turning it sideways would really hide courses. That is
+// decided once per selection, on the first camera rotation, and nothing moves again afterwards.
+const SPATIAL_MIN_ANGLE = 0.05; // radians off the face-on axis that counts as a rotation
+const SPATIAL_PROBE_ANGLE = 0.7; // the sideways view the flat group is judged from
+const SPATIAL_MIN_HIDDEN = 1.2; // spread only if this many whole courses' worth would be covered
 const FOCUS_EXPAND_STEP = 340; // base depth spacing (world units) when expanding off the plane
 const INNER_FADED = 0.22; // inside a focus group: courses outside the inner-focused course's own chain
 const INNER_EDGE_FADED = 0.12;
-const easeInOutCubic = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
 // Motion
 const ARRIVE_MS = 850; // a shape flies from where it was (or its category centre) to its place
@@ -288,6 +293,7 @@ export class ThreeGraphRenderer {
     this.resources = new Set();
     this.labels = [];
     this.spheres = [];
+    this.fitPoints = [];
     this.particles = [];
     this.destroyed = false;
     this.selected = null;
@@ -298,6 +304,8 @@ export class ThreeGraphRenderer {
     this.plan = null; // focus layout of the selected course
     this.spatial = false; // focus group has opened into its 3D pose on a sideway POV
     this.orbiting = false; // the user is orbiting the camera right now
+    this.steering = false; // the camera is being moved by us, not the user
+    this.spatialDecided = false; // the flat-or-spread choice for this selection has been made
     this.baseTargets = null;
     this.spatialTargets = null;
     this.focusFrame = null;
@@ -471,11 +479,20 @@ export class ThreeGraphRenderer {
       this.#relocate(this.selected);
       return;
     }
-    this.#releaseCamera();
+    this.#releaseCamera(); // never freeze nodes that are still in flight
+    if (!this.camera || !this.controls) return;
+    // work out the fitted view, put the camera back, then glide there
+    const from = this.#currentView();
+    const frustum = () => (this.mode === "2d" ? this.camera.top - this.camera.bottom : 1);
+    const before = frustum();
     this.#fitCamera();
-    this.controls?.update();
-    this.#updateZoom();
-    this.#render();
+    const view = this.#currentView();
+    from.zoom *= frustum() / before; // same picture in the refitted 2D frustum
+    this.#moveCamera(from);
+    const targets = new Map(
+      [...this.nodeGroups].map(([id, g]) => [id, g.userData.home]),
+    );
+    this.#startMotion(targets, view);
   }
 
   zoomBy(factor) {
@@ -570,6 +587,7 @@ export class ThreeGraphRenderer {
     this.scene.clear();
     this.labels = [];
     this.spheres = [];
+    this.fitPoints = [];
     this.particles = [];
     this.nodeGroups.clear();
     this.nodeMeshes = [];
@@ -606,13 +624,9 @@ export class ThreeGraphRenderer {
       },
     );
     this.depths = depths;
-    const depthValues = [...depths.values()];
-    const centerDepth = depthValues.length
-      ? (Math.min(...depthValues) + Math.max(...depthValues)) / 2
-      : 0;
     const zMap = new Map();
     if (this.mode === "3d")
-      this.#layout3d(data, groups, positions, depths, centerDepth, zMap);
+      this.#layout3d(data, groups, positions, depths, zMap);
     const zOf = (id) => (this.mode === "3d" ? (zMap.get(id) ?? 0) : 0);
     this.positions = positions;
     this.groupLayout = groups;
@@ -634,7 +648,7 @@ export class ThreeGraphRenderer {
         transparent: true,
       }),
     );
-    this.#buildGroups(groups, zOf);
+    this.#buildGroups(groups);
     this.#buildEdges(data.edges, zOf);
     this.#buildNodes(data.courses, zOf);
     this.#planArrival(previous);
@@ -672,122 +686,98 @@ export class ThreeGraphRenderer {
     };
   }
 
-  // 3D: spread the clusters apart, stagger them in depth, and lift each course onto a spherical
-  // shell (alternating front / back) so a category fills a ball instead of lying flat.
-  #layout3d(data, groups, positions, depths, centerDepth, zMap) {
-    const centers = [...groups.values()];
-    if (!centers.length) return;
-    const cx = centers.reduce((sum, g) => sum + g.x, 0) / centers.length;
-    const cy = centers.reduce((sum, g) => sum + g.y, 0) / centers.length;
-    const moved = new Map();
-    let gi = 0;
+  // 3D: stand the category discs on a gently curved wall facing the viewer. Courses keep their
+  // non-overlapping 2D places on the disc and rise from it by prerequisite level.
+  #layout3d(data, groups, positions, depths, zMap) {
+    const all = [...groups.values()];
+    if (!all.length) return;
+    const minX = Math.min(...all.map((g) => g.x - g.radius));
+    const maxX = Math.max(...all.map((g) => g.x + g.radius));
+    const cx = (minX + maxX) / 2;
+    const cy = all.reduce((sum, g) => sum + g.y, 0) / all.length;
+    const wall = Math.max(WALL_MIN_RADIUS, (maxX - minX) * SPREAD_3D * WALL_RADIUS_FACTOR);
+
     for (const [id, g] of groups) {
-      const dx = (g.x - cx) * (SPREAD_3D - 1);
-      const dy = (g.y - cy) * (SPREAD_3D - 1);
-      g.x += dx;
-      g.y += dy;
-      g.z = ((gi++ % 3) - 1) * g.radius * 0.9;
-      moved.set(id, { dx, dy });
-    }
-    const count = new Map();
-    for (const course of data.courses) {
-      const gid = groupOf(course);
-      const g = groups.get(gid);
-      const p = positions.get(course.id);
-      if (!g || !p) continue;
-      const { dx, dy } = moved.get(gid);
-      p.x += dx;
-      p.y += dy;
-      const lx = p.x - g.x;
-      const ly = p.y - g.y;
-      const R = g.radius * 0.9;
-      const shell = Math.sqrt(Math.max(0, R * R - lx * lx - ly * ly));
-      const k = count.get(gid) ?? 0;
-      count.set(gid, k + 1);
-      zMap.set(
-        course.id,
-        g.z +
-          (depths.get(course.id) - centerDepth) * DEPTH_STEP_3D +
-          (k % 2 ? 1 : -1) * shell * 0.85,
+      const members = data.courses.filter(
+        (course) => groupOf(course) === id && positions.has(course.id),
       );
+      const levels = members.map((course) => depths.get(course.id) ?? 0);
+      const low = levels.length ? Math.min(...levels) : 0;
+      const span = levels.length ? Math.max(...levels) - low : 0;
+      const step = span ? Math.min(DEPTH_STEP_3D, DEPTH_RELIEF_MAX_3D / span) : 0;
+
+      const yaw = ((g.x - cx) * SPREAD_3D) / wall; // arc length is kept, so spacing is too
+      const x = cx + wall * Math.sin(yaw);
+      const z = wall * (1 - Math.cos(yaw));
+      const y = cy + (g.y - cy) * SPREAD_3D;
+      // local (across, out) of a disc turned to face the axis of the wall
+      const cos = Math.cos(yaw);
+      const sin = Math.sin(yaw);
+
+      members.forEach((course, i) => {
+        const p = positions.get(course.id);
+        const across = p.x - g.x;
+        const out = (levels[i] - low - span / 2) * step;
+        zMap.set(course.id, z + across * sin + out * cos);
+        p.x = x + across * cos - out * sin;
+        p.y += y - g.y;
+      });
+      Object.assign(g, {
+        x,
+        y,
+        z,
+        yaw,
+        back: (span / 2) * step + NODE_RADIUS * 1.3, // the disc sits behind its lowest course
+      });
     }
   }
 
-  #buildGroups(groups, zOf) {
+  #buildGroups(groups) {
     const colors = palette().groups;
     const theme = themeVars();
+    const is3d = this.mode === "3d";
     for (const [groupId, group] of groups) {
-      const memberIds = [...this.courseById.values()]
-        .filter((course) => groupOf(course) === groupId)
-        .map((course) => course.id);
-      const zValues = memberIds.map(zOf);
-      const centerZ = zValues.length
-        ? zValues.reduce((sum, z) => sum + z, 0) / zValues.length
-        : 0;
       const color = colors[this.groups.ids.indexOf(groupId) % colors.length];
-      const is3d = this.mode === "3d";
-      this.groupCenters.set(
-        groupId,
-        new THREE.Vector3(group.x, group.y, centerZ),
-      );
-      const sphereRadius = is3d
-        ? Math.max(
-            group.radius * 0.5,
-            ...memberIds.map((id) => {
-              const n = this.positions.get(id);
-              return n
-                ? Math.hypot(n.x - group.x, n.y - group.y, zOf(id) - centerZ)
-                : 0;
-            }),
-          ) +
-          NODE_RADIUS * 1.8
-        : group.radius;
-      if (is3d)
-        this.spheres.push({
-          x: group.x,
-          y: group.y,
-          z: centerZ,
-          r: sphereRadius,
-        });
-      const geometry = this.#track(
-        is3d
-          ? new THREE.SphereGeometry(sphereRadius, 36, 24)
-          : new THREE.CircleGeometry(group.radius, 64),
-      );
-      const material = this.#track(
-        new THREE.MeshBasicMaterial({
-          color,
-          transparent: true,
-          opacity: is3d ? 0.1 : 0.1,
-          wireframe: is3d,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        }),
-      );
-      const mesh = new THREE.Mesh(geometry, material);
-      this.groupMaterials.push({ mat: material, base: material.opacity });
-      mesh.renderOrder = -2;
-      mesh.position.set(group.x, group.y, centerZ - (is3d ? 0 : 2));
-      this.scene.add(mesh);
+      const yaw = group.yaw ?? 0;
+      const normal = new THREE.Vector3(-Math.sin(yaw), 0, Math.cos(yaw));
+      const across = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+      const centre = new THREE.Vector3(group.x, group.y, group.z ?? 0);
+      this.groupCenters.set(groupId, centre.clone());
+      const disc = centre.clone().addScaledVector(normal, -(group.back ?? 0));
 
-      if (!is3d) {
-        // a solid coloured rim makes each category read as one Bauhaus disc
-        const rim = new THREE.Mesh(
-          this.#track(
-            new THREE.RingGeometry(group.radius - 14, group.radius, 96),
-          ),
-          this.#track(
-            new THREE.MeshBasicMaterial({
-              color,
-              transparent: true,
-              depthWrite: false,
-            }),
-          ),
+      const addFlat = (geometry, opacity, order, lift) => {
+        const material = this.#track(
+          new THREE.MeshBasicMaterial({
+            color,
+            transparent: true,
+            opacity,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          }),
         );
-        this.groupMaterials.push({ mat: rim.material, base: 1 });
-        rim.renderOrder = -1;
-        rim.position.set(group.x, group.y, -1);
-        this.scene.add(rim);
+        const mesh = new THREE.Mesh(this.#track(geometry), material);
+        mesh.renderOrder = order;
+        mesh.position.copy(disc).addScaledVector(normal, lift);
+        mesh.rotation.y = -yaw;
+        this.groupMaterials.push({ mat: material, base: opacity });
+        this.scene.add(mesh);
+      };
+      addFlat(new THREE.CircleGeometry(group.radius, 64), 0.1, -2, -2);
+      // a solid coloured rim makes each category read as one Bauhaus disc
+      addFlat(new THREE.RingGeometry(group.radius - 14, group.radius, 96), 1, -1, -1);
+
+      if (is3d) {
+        this.spheres.push({ x: disc.x, y: disc.y, z: disc.z, r: group.radius });
+        // what the opening view must show: the rim and the title above it
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          const point = disc.clone().addScaledVector(across, Math.cos(a) * group.radius);
+          point.y += Math.sin(a) * group.radius;
+          this.fitPoints.push(point);
+        }
+        this.fitPoints.push(
+          disc.clone().addScaledVector(Y_AXIS, group.radius + TITLE_MARGIN * 0.5),
+        );
       }
 
       // category title: an ink plate sized to its text, sitting on the top edge of the disc / sphere
@@ -816,11 +806,7 @@ export class ThreeGraphRenderer {
         h: 45,
         target: GROUP_LABEL_PX,
         cap: (group.radius * 2) / (titleWidth / 2),
-        anchor: new THREE.Vector3(
-          group.x,
-          group.y + (is3d ? sphereRadius : group.radius),
-          centerZ,
-        ),
+        anchor: disc.clone().addScaledVector(Y_AXIS, group.radius),
       });
     }
   }
@@ -1070,14 +1056,14 @@ export class ThreeGraphRenderer {
     return this.#spriteFromTexture(this.#track(makeLabel(text, options)));
   }
 
-  // Labels sit on top of everything in 2D (never clipped by a neighbouring shape); in 3D they are depth-tested.
+  // Labels sit on top of everything, never sliced by a shape or disc; #updateLabels resolves collisions.
   #spriteFromTexture(texture) {
     const material = this.#track(
       new THREE.SpriteMaterial({
         map: texture,
         transparent: true,
         depthWrite: false,
-        depthTest: this.mode === "3d",
+        depthTest: false,
       }),
     );
     return new THREE.Sprite(material);
@@ -1206,6 +1192,7 @@ export class ThreeGraphRenderer {
   #relocate(id, { keep = false, keepCamera = false } = {}) {
     if (!this.camera || !this.controls || !this.nodeGroups.has(id)) return;
     this.spatial = keep && this.spatial;
+    this.spatialDecided = keep && this.spatialDecided;
     this.homeView ||= this.#currentView();
     const canvas = this.renderer.domElement;
     const width = Math.max(canvas.clientWidth, 1);
@@ -1284,6 +1271,7 @@ export class ThreeGraphRenderer {
       up,
       (pad.top - pad.bottom) / 2 / plan.ppu,
     );
+    this.focusFrame.target = target;
     let view;
     if (is3d) {
       view = {
@@ -1387,10 +1375,24 @@ export class ThreeGraphRenderer {
     return { count, area, bad };
   }
 
-  // True only when every side object (and the focused course) is clearly visible without overlapping.
-  #allSideObjectsVisible(posMap, camera, gapPx = 2) {
-    if (!posMap || !this.plan || this.plan.positions.size <= 1) return true;
-    return this.#focusOverlap(posMap, camera, gapPx).count === 0;
+  // How much of the group is covered by nearer courses, in "whole courses": a course half hidden
+  // counts 0.5. Light brushing between neighbours stays small; real stacking adds up.
+  #hiddenAmount(posMap, camera) {
+    const { boxes, behind } = this.#focusScreenBoxes(posMap, camera);
+    const covered = boxes.map(() => 0);
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+        const oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+        if (ox <= 0 || oy <= 0) continue;
+        const k = a.ppu < b.ppu ? i : j; // the farther one is the one being hidden
+        const box = boxes[k];
+        covered[k] += (ox * oy) / ((box.x1 - box.x0) * (box.y1 - box.y0));
+      }
+    }
+    return covered.reduce((total, c) => total + Math.min(1, c), behind.size);
   }
 
   // Keep the planeish (x, y) layout and expand side objects in depth along `normal` so all side
@@ -1486,36 +1488,29 @@ export class ThreeGraphRenderer {
     return targets;
   }
 
-  // On a sideway POV, expand the focus group only when not all side objects are visible.
-  // Collapse back when orbiting back near the face-on axis.
-  #checkSpatial(forceRefine = false) {
-    if (this.mode !== "3d" || !this.selected || !this.baseTargets || !this.focusFrame) return;
-    if (!this.plan?.bandOf.size || this.motion?.view) return;
-    if (!forceRefine && !this.orbiting) return;
+  // On the first rotation after a selection, look ahead: would the flat group hide courses when
+  // seen well from the side, in the direction the user is turning? Spread it once, or never.
+  #checkSpatial() {
+    if (this.spatialDecided || this.mode !== "3d" || !this.selected) return;
+    if (!this.baseTargets || !this.focusFrame || !this.plan?.bandOf.size) return;
 
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
-    const angle = dir.angleTo(this.focusNormal);
+    if (dir.angleTo(this.focusNormal) < SPATIAL_MIN_ANGLE) return; // a pan or zoom, not a turn
+    this.spatialDecided = true;
 
-    if (!this.spatial) {
-      if (angle < FOCUS_SIDEWAY_MIN_ANGLE) return;
-      if (this.#allSideObjectsVisible(this.baseTargets, this.camera, 2)) return;
-      this.spatialTargets = this.#buildSpatialTargets(this.camera);
-      this.spatial = true;
-      this.#startMotion(this.spatialTargets, null);
-      return;
-    }
+    const axis = new THREE.Vector3().crossVectors(this.focusNormal, dir).normalize();
+    const probeDir = this.focusNormal.clone().applyAxisAngle(axis, SPATIAL_PROBE_ANGLE);
+    // judged from the framing distance, so the answer does not depend on the current zoom
+    const { target, distance } = this.focusFrame;
+    const probe = this.camera.clone();
+    probe.position.copy(target).addScaledVector(probeDir, distance);
+    probe.lookAt(target);
+    probe.updateMatrixWorld(true);
+    if (this.#hiddenAmount(this.baseTargets, probe) < SPATIAL_MIN_HIDDEN) return;
 
-    if (angle < FOCUS_COLLAPSE_MAX_ANGLE && this.#allSideObjectsVisible(this.baseTargets, this.camera, 12)) {
-      this.spatial = false;
-      this.spatialTargets = null;
-      this.#startMotion(this.baseTargets, null);
-      return;
-    }
-
-    if (forceRefine && !this.#allSideObjectsVisible(this.spatialTargets, this.camera, 2)) {
-      this.spatialTargets = this.#buildSpatialTargets(this.camera);
-      this.#startMotion(this.spatialTargets, null);
-    }
+    this.spatial = true;
+    this.spatialTargets = this.#buildSpatialTargets(probe);
+    this.#startMotion(this.spatialTargets, null);
   }
 
   #currentView() {
@@ -1527,11 +1522,13 @@ export class ThreeGraphRenderer {
   }
 
   #moveCamera(view) {
+    this.steering = true;
     this.controls.target.copy(view.target);
     this.camera.position.copy(view.position);
     this.camera.zoom = view.zoom;
     this.camera.updateProjectionMatrix();
     this.controls.update();
+    this.steering = false;
     this.#updateZoom();
   }
 
@@ -1580,17 +1577,27 @@ export class ThreeGraphRenderer {
     const moved = new Set();
     for (const item of motion.items) {
       const t = clamp((elapsed - item.delay) / RELOCATE_MS, 0, 1);
-      item.group.position.lerpVectors(item.from, item.to, easeInOutCubic(t));
+      item.group.position.lerpVectors(item.from, item.to, easeOutCubic(t));
       moved.add(item.id);
     }
     this.#refreshEdges(moved);
     const done = elapsed >= motion.duration;
     if (motion.view) {
-      const t = easeInOutCubic(clamp(elapsed / RELOCATE_MS, 0, 1));
+      const t = easeOutCubic(clamp(elapsed / RELOCATE_MS, 0, 1));
       const { from, view } = motion;
+      const target = from.target.clone().lerp(view.target, t);
+      // turn and dolly around the target, so the camera never cuts through the graph
+      const a = from.position.clone().sub(from.target);
+      const b = view.position.clone().sub(view.target);
+      const lengthA = a.length() || 1;
+      const lengthB = b.length() || 1;
+      const turn = new THREE.Quaternion().setFromUnitVectors(a.normalize(), b.normalize());
+      const offset = a
+        .applyQuaternion(new THREE.Quaternion().slerp(turn, t))
+        .multiplyScalar(lengthA * (lengthB / lengthA) ** t);
       this.#moveCamera({
-        target: from.target.clone().lerp(view.target, t),
-        position: from.position.clone().lerp(view.position, t),
+        target,
+        position: target.clone().add(offset),
         // interpolated geometrically, so zooming feels even
         zoom: from.zoom * (view.zoom / from.zoom) ** t,
       });
@@ -1646,15 +1653,17 @@ export class ThreeGraphRenderer {
     }
     this.controls.addEventListener("start", () => {
       this.orbiting = true;
-      this.#releaseCamera();
     });
     this.controls.addEventListener("end", () => {
-      if (!this.orbiting) return;
       this.orbiting = false;
-      this.#checkSpatial(true);
     });
     this.controls.addEventListener("change", () => {
-      this.#checkSpatial(false);
+      // our own camera animation also fires "change": only the user's input takes over
+      if (this.steering) return;
+      if (this.orbiting) {
+        this.#releaseCamera();
+        this.#checkSpatial();
+      }
       this.#updateZoom();
       this.#render();
     });
@@ -1740,49 +1749,67 @@ export class ThreeGraphRenderer {
       this.fitDistance = 1;
       this.controls.target.copy(center);
     } else {
-      // Smallest distance at which every category sphere fits the viewport, from an angled view.
-      const spheres = this.spheres.length
-        ? this.spheres
-        : [{ x: 0, y: 0, z: 0, r: 100 }];
-      const lo = new THREE.Vector3(Infinity, Infinity, Infinity);
-      const hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
-      for (const s of spheres) {
-        lo.min(new THREE.Vector3(s.x - s.r, s.y - s.r, s.z - s.r));
-        hi.max(new THREE.Vector3(s.x + s.r, s.y + s.r, s.z + s.r));
-      }
-      const center = lo.clone().add(hi).multiplyScalar(0.5);
+      // Closest view of the disc outlines from the default angle, centred in the area the
+      // on-screen controls leave free.
+      const points = this.fitPoints.length ? this.fitPoints : [new THREE.Vector3()];
       const direction = new THREE.Vector3(
         Math.sin(VIEW_AZIMUTH) * Math.cos(VIEW_ELEVATION),
         Math.sin(VIEW_ELEVATION),
         Math.cos(VIEW_AZIMUTH) * Math.cos(VIEW_ELEVATION),
       );
+      const right = new THREE.Vector3().crossVectors(Y_AXIS, direction).normalize();
+      const up = new THREE.Vector3().crossVectors(direction, right);
+      const cw = Math.max(canvas.clientWidth, 1);
+      const ch = Math.max(canvas.clientHeight, 1);
       const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-      const tanH = tanV * aspect;
-      const fits = (distance) => {
-        this.camera.position.copy(center).addScaledVector(direction, distance);
-        this.camera.lookAt(center);
-        this.camera.updateMatrixWorld(true);
-        for (const s of spheres) {
-          const v = new THREE.Vector3(s.x, s.y, s.z).applyMatrix4(
-            this.camera.matrixWorldInverse,
-          );
-          const depth = -v.z;
-          if (depth <= s.r * 1.01) return false;
-          const spread = s.r / Math.sqrt(depth * depth - s.r * s.r);
-          if (Math.abs(v.x) / depth + spread > tanH / FIT_PADDING) return false;
-          if (Math.abs(v.y) / depth + spread > tanV / FIT_PADDING) return false;
-        }
-        return true;
-      };
-      let near = 100;
-      let far = 400000;
-      for (let i = 0; i < 40; i++) {
-        const mid = (near + far) / 2;
-        if (fits(mid)) far = mid;
-        else near = mid;
+      // usable part of the screen, as limits in normalised device coordinates
+      const top = Math.max(0.3, 1 - (2 * FIT_PAD_PX.top) / ch);
+      const bottom = Math.max(0.3, 1 - (2 * FIT_PAD_PX.bottom) / ch);
+      const side = Math.max(0.4, 1 - (2 * FIT_PAD_PX.side) / cw);
+      const tanX = tanV * aspect * side;
+      const tanUp = tanV * top;
+      const tanDown = tanV * bottom;
+
+      const lo = new THREE.Vector3(Infinity, Infinity, Infinity);
+      const hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+      for (const point of points) {
+        lo.min(point);
+        hi.max(point);
       }
-      this.fitDistance = far;
-      this.camera.position.copy(center).addScaledVector(direction, far);
+      const origin = lo.add(hi).multiplyScalar(0.5);
+      const local = points.map((point) => {
+        const v = point.clone().sub(origin);
+        return { x: v.dot(right), y: v.dot(up), z: v.dot(direction) };
+      });
+      // Each screen edge gives one linear bound per point; opposite edges together fix both the
+      // smallest distance and where to aim.
+      const reach = (sign, axis, tan) =>
+        Math.max(...local.map((p) => sign * p[axis] + p.z * tan));
+      const xMax = reach(1, "x", tanX);
+      const xMin = reach(-1, "x", tanX);
+      const yMax = reach(1, "y", tanUp);
+      const yMin = reach(-1, "y", tanDown);
+      const distance = Math.max(
+        100,
+        (xMax + xMin) / (2 * tanX),
+        (yMax + yMin) / (tanUp + tanDown),
+      );
+      // centre what is actually projected: with depth, the middle of the bounds is slightly off
+      let left = Math.min(...local.map((p) => p.x));
+      let rightmost = Math.max(...local.map((p) => p.x));
+      for (let i = 0; i < 30; i++) {
+        const mid = (left + rightmost) / 2;
+        const screen = local.map((p) => (p.x - mid) / (distance - p.z));
+        if (Math.max(...screen) + Math.min(...screen) > 0) left = mid;
+        else rightmost = mid;
+      }
+      const shiftX = (left + rightmost) / 2;
+      // aim between the lowest and highest camera height that still shows everything
+      const shiftY = (yMax - distance * tanUp + (distance * tanDown - yMin)) / 2;
+      const center = origin.addScaledVector(right, shiftX).addScaledVector(up, shiftY);
+
+      this.fitDistance = distance;
+      this.camera.position.copy(center).addScaledVector(direction, distance);
       this.camera.lookAt(center);
       this.camera.updateProjectionMatrix();
       this.controls.target.copy(center);
@@ -1961,7 +1988,6 @@ export class ThreeGraphRenderer {
     if (event.button !== 0) return;
     const id = this.#pickNode(event);
     if (id) {
-      this.motion && this.#stepMotion(Infinity); // grab a settled node
       this.controls.enabled = false;
       this.drag = {
         id,
@@ -1983,6 +2009,8 @@ export class ThreeGraphRenderer {
   }
 
   #pointerMove(event) {
+    // panning or rotating with another button: no hover flicker or picking cost
+    if (!this.drag && event.buttons) return;
     if (this.drag && !this.drag.id) {
       this.drag.moved ||=
         Math.hypot(event.clientX - this.drag.x, event.clientY - this.drag.y) >
@@ -1995,6 +2023,11 @@ export class ThreeGraphRenderer {
       if (!this.drag.moved && Math.hypot(dx, dy) > 4) {
         this.drag.moved = true;
         const node = this.nodeGroups.get(this.drag.id);
+        // take this course over wherever it is right now; everything else keeps moving
+        if (this.motion) {
+          this.motion.view = null;
+          this.motion.items = this.motion.items.filter((item) => item.id !== this.drag.id);
+        }
         const normal = this.camera.getWorldDirection(new THREE.Vector3());
         this.drag.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
           normal,
