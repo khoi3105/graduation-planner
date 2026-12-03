@@ -8,7 +8,7 @@ function splitParamTokens(raw) {
     .filter(Boolean);
 }
 
-function buildScheduleTerms(data) {
+export function buildScheduleTerms(data) {
   const courses = data?.courses || [];
   const byTerm = new Map();
   const pushItem = (term, item) => {
@@ -141,33 +141,6 @@ export function buildPlanExportPayload(data, search = window.location.search) {
     },
     lo_trinh_theo_hoc_ky: schedule,
   };
-}
-
-function csvCell(val) {
-  const s = String(val ?? "");
-  return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
-}
-
-export function buildPlanCsv(data) {
-  const schedule = buildScheduleTerms(data);
-  const lines = ["Hoc ky,Ma mon,Ten mon,Tin chi,Nhom,Trang thai"];
-  for (const term of schedule) {
-    for (const m of term.danh_sach_mon) {
-      lines.push(
-        [
-          term.hoc_ky,
-          m.ma_mon,
-          m.ten_mon,
-          m.tin_chi,
-          m.nhom,
-          m.trang_thai,
-        ]
-          .map(csvCell)
-          .join(","),
-      );
-    }
-  }
-  return "\uFEFF" + lines.join("\r\n");
 }
 
 function extractScheduleMap(parsed) {
@@ -316,6 +289,27 @@ export function applySavedScheduleOverlay(data, savedPlan) {
   };
 }
 
+export async function meetsCurrentRules(data, search, pins = {}) {
+  if (!["FEASIBLE", "OPTIMAL"].includes(data.status)) return false;
+  const placements = new Map(data.courses.filter((c) => c.term != null).map((c) => [c.id, c.term]));
+  if (Object.entries(pins).some(([id, term]) => placements.get(id) !== Number(term))) return false;
+
+  const scheduled = data.courses.filter((c) => !c.passed && c.term != null);
+  const query = new URLSearchParams(search);
+  const required = { ...pins, ...Object.fromEntries(scheduled.map((c) => [c.id, c.term])) };
+  query.set("pin", Object.entries(required).map(([id, term]) => `${id}:${term}`).join(","));
+  try {
+    const response = await fetch(`/api/run?${query}`);
+    if (!response.ok) return false;
+    const checked = await response.json();
+    if (!["FEASIBLE", "OPTIMAL"].includes(checked.status)) return false;
+    const future = checked.courses.filter((c) => !c.passed && c.term != null);
+    return future.length === scheduled.length && future.every((c) => required[c.id] === c.term);
+  } catch {
+    return false;
+  }
+}
+
 export function buildSearchFromPlanParams(params = {}) {
   const q = new URLSearchParams();
   const formatTermMap = (obj) =>
@@ -356,7 +350,7 @@ export function buildSearchFromPlanParams(params = {}) {
   return s ? `?${s}` : "";
 }
 
-export function downloadTextFile(filename, content, mimeType = "application/json;charset=utf-8") {
+function downloadTextFile(filename, content, mimeType = "application/json;charset=utf-8") {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -366,4 +360,11 @@ export function downloadTextFile(filename, content, mimeType = "application/json
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function savePlanFile(data, search = window.location.search) {
+  const cohort = data.cohort ? `-k${data.cohort}` : "";
+  const filename = `plan-${data.limits?.major || "plan"}${cohort}.json`;
+  downloadTextFile(filename, JSON.stringify(buildPlanExportPayload(data, search), null, 2));
+  return filename;
 }
