@@ -15,6 +15,7 @@ import {
 } from "./model.js";
 import { initParamPanel } from "./params.js";
 import { initImporter, parseStudiedData } from "./importer.js";
+import { buildSearchFromPlanParams, applySavedScheduleOverlay } from "./plan_export.js";
 import { Revealer } from "./reveal.js";
 import { THEMES, SIMPLE_URL, applyCssTheme, getTheme, saveTheme } from "./theme.js";
 import { initSettings } from "./settings.js";
@@ -104,9 +105,65 @@ async function clearCompletedImport() {
   await applyPreferences({ subject: "clear imported scores" });
 }
 
+async function applyPlanImport(plan) {
+  const search = buildSearchFromPlanParams(plan.params || {});
+  const nextUrl = `${window.location.pathname}${search}${window.location.hash || ""}`;
+  history.replaceState(null, "", nextUrl);
+  solveStatus.start({ expectedMs: typicalSolveMs(), facts: factsFrom(state.data), label: "Loading plan" });
+  let finishNote = "";
+  try {
+    const freshData = await fetchPlan(search);
+    const {
+      data: overlaid,
+      hasSavedSchedule,
+      missingCourses,
+      unofferedCourses,
+      diffCount,
+    } = applySavedScheduleOverlay(freshData, plan);
+
+    state.data = overlaid;
+    document.body.classList.remove("draft");
+    renderAll({ animate: false });
+
+    if (missingCourses.length || unofferedCourses.length) {
+      const items = [
+        ...(missingCourses.length ? [`Removed from curriculum: ${missingCourses.join(", ")}`] : []),
+        ...(unofferedCourses.length ? [`No longer offered in saved term: ${unofferedCourses.join(", ")}`] : []),
+      ];
+      showBanner(ui.banner, {
+        title: "Saved roadmap restored (curriculum offerings changed)",
+        headline: "Showing exact saved placements, though some slots no longer match current offerings.",
+        items,
+        actions: [
+          {
+            label: "Re-solve with current rules",
+            onClick: () => applyPreferences({ subject: "re-solve plan" }),
+          },
+          { label: "Keep viewing saved plan", onClick: renderStatus },
+        ],
+      });
+    } else if (hasSavedSchedule) {
+      finishNote = diffCount > 0
+        ? `Restored exact saved plan (${diffCount} course${diffCount > 1 ? "s" : ""} kept over fresh solve)`
+        : "Restored saved plan (100% match)";
+    }
+  } catch (error) {
+    showBanner(ui.banner, {
+      title: "Could not load imported plan",
+      headline: error.message,
+      actions: [{ label: "Dismiss", onClick: renderStatus }],
+    });
+    throw error;
+  } finally {
+    solveStatus.finish(finishNote ? { note: finishNote } : {});
+  }
+}
+
 const importer = initImporter(ui.importModal, {
   getCatalog: () => state.data?.courses || [],
+  getPlanData: () => state.data,
   onImport: applyCompletedImport,
+  onImportPlan: applyPlanImport,
   onClear: clearCompletedImport,
   hasImported: hasImportedCourses,
   settings: {
