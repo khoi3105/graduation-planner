@@ -1,0 +1,9 @@
+/* Gear button and its panel; shape and colours follow the active theme. */
+#settingsBtn { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; }
+#settingsBtn svg { display: block; }
+.settings-panel { position: fixed; z-index: 200; display: flex; flex-direction: column; gap: 12px; width: 240px; padding: 16px; background: #fff; color: #111; border: 1px solid #d5dbe8; border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); font-size: 14px; }
+.settings-panel[hidden] { display: none; }
+.settings-panel label { display: flex; flex-direction: column; gap: 6px; }
+.settings-panel select { font: inherit; padding: 8px; border: 1px solid #c3cbdc; border-radius: 8px; background: #fff; color: inherit; }
+:root[data-theme="bauhaus"] .settings-panel { border: 2px solid #111; border-radius: 0; box-shadow: 6px 6px 0 #111; }
+:root[data-theme="bauhaus"] .settings-panel select { border: 2px solid #111; border-radius: 0; }
