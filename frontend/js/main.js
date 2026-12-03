@@ -19,6 +19,7 @@ import { buildSearchFromPlanParams, applySavedScheduleOverlay } from "./plan_exp
 import { Revealer } from "./reveal.js";
 import { THEMES, SIMPLE_URL, applyCssTheme, getTheme, saveTheme } from "./theme.js";
 import { initSettings } from "./settings.js";
+import { initPrintView } from "./print_view.js";
 import {
   hideBanner,
   renderExcludeTray,
@@ -93,7 +94,7 @@ async function applyCompletedImport({ completedMap, failedMap = {}, cohort }) {
   url.searchParams.delete("passed");
   if (cohort != null) url.searchParams.set("cohort", String(cohort));
   history.replaceState(null, "", url);
-  await applyPreferences({ subject: "imported scores" });
+  await applyPreferences({ subject: "imported courses" });
 }
 
 async function clearCompletedImport() {
@@ -102,7 +103,7 @@ async function clearCompletedImport() {
   url.searchParams.delete("failed");
   url.searchParams.delete("passed");
   history.replaceState(null, "", url);
-  await applyPreferences({ subject: "clear imported scores" });
+  await applyPreferences({ subject: "clear imported courses" });
 }
 
 async function applyPlanImport(plan) {
@@ -187,6 +188,7 @@ async function switchTheme(name) {
 }
 
 initSettings({ themes: THEMES, getTheme, onTheme: switchTheme });
+initPrintView(() => state.data);
 
 function isFirstVisit() {
   // Pop the import menu up only when no parameter is set at all (empty query string).
