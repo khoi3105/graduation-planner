@@ -26,19 +26,16 @@ export function showBanner(banner, { title, headline, items = [], hint, raw, act
   if (buttons.length) children.push(el("div", { class: "banner-actions" }, buttons));
 
   banner.replaceChildren(...children);
-  banner.hidden = false;
 }
 
 export function hideBanner(banner) {
-  banner.hidden = true;
-  banner.replaceChildren();
+  banner.replaceChildren(); // an empty banner is hidden by CSS (:empty)
 }
 
 /** One removable chip per pinned course, so a bad pin can always be undone. */
 /** `unmet` holds the ids of pins the returned plan does not actually keep. */
 export function renderPinTray(tray, pins, { unmet = new Set(), onUnpin, onClear }) {
   const entries = Object.entries(pins);
-  tray.hidden = entries.length === 0;
   if (!entries.length) {
     tray.replaceChildren();
     return;
@@ -65,7 +62,6 @@ export function renderPinTray(tray, pins, { unmet = new Set(), onUnpin, onClear 
 /** One removable chip per excluded course (global or term). */
 export function renderExcludeTray(tray, excludes = [], { onUnexclude, onClear }) {
   if (!tray) return;
-  tray.hidden = excludes.length === 0;
   if (!excludes.length) {
     tray.replaceChildren();
     return;
