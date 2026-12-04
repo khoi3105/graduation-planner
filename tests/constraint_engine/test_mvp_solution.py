@@ -33,15 +33,15 @@ def test_mvp_solution_covers_every_group_credit_target(mvp_solution):
         group.credits_target for group in groups
     )
 
-    credits_by_group = {
-        group.id: sum(
-            course_by_id[course_id].credits
-            for course_id in set(group.courses) & scheduled_set
-        )
-        for group in groups
-    }
+    group_by_id = {group.id: group for group in groups}
+    allocated_credits_by_group = {group.id: 0 for group in groups}
+    for course in scheduled:
+        assert course.group_id in group_by_id
+        assert course.course_id in group_by_id[course.group_id].courses
+        allocated_credits_by_group[course.group_id] += course.credits
+
     assert all(
-        credits_by_group[group.id] >= group.credits_target
+        allocated_credits_by_group[group.id] >= group.credits_target
         for group in groups
     )
 
