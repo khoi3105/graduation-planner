@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from constraints_engine import solve_academic_plan
+from constraints_engine import load_equivalent_courses, solve_academic_plan
 from mvp.convert_data import load_curriculum_and_offerings
 from mvp.schema import SolverConfig
 from tests.cases import get_test_case, get_test_case_failed, list_test_cases
@@ -39,6 +39,7 @@ log = logging.getLogger("planner.service")
 ENABLE_ALL_CONSTRAINTS = "1" * 9
 MAX_CONCURRENT_SOLVES = 2
 RESULT_CACHE_SIZE = 64  # headroom for speculative warm-up results
+_EQUIVALENT_COURSES_FILE = OFFERINGS_FILE.parent / "equivalent_courses.json"
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,7 @@ class PlanInputs:
     cohort: Any
     major: str
     failed: dict[str, int] = field(default_factory=dict)
+    equivalent_groups: list = field(default_factory=list)
 
     @property
     def last_done_term(self) -> int:
@@ -80,6 +82,7 @@ class _LruCache:
 
 _results = _LruCache(RESULT_CACHE_SIZE)
 _inputs_cache = _LruCache(16)
+_equiv_cache = _LruCache(4)
 _solve_slots = threading.BoundedSemaphore(MAX_CONCURRENT_SOLVES)
 
 # Single-flight and activity tracking, used by planner.warmup so speculative solves never get in
@@ -102,9 +105,24 @@ def is_idle(grace_seconds: float = 2.0) -> bool:
         return _foreground == 0 and (time.monotonic() - _last_foreground_end) >= grace_seconds
 
 
+def _load_equivalent_groups(path: Path | None = None) -> list:
+    target = path or _EQUIVALENT_COURSES_FILE
+    key = file_stamp(target)
+    cached = _equiv_cache.get(key)
+    if cached is not None:
+        return cached
+    try:
+        groups = load_equivalent_courses(target)
+    except Exception:  # noqa: BLE001 - missing/corrupt optional file must not break /api/run
+        log.warning("Could not load equivalent courses from %s; continuing without equivalence mapping", target, exc_info=True)
+        return []
+    _equiv_cache.put(key, groups)
+    return groups
+
+
 def _cache_key(request: PlanRequest):
     curriculum, _ = resolve_curriculum_path(request.major, request.ctdt)
-    return (request, file_stamp(curriculum, OFFERINGS_FILE, DEPENDENCIES_FILE))
+    return (request, file_stamp(curriculum, OFFERINGS_FILE, DEPENDENCIES_FILE, _EQUIVALENT_COURSES_FILE))
 
 
 def has_cached(request: PlanRequest) -> bool:
@@ -213,7 +231,7 @@ def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInput
         major,
         str(curriculum),
         str(offerings),
-        file_stamp(curriculum, offerings, DEPENDENCIES_FILE),
+        file_stamp(curriculum, offerings, DEPENDENCIES_FILE, _EQUIVALENT_COURSES_FILE),
     )
     cached = _inputs_cache.get(cache_key)
     if cached is not None:
@@ -225,7 +243,11 @@ def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInput
     # re-implemented here.
     groups, courses = load_curriculum_and_offerings(**paths, filter_no_offerings=True)
     _, all_courses = load_curriculum_and_offerings(**paths)
-    inputs = PlanInputs(groups, courses, all_courses, completed, case_name, cohort, major, failed=failed)
+    equivalent_groups = _load_equivalent_groups()
+    inputs = PlanInputs(
+        groups, courses, all_courses, completed, case_name, cohort, major,
+        failed=failed, equivalent_groups=equivalent_groups,
+    )
     _inputs_cache.put(cache_key, inputs)
     return inputs
 
@@ -237,6 +259,7 @@ def build_config(inputs: PlanInputs, request: PlanRequest, horizon: Horizon) -> 
         max_terms=horizon.terms,
         completed_courses=list(inputs.completed),
         failed_courses=dict(inputs.failed),
+        equivalent_groups=list(inputs.equivalent_groups),
         pinned_courses=request.pins,
         excluded_courses=request.excluded_courses,
         term_excluded_courses=request.term_excluded_courses,
@@ -295,7 +318,7 @@ def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon, confi
         started = time.perf_counter()
         output = solve_academic_plan(
             groups=inputs.groups,
-            courses=inputs.courses,
+            courses=list(inputs.courses),
             config=config,
             cohort=inputs.cohort,
             completed_courses=inputs.completed,
@@ -387,6 +410,28 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
     warnings = []
     if graph.cycle_edges:
         warnings.append({"code": "prerequisite_cycle", "edges": sorted(graph.cycle_edges)})
+    dropped_by_group = {
+        g.id: list(getattr(g, "dropped_due_to_no_offering", []) or [])
+        for g in inputs.groups
+        if getattr(g, "dropped_due_to_no_offering", None)
+    }
+    if dropped_by_group:
+        from constraints_engine.preprocessor import build_curriculum_matrices, build_index_mappings
+
+        (c2i, _), _, (g2i, _) = build_index_mappings(inputs.courses, [], inputs.groups)
+        filter_warnings: list[str] = []
+        build_curriculum_matrices(
+            inputs.groups,
+            inputs.courses,
+            c2i,
+            g2i,
+            dropped_due_to_no_offering=dropped_by_group,
+            warnings=filter_warnings,
+        )
+        warnings.extend(
+            {"code": "group_mandatory_due_to_no_offering", "message": msg}
+            for msg in filter_warnings
+        )
 
     return {
         "status": output.status,

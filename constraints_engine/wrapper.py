@@ -211,7 +211,8 @@ def apply_constraints_by_bitmask(
 
     for rule in reg.get_rules():
         if mask_val & rule.bit:
-            rule.func(model, x, y, data)
-            applied_rules.append(f"BIT_{rule.bit_index}: {rule.name}")
+            added = rule.func(model, x, y, data)
+            if added is not False:
+                applied_rules.append(f"BIT_{rule.bit_index}: {rule.name}")
 
     return applied_rules

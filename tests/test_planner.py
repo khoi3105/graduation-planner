@@ -161,3 +161,22 @@ def test_solve_plan_with_completed_override():
     assert "Imported (2 passed)" in payload["case_name"]
     passed_ids = {c["id"] for c in payload["courses"] if c["passed"]}
     assert {"CSC00004", "MTH00009"}.issubset(passed_ids)
+
+
+def test_solve_plan_warnings_are_structured_with_code():
+    from planner.request import PlanRequest
+    from planner.service import solve_plan
+
+    payload = solve_plan(PlanRequest.from_query({"case": "3", "major": "cntt"}))
+    warnings = payload["warnings"]
+
+    assert warnings
+    assert all(isinstance(w, dict) and "code" in w for w in warnings)
+    codes = {w["code"] for w in warnings}
+    assert "group_mandatory_due_to_no_offering" in codes
+    assert "prerequisite_cycle" not in codes
+    assert all(
+        isinstance(w.get("message"), str) and w["message"]
+        for w in warnings
+        if w["code"] == "group_mandatory_due_to_no_offering"
+    )
