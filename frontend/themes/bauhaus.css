@@ -364,11 +364,7 @@ body[data-phase="graph"] {
     background: #fff;
     padding: 14px 16px 16px;
     box-shadow: none;
-    opacity: 0;
-    transform: translateY(120px);
     transition:
-        opacity 0.45s ease,
-        transform 0.55s cubic-bezier(0.16, 0.75, 0.18, 1),
         background-color 0.15s,
         color 0.15s,
         border-color 0.15s;
@@ -377,9 +373,17 @@ body[data-phase="graph"] {
     min-width: 0;
     overflow-wrap: break-word;
 }
-.course-card.visible {
-    opacity: 1;
-    transform: translateY(0);
+@keyframes card-in {
+    from { opacity: 0; transform: translateY(120px); }
+}
+@supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+        .course-card {
+            animation: card-in linear backwards;
+            animation-timeline: view();
+            animation-range: entry 0% entry 40%;
+        }
+    }
 }
 .course-card:hover {
     border-color: var(--blue);
@@ -544,7 +548,7 @@ body[data-phase="graph"] {
     padding-top: 22px;
     padding-bottom: 24px;
 }
-body[data-phase="terms"].show-reasons .course-card:not(.add-course-card) {
+body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card:not(.add-course-card) {
     padding-bottom: 48px;
 }
 .card-actions {
@@ -659,12 +663,12 @@ body[data-phase="terms"].show-reasons .course-card:not(.add-course-card) {
 }
 
 /* "Show reasoning" is a reading mode: everything on the cards stays visible without hovering */
-body.show-reasons .course-card .code,
-body.show-reasons .course-card .course-meta,
-body.show-reasons .course-card .course-reasons,
-body.show-reasons .course-card .card-status,
-body.show-reasons .course-card .pin-btn,
-body.show-reasons .course-card .exclude-btn {
+body:has(:where(#showReasons):checked) .course-card .code,
+body:has(:where(#showReasons):checked) .course-card .course-meta,
+body:has(:where(#showReasons):checked) .course-card .course-reasons,
+body:has(:where(#showReasons):checked) .course-card .card-status,
+body:has(:where(#showReasons):checked) .course-card .pin-btn,
+body:has(:where(#showReasons):checked) .course-card .exclude-btn {
     opacity: 1;
 }
 
@@ -814,13 +818,7 @@ body.show-reasons .course-card .exclude-btn {
 
 /* ---- add course modal -------------------------------------------------------------------- */
 
-.add-course-modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    display: grid;
-    place-items: center;
-    padding: 20px;
+.add-course-modal::backdrop {
     background: rgba(17, 17, 17, 0.6);
     animation: modalFadeIn 0.12s linear;
 }
@@ -1207,10 +1205,10 @@ body[data-phase="graph"] .param-panel {
     padding: 9px 12px;
     border-bottom: 2px solid var(--ink);
 }
-.param-panel.collapsed .param-header {
+.param-panel:not(:has(:where(#paramToggle):checked)) .param-header {
     border-bottom: 0;
 }
-.param-panel.collapsed .param-body {
+.param-panel:not(:has(:where(#paramToggle):checked)) .param-body {
     display: none;
 }
 
@@ -1431,7 +1429,7 @@ body[data-phase="graph"] .action-bar {
     cursor: pointer;
     user-select: none;
 }
-body[data-phase="terms"].hide-unselected .course-card.unselected {
+body[data-phase="terms"]:has(:where(#hideUnselected):checked) .course-card.unselected {
     display: none;
 }
 
@@ -1486,13 +1484,13 @@ body[data-phase="terms"].hide-unselected .course-card.unselected {
 .course-reasons li + li {
     margin-top: 5px;
 }
-body[data-phase="terms"].show-reasons .course-meta {
+body[data-phase="terms"]:has(:where(#showReasons):checked) .course-meta {
     display: none;
 }
-body[data-phase="terms"].show-reasons .course-reasons {
+body[data-phase="terms"]:has(:where(#showReasons):checked) .course-reasons {
     display: block;
 }
-body[data-phase="terms"].show-reasons .course-card h3 {
+body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
     margin-bottom: 12px;
 }
 
@@ -1636,7 +1634,7 @@ body[data-phase="terms"].show-reasons .course-card h3 {
     min-height: 42px;
 }
 /* the legend and the parameters bar share the same bottom line */
-.param-panel.collapsed {
+.param-panel:not(:has(:where(#paramToggle):checked)) {
     min-height: 46px;
 }
 
@@ -1758,14 +1756,7 @@ body[data-phase="terms"].show-reasons .course-card h3 {
     border: 0;
 }
 
-.import-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 60;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
+.import-dialog::backdrop {
     background: rgba(17, 17, 17, 0.6);
 }
 
