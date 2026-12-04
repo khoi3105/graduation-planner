@@ -13,9 +13,6 @@
 :root[lang="vi"] .settings-panel [lang="en"], :root[lang="en"] .settings-panel [lang="vi"] { display: none; }
 :root[data-theme="bauhaus"] .settings-panel { border: 2px solid #111; border-radius: 0; box-shadow: 6px 6px 0 #111; }
 :root[data-theme="bauhaus"] .settings-panel select { border: 2px solid #111; border-radius: 0; }
-.param-advanced > summary { padding: 4px 0; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; cursor: pointer; }
-.param-advanced > summary:focus-visible { outline: 2px solid var(--blue, #3157d5); outline-offset: 1px; }
-.param-advanced > :not(summary) { margin-top: 8px; }
 .portal-prompt { padding: 10px 12px; border: 2px solid var(--ink, #111); background: #ffd65a; color: #111; font-weight: 700; }
 .import-section .portal-confirm { align-self: flex-start; margin-top: 10px; background: var(--blue, #3157d5); color: #fff; }
 .portal-confirm:disabled { opacity: .6; cursor: progress; }
