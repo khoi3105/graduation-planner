@@ -201,6 +201,9 @@ def load_curriculum_and_offerings(
         valid_cids = {c.id for c in courses if c.terms_offered}
         courses = [c for c in courses if c.id in valid_cids]
         for grp in groups:
+            dropped = [cid for cid in grp.courses if cid not in valid_cids]
+            if dropped:
+                setattr(grp, "dropped_due_to_no_offering", dropped)
             grp.courses = [cid for cid in grp.courses if cid in valid_cids]
 
     return groups, courses
