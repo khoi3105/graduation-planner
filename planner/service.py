@@ -428,7 +428,10 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
             dropped_due_to_no_offering=dropped_by_group,
             warnings=filter_warnings,
         )
-        warnings.extend(filter_warnings)
+        warnings.extend(
+            {"code": "group_mandatory_due_to_no_offering", "message": msg}
+            for msg in filter_warnings
+        )
 
     return {
         "status": output.status,
