@@ -34,6 +34,11 @@
 
 html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* the app switches pages with its own overscroll pull (gestures.js): stop the browser's
+       pull-to-refresh from reloading the page underneath it */
+    overscroll-behavior-y: contain;
 }
 
 body {
@@ -52,7 +57,8 @@ body {
 
 main {
     width: 100%;
-    padding: 14px 20px 20px;
+    padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 20px
+        max(20px, env(safe-area-inset-left));
 }
 
 /* ---- heading ------------------------------------------------------------------------- */
@@ -282,7 +288,8 @@ main {
     position: relative;
     width: 100%;
     min-height: 100vh;
-    padding: 12px 0 180px;
+    min-height: 100dvh;
+    padding: 12px 0 calc(180px + env(safe-area-inset-bottom));
     overflow: visible;
     background: var(--paper);
     border: 2px solid var(--ink);
@@ -312,6 +319,7 @@ html:has(body[data-phase="graph"]),
 body[data-phase="graph"] {
     overflow: hidden;
     height: 100vh;
+    height: 100dvh;
 }
 
 /* ---- category / term bands --------------------------------------------------------------- */
@@ -364,11 +372,7 @@ body[data-phase="graph"] {
     background: #fff;
     padding: 14px 16px 16px;
     box-shadow: none;
-    opacity: 0;
-    transform: translateY(120px);
     transition:
-        opacity 0.45s ease,
-        transform 0.55s cubic-bezier(0.16, 0.75, 0.18, 1),
         background-color 0.15s,
         color 0.15s,
         border-color 0.15s;
@@ -377,9 +381,17 @@ body[data-phase="graph"] {
     min-width: 0;
     overflow-wrap: break-word;
 }
-.course-card.visible {
-    opacity: 1;
-    transform: translateY(0);
+@keyframes card-in {
+    from { opacity: 0; transform: translateY(120px); }
+}
+@supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+        .course-card {
+            animation: card-in linear backwards;
+            animation-timeline: view();
+            animation-range: entry 0% entry 40%;
+        }
+    }
 }
 .course-card:hover {
     border-color: var(--blue);
@@ -510,7 +522,7 @@ body[data-phase="graph"] {
     padding: 2px 5px;
     background: #fff;
     color: var(--red);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     line-height: 1.2;
     text-transform: uppercase;
@@ -544,7 +556,7 @@ body[data-phase="graph"] {
     padding-top: 22px;
     padding-bottom: 24px;
 }
-body[data-phase="terms"].show-reasons .course-card:not(.add-course-card) {
+body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card:not(.add-course-card) {
     padding-bottom: 48px;
 }
 .card-actions {
@@ -577,6 +589,8 @@ body[data-phase="terms"].show-reasons .course-card:not(.add-course-card) {
         background-color 0.15s;
 }
 .course-card:hover .pin-btn,
+.course-card:focus-within .pin-btn,
+.course-card:focus-within .exclude-btn,
 .pin-btn:focus-visible,
 .course-card.pinned .pin-btn,
 .course-card:hover .exclude-btn,
@@ -643,7 +657,8 @@ body[data-phase="terms"].show-reasons .course-card:not(.add-course-card) {
     margin: 0;
     padding-top: 26px;
     padding-bottom: 30px;
-    font-size: 36px;
+    font-size: clamp(24px, 1.2rem + 1.2vw, 36px); /* 24px on phones, 36px from ~1300px up */
+    text-wrap: balance;
     font-weight: 800;
     line-height: 1.12;
     letter-spacing: -0.3px;
@@ -659,12 +674,12 @@ body[data-phase="terms"].show-reasons .course-card:not(.add-course-card) {
 }
 
 /* "Show reasoning" is a reading mode: everything on the cards stays visible without hovering */
-body.show-reasons .course-card .code,
-body.show-reasons .course-card .course-meta,
-body.show-reasons .course-card .course-reasons,
-body.show-reasons .course-card .card-status,
-body.show-reasons .course-card .pin-btn,
-body.show-reasons .course-card .exclude-btn {
+body:has(:where(#showReasons):checked) .course-card .code,
+body:has(:where(#showReasons):checked) .course-card .course-meta,
+body:has(:where(#showReasons):checked) .course-card .course-reasons,
+body:has(:where(#showReasons):checked) .course-card .card-status,
+body:has(:where(#showReasons):checked) .course-card .pin-btn,
+body:has(:where(#showReasons):checked) .course-card .exclude-btn {
     opacity: 1;
 }
 
@@ -814,13 +829,7 @@ body.show-reasons .course-card .exclude-btn {
 
 /* ---- add course modal -------------------------------------------------------------------- */
 
-.add-course-modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    display: grid;
-    place-items: center;
-    padding: 20px;
+.add-course-modal::backdrop {
     background: rgba(17, 17, 17, 0.6);
     animation: modalFadeIn 0.12s linear;
 }
@@ -830,6 +839,7 @@ body.show-reasons .course-card .exclude-btn {
     width: 100%;
     max-width: 580px;
     max-height: 82vh;
+    max-height: min(82dvh, 760px);
     overflow: hidden;
     border: 2px solid var(--ink);
     border-radius: 0;
@@ -912,9 +922,11 @@ body.show-reasons .course-card .exclude-btn {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: 52vh;
+    flex: 1 1 auto;
+    min-height: 0; /* lets the list shrink and scroll inside the dialog's max-height */
     padding: 12px 16px;
     overflow-y: auto;
+    overscroll-behavior: contain;
 }
 .modal-course-item {
     display: flex;
@@ -934,6 +946,11 @@ body.show-reasons .course-card .exclude-btn {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.modal-course-item .item-right {
+    flex-shrink: 0;
 }
 .modal-course-item .item-code {
     font-family: var(--font-mono);
@@ -990,15 +1007,10 @@ body.show-reasons .course-card .exclude-btn {
 /* ---- status legend ----------------------------------------------------------------------- */
 
 .course-status-guide {
-    position: fixed;
-    left: 20px;
-    bottom: 20px;
-    z-index: 20;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px 14px;
-    max-width: calc(100vw - 40px);
     padding: 10px 14px;
     border: 2px solid var(--ink);
     border-radius: 0;
@@ -1181,12 +1193,7 @@ body.solving .course-card:not(.skeleton) {
 /* ---- parameters preset & sliders panel (bottom right) ------------------------------------ */
 
 .param-panel {
-    position: fixed;
-    right: 20px;
-    bottom: 20px;
-    z-index: 20;
     width: 390px;
-    max-width: calc(100vw - 32px);
     border: 2px solid var(--ink);
     border-radius: 0;
     background: #fff;
@@ -1207,10 +1214,10 @@ body[data-phase="graph"] .param-panel {
     padding: 9px 12px;
     border-bottom: 2px solid var(--ink);
 }
-.param-panel.collapsed .param-header {
+.param-panel:not(:has(:where(#paramToggle):checked)) .param-header {
     border-bottom: 0;
 }
-.param-panel.collapsed .param-body {
+.param-panel:not(:has(:where(#paramToggle):checked)) .param-body {
     display: none;
 }
 
@@ -1255,8 +1262,10 @@ body[data-phase="graph"] .param-panel {
 }
 
 .param-body {
-    max-height: calc(100vh - 150px);
+    max-height: calc(100vh - 170px);
+    max-height: calc(100dvh - 170px);
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 8px 12px 10px;
     display: flex;
     flex-direction: column;
@@ -1367,8 +1376,8 @@ body[data-phase="graph"] .param-panel {
 
 .toggle-bar {
     position: fixed;
-    top: 14px;
-    left: 14px;
+    top: max(14px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
     z-index: 30;
     display: none;
     flex-wrap: wrap;
@@ -1431,7 +1440,7 @@ body[data-phase="graph"] .action-bar {
     cursor: pointer;
     user-select: none;
 }
-body[data-phase="terms"].hide-unselected .course-card.unselected {
+body[data-phase="terms"]:has(:where(#hideUnselected):checked) .course-card.unselected {
     display: none;
 }
 
@@ -1486,13 +1495,13 @@ body[data-phase="terms"].hide-unselected .course-card.unselected {
 .course-reasons li + li {
     margin-top: 5px;
 }
-body[data-phase="terms"].show-reasons .course-meta {
+body[data-phase="terms"]:has(:where(#showReasons):checked) .course-meta {
     display: none;
 }
-body[data-phase="terms"].show-reasons .course-reasons {
+body[data-phase="terms"]:has(:where(#showReasons):checked) .course-reasons {
     display: block;
 }
-body[data-phase="terms"].show-reasons .course-card h3 {
+body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
     margin-bottom: 12px;
 }
 
@@ -1500,6 +1509,7 @@ body[data-phase="terms"].show-reasons .course-card h3 {
 
 #graphGroups {
     height: calc(100vh - 100px);
+    height: calc(100dvh - 100px);
     min-height: 480px;
 }
 
@@ -1636,7 +1646,7 @@ body[data-phase="terms"].show-reasons .course-card h3 {
     min-height: 42px;
 }
 /* the legend and the parameters bar share the same bottom line */
-.param-panel.collapsed {
+.param-panel:not(:has(:where(#paramToggle):checked)) {
     min-height: 46px;
 }
 
@@ -1666,32 +1676,22 @@ body[data-phase="terms"].show-reasons .course-card h3 {
 
 @media (max-width: 700px) {
     main {
-        padding: 56px 8px 8px;
+        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px
+            max(8px, env(safe-area-inset-left));
     }
-    .course-status-guide {
-        left: 12px;
-        bottom: 12px;
-        max-width: calc(100vw - 24px);
-    }
-    .param-panel {
-        right: 12px;
-        bottom: 84px;
-        width: calc(100vw - 24px);
+    /* room for the dock: a collapsed parameters bar plus a two/three-line legend */
+    .course-canvas {
+        padding-bottom: calc(190px + env(safe-area-inset-bottom));
     }
     .param-body {
         max-height: calc(100vh - 240px);
-        overflow-y: auto;
+        max-height: calc(100dvh - 240px);
     }
-    .toggle-bar {
-        top: 10px;
-        left: 8px;
-        right: 8px;
-        gap: 6px;
-    }
+
     .toggle {
         gap: 6px;
         padding: 6px 8px;
-        font-size: 10px;
+        font-size: 12px;
         letter-spacing: 0;
     }
     .heading-right {
@@ -1702,30 +1702,35 @@ body[data-phase="terms"].show-reasons .course-card h3 {
         padding: 8px 10px;
         font-size: 12px;
     }
+    .course-status-guide strong {
+        flex-basis: 100%;
+    }
     .course-status-guide .status-swatch {
         width: 12px;
         height: 12px;
     }
     .category-band {
-        grid-template-columns: 34px minmax(0, 1fr);
+        grid-template-columns: 40px minmax(0, 1fr);
         gap: 12px;
         padding: 16px 12px;
     }
     .category-title {
+        top: 64px;
         padding: 12px 6px;
-        font-size: 12px;
+        font-size: 14px;
+        letter-spacing: 2px;
     }
     .course-card:not(.add-course-card) {
         min-height: 130px;
         padding-left: 13px;
         padding-right: 13px;
     }
-}
-
-/* below this the two switches stack, so the page starts lower */
-@media (max-width: 359px) {
-    body[data-phase="terms"] main {
-        padding-top: 96px;
+    dialog.add-course-modal,
+    dialog.import-dialog {
+        max-width: calc(100vw - 16px);
+    }
+    .import-dialog {
+        padding: 16px;
     }
 }
 
@@ -1743,6 +1748,15 @@ body[data-phase="terms"].show-reasons .course-card h3 {
     html {
         scroll-behavior: auto;
     }
+    body.solving .course-card:not(.skeleton),
+    .course-card.settled,
+    .sk-line,
+    .solve-fact.swap {
+        animation: none;
+    }
+    .solve-bar {
+        transition: none;
+    }
 }
 
 /* ---- import modal & studied data loader ---------------------------------------------- */
@@ -1758,14 +1772,7 @@ body[data-phase="terms"].show-reasons .course-card h3 {
     border: 0;
 }
 
-.import-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 60;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
+.import-dialog::backdrop {
     background: rgba(17, 17, 17, 0.6);
 }
 
@@ -1938,8 +1945,24 @@ body.solving main { padding-top: 14px; }
     top: 72px;
     right: 34px; /* main padding (20px) + 14px: inside the canvas, not poking past its border */
 }
-/* Phones: a full-width bar at the very top; content and the switches are moved down to make room. */
-@media (max-width: 700px) {
+/* Tablets and phones (below ~960px the fixed switches and the floating solver note no longer fit
+   beside the heading buttons): the switches join the page flow (sticky), and the solver note becomes a
+   full-width bar at the very top. Content and the switches are moved down to make room. */
+@media (max-width: 960px) {
+    .toggle-bar {
+        position: sticky;
+        top: 0;
+        left: auto;
+        right: auto;
+        gap: 6px;
+        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px
+            max(8px, env(safe-area-inset-left));
+        background: var(--page);
+        border-bottom: 2px solid var(--ink);
+    }
+    body[data-phase="terms"] #courseCount {
+        visibility: visible;
+    }
     .solve-strip {
         top: 0;
         left: 0;
@@ -1948,9 +1971,11 @@ body.solving main { padding-top: 14px; }
         border-width: 0 0 2px 0;
         border-radius: 0;
     }
-    body.solving main { padding-top: 84px; }
-    body[data-phase="terms"].solving main { padding-top: 140px; }
-    body.solving .toggle-bar { top: 90px; }
+    .solve-strip { padding-top: calc(9px + env(safe-area-inset-top)); }
+    body.solving main { padding-top: calc(84px + env(safe-area-inset-top)); }
+    /* terms: the in-flow switch bar moves below the strip, the page itself needs no extra top gap */
+    body[data-phase="terms"].solving main { padding-top: 8px; }
+    body.solving .toggle-bar { top: calc(84px + env(safe-area-inset-top)); margin-top: calc(84px + env(safe-area-inset-top)); }
 }
 
 /* ---- graph: pin / exclude bar for the focused course ---------------------------------------- */
@@ -2041,6 +2066,77 @@ body.solving main { padding-top: 14px; }
 /* ---- solver note: click to dismiss ---------------------------------------------------------- */
 .solve-strip.lingering {
     cursor: pointer;
+}
+
+/* ---- touch devices ------------------------------------------------------------------------------
+   Targets of at least 44x44 CSS px (WCAG 2.5.5 / Apple HIG) and 16px form text, which stops iOS
+   Safari from zooming the page when a field gets focus. */
+@media (pointer: coarse) {
+    .pill-btn,
+    .toggle,
+    .banner-btn,
+    .graph-act,
+    .term-picker-btn,
+    #graphBack {
+        min-height: 44px;
+    }
+    .pin-btn,
+    .exclude-btn {
+        width: 44px;
+        height: 44px;
+    }
+    .card-actions {
+        bottom: 8px;
+        left: 8px;
+    }
+    .course-card:not(.add-course-card) {
+        padding-bottom: 24px;
+    }
+    .course-card h3 {
+        padding-bottom: 36px;
+    }
+    body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card:not(.add-course-card) {
+        padding-bottom: 64px;
+    }
+    .modal-close-btn,
+    .param-toggle-btn {
+        width: 44px;
+        height: 44px;
+    }
+    .param-header {
+        min-height: 54px;
+    }
+    .param-preset-row td {
+        padding-top: 11px;
+        padding-bottom: 11px;
+    }
+    .param-slider-row {
+        min-height: 40px;
+    }
+    .pin-chip button {
+        width: 28px;
+        height: 28px;
+    }
+    .pin-clear {
+        padding: 10px 6px;
+    }
+    #mapHud button,
+    #graphModes button {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+    }
+    .item-add-btn {
+        min-height: 44px;
+    }
+    .modal-course-item {
+        min-height: 60px;
+    }
+    .modal-search-input,
+    .param-select {
+        min-height: 44px;
+        font-size: 16px;
+    }
 }
 
 /* ---- graph phase: use the whole viewport ------------------------------------------------------
