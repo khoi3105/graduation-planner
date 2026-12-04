@@ -7,6 +7,25 @@
 
 const PARAM_KEYS = ["min", "max", "c_ideal", "m1", "m2", "w1", "w2"];
 
+const CASE_OPTIONS = [
+  { value: "1", label: "Test Case 1 (Hoàn thành Năm 1: 10 môn - 39 TC)", cohort: 2025 },
+  { value: "2", label: "Test Case 2 (Hoàn thành 4 Kỳ: 16 môn - 58 TC)", cohort: 2025 },
+  { value: "3", label: "Test Case 3 (Sinh viên mới: 0 môn)", cohort: 2026 },
+  { value: "4", label: "Test Case 4 (Rớt CSC10012 Kỳ 1 & CSC10004 Kỳ 2)", cohort: 2025 },
+  { value: "5", label: "Test Case 5 (Rớt hết 4 môn Kỳ 1: 0 TC đạt)", cohort: 2026 },
+];
+
+export const COHORT_OPTIONS = [
+  { value: "2023", label: "K2023" },
+  { value: "2024", label: "K2024" },
+  { value: "2025", label: "K2025" },
+  { value: "2026", label: "K2026" },
+];
+
+export function defaultCohort(caseId = "2") {
+  return CASE_OPTIONS.find(option => option.value === caseId)?.cohort ?? 2025;
+}
+
 function normalizeMajor(raw) {
   const key = String(raw || "cntt").toLowerCase().trim();
   return key === "mmt_vt" ? "mmt" : key;
@@ -21,9 +40,9 @@ function readValuesFromUrlAndLimits(base, limits = {}) {
   };
   const caseId = params.get("case") || String(limits.case ?? "2");
   const cohortRaw = params.get("cohort");
-  const cohort = cohortRaw && !Number.isNaN(Number(cohortRaw))
-    ? String(Number(cohortRaw))
-    : String(limits.cohort ?? "2024");
+  const cohort = COHORT_OPTIONS.some(option => option.value === cohortRaw)
+    ? cohortRaw
+    : String(limits.cohort ?? defaultCohort(caseId));
   const major = normalizeMajor(params.get("major") || params.get("cn") || limits.major || "cntt");
   return {
     case: caseId,
@@ -84,6 +103,10 @@ export function initParamPanel(container, { onApply }) {
         if (c.cohort != null) option.dataset.cohort = String(c.cohort);
         return option;
       }));
+      if (new URLSearchParams(window.location.search).get("case") === "imported" &&
+          !cases.some((c) => String(c.id) === "imported")) {
+        select.add(new Option("Imported courses", "imported"));
+      }
     }
   }
 

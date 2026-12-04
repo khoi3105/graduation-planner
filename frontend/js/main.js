@@ -76,8 +76,7 @@ function formatCompletedParam(completedMap) {
     .join(",");
 }
 
-async function applyCompletedImport({ completedMap, failedMap = {}, cohort }) {
-  const url = new URL(window.location.href);
+function setCourseHistory(url, { completedMap, failedMap = {} }) {
   const encoded = formatCompletedParam(completedMap);
   if (encoded) url.searchParams.set("completed", encoded);
   else url.searchParams.delete("completed");
@@ -85,6 +84,12 @@ async function applyCompletedImport({ completedMap, failedMap = {}, cohort }) {
   if (encodedFailed) url.searchParams.set("failed", encodedFailed);
   else url.searchParams.delete("failed");
   url.searchParams.delete("passed");
+}
+
+async function applyCompletedImport(result) {
+  const url = new URL(window.location.href);
+  setCourseHistory(url, result);
+  const { cohort } = result;
   if (cohort != null) url.searchParams.set("cohort", String(cohort));
   history.replaceState(null, "", url);
   await applyPreferences({ subject: "imported courses" });
@@ -92,6 +97,7 @@ async function applyCompletedImport({ completedMap, failedMap = {}, cohort }) {
 
 async function clearCompletedImport() {
   const url = new URL(window.location.href);
+  if (url.searchParams.get("case") === "imported") url.searchParams.delete("case");
   url.searchParams.delete("completed");
   url.searchParams.delete("failed");
   url.searchParams.delete("passed");
@@ -277,16 +283,41 @@ function bindControls() {
   });
 }
 
-function consumeHashImport() {
+function readPortalRows() {
   const hash = window.location.hash || "";
   if (!hash.startsWith("#imported=")) return null;
   const raw = hash.slice("#imported=".length);
-  history.replaceState(null, "", window.location.pathname + window.location.search);
   try {
-    return JSON.parse(decodeURIComponent(raw));
+    const rows = JSON.parse(decodeURIComponent(raw));
+    return Array.isArray(rows) && rows.length ? rows : null;
   } catch {
     return null;
   }
+}
+
+async function importPortalRows(rows, { cohort, major }) {
+  const url = new URL(window.location.href);
+  url.hash = "";
+  url.searchParams.set("case", "imported");
+  url.searchParams.set("cohort", cohort);
+  url.searchParams.set("major", major);
+  url.searchParams.delete("cn");
+  const catalog = await fetchPlan(url.search);
+  if (!catalog.courses?.length) throw new Error(catalog.error || "Could not load the course catalog. Try again.");
+  const result = parseStudiedData(rows, catalog.courses);
+  if (!result.matchedCount && !result.failedCount) {
+    throw new Error("No portal courses matched. Check your cohort and specialization, then try again.");
+  }
+  setCourseHistory(url, result);
+  const plan = await fetchPlan(url.search);
+  if (!plan.courses?.length) {
+    throw new Error(plan.error || "Could not build the imported plan. Check your choices and try again.");
+  }
+  history.replaceState(null, "", url);
+  state.data = plan;
+  renderAll();
+  const extra = result.failedCount ? ` (${result.failedCount} failed — retake enabled)` : "";
+  return `Imported ${result.matchedCount} passed courses from portal${extra}.`;
 }
 
 // Solves take ~3s. A draft shown immediately would flash and then be corrected for solves that
@@ -348,11 +379,16 @@ function bindPrefetch() {
 
 async function init() {
   bindControls();
-  const firstVisit = isFirstVisit() && !(window.location.hash || "").startsWith("#imported=");
-  const hashRows = consumeHashImport();
+  const fromPortal = window.location.hash.startsWith("#imported=");
+  const firstVisit = isFirstVisit() && !fromPortal;
+  if (fromPortal) {
+    const rows = readPortalRows();
+    if (await importer.confirmPortal(rows ? choices => importPortalRows(rows, choices) : null, rows)) return;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
 
   // Show something immediately: the last plan this browser saw (as a draft), or a skeleton.
-  const saved = hashRows ? null : peekLastPlan();
+  const saved = peekLastPlan();
   if (saved) {
     state.data = saved;
     document.body.classList.add("draft");
@@ -362,23 +398,6 @@ async function init() {
 
   try {
     state.data = await fetchPlan();
-    if (hashRows && Array.isArray(hashRows)) {
-      const result = parseStudiedData(hashRows, state.data?.courses || []);
-      if (result.matchedCount > 0 || result.failedCount > 0) {
-        const url = new URL(window.location.href);
-        const encoded = formatCompletedParam(result.completedMap);
-        if (encoded) url.searchParams.set("completed", encoded);
-        else url.searchParams.delete("completed");
-        const encodedFailed = formatCompletedParam(result.failedMap || {});
-        if (encodedFailed) url.searchParams.set("failed", encodedFailed);
-        else url.searchParams.delete("failed");
-        url.searchParams.delete("passed");
-        history.replaceState(null, "", url);
-        state.data = await fetchPlan(url.search);
-        const extra = result.failedCount ? ` (${result.failedCount} failed — retake enabled)` : "";
-        importer.setStatus(`Imported ${result.matchedCount} passed courses from portal${extra}.`, "success");
-      }
-    }
     if (state.data?.summary_text) {
       console.log(state.data.summary_text);
     }

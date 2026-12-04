@@ -91,3 +91,11 @@ td.errcell .inline-error { margin:8px 18px; }
 .dlg-actions { display:flex; flex-wrap:wrap; gap:10px; }
 a.btn { text-decoration:none; display:inline-block; }
 .retake { color:#b02a37; }
+#portalDialog { width:min(420px,94vw); }
+#portalForm { display:flex; flex-direction:column; gap:12px; }
+#portalForm .dlg-filters { flex-direction:column; gap:12px; margin:0; }
+#portalForm label { display:flex; flex-direction:column; gap:4px; }
+#portalForm .dlg-filters select { max-width:none; width:100%; }
+#portalStatus { margin:0; color:var(--muted); }
+#portalStatus:empty { display:none; }
+#sampleNote[hidden] { display:none; }
