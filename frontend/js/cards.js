@@ -88,7 +88,6 @@ export function createCard(
     showPin = true,
     excluded = false,
     showExclude = true,
-    visible = false,
     isFailedAttempt = false,
   } = {},
 ) {
@@ -133,7 +132,6 @@ export function createCard(
         course.guessed && "guessed",
         course.settled && "settled",
         excluded && "excluded",
-        visible && "visible",
       ],
       dataset: { id: course.id, term: term || course.term || "", offered },
       attrs: tooltip ? { title: tooltip } : {},
@@ -166,7 +164,6 @@ export function renderCategoryView(
   courses,
   pins = {},
   excludes = [],
-  { visible = false } = {},
 ) {
   const excludeSet = new Set(excludes);
   const bands = [...groupByCategory(courses)].map(([groupId, items]) => {
@@ -186,7 +183,6 @@ export function renderCategoryView(
           showPin: true,
           excluded: isExcluded,
           showExclude: true,
-          visible,
         });
       }),
     );
@@ -221,7 +217,7 @@ export function renderTermView(
   courses,
   pins = {},
   excludes = [],
-  { includeUnselected = true, visible = false } = {},
+  { includeUnselected = true } = {},
 ) {
   const excludeSet = new Set(excludes);
   const grids = new Map();
@@ -252,7 +248,6 @@ export function renderTermView(
         showPin: isPinned,
         excluded: isExcluded,
         showExclude: !isFailedAttempt,
-        visible,
         isFailedAttempt,
       }),
     );

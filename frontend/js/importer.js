@@ -1,4 +1,3 @@
-import { el } from "./dom.js";
 import { parseExportedPlan, savePlanFile } from "./plan_export.js";
 
 const COURSE_CODE_RE = /\b([A-Z]{2,4}\d{4,5})\b/i;
@@ -337,52 +336,38 @@ window.open(${JSON.stringify(appOrigin + appPath)}+"\\x23imported="+encodeURICom
   return "javascript:" + code.replace(/\n+/g, "");
 }
 
+/**
+ * The Menu dialog is a native <dialog> in index.html: opening (command="show-modal"), closing
+ * (the close form, Escape, click outside) and all static text and selects need no script.
+ * This wires up what has to be code: the bookmarklet, file reading, saving, clearing and status.
+ */
 export function initImporter(
-  modalEl,
-  { getCatalog, getPlanData, onImport, onImportPlan, onClear, hasImported, settings, theme },
+  dialog,
+  { getPlanData, getCatalog, onImport, onImportPlan, onClear, hasImported },
 ) {
-  if (!modalEl) return { open: () => {}, close: () => {}, setStatus: () => {} };
+  if (!dialog) return { open: () => {}, close: () => {}, setStatus: () => {}, refresh: () => {} };
 
+  const $in = (selector) => dialog.querySelector(selector);
+  const statusEl = $in("#importStatus");
+  const clearBtn = $in("#clearImported");
+  const fileInput = $in("#importFile");
+  const dropzone = $in("#importDropzone");
+  const bookmarkLink = $in("#bookmarkLink");
   const bookmarkletHref = buildBookmarkletHref();
-  const statusEl = el("div", { class: "import-status", attrs: { hidden: "" } });
-  const clearBtn = el("button", {
-    class: "pill-btn import-clear-btn",
-    attrs: { type: "button", hidden: "" },
-    text: "Clear imported courses",
-  });
+  bookmarkLink.href = bookmarkletHref;
 
-  const fileInput = el("input", {
-    attrs: {
-      type: "file",
-      accept: ".json,.csv,application/json,text/csv",
-      class: "sr-only",
-    },
-  });
+  function setStatus(message, kind = "info") {
+    statusEl.textContent = message || ""; // an empty status is hidden by CSS (:empty)
+    if (message) statusEl.dataset.kind = kind;
+    else delete statusEl.dataset.kind;
+  }
 
-  const dropzone = el("label", { class: "import-dropzone" }, [
-    fileInput,
-    el("strong", { text: "Choose or drop a .json / .csv file" }),
-    el("span", {
-      text: "Supports exported plan JSON, test_case JSON, GPABookmarklet GPA.csv, or simple course_id,term CSV",
-    }),
-  ]);
-
-  const bookmarkLink = el("a", {
-    class: "bookmarklet-pill",
-    attrs: { href: bookmarkletHref, draggable: "true", title: "Drag to bookmarks bar" },
-    text: "HCMUS Import Courses",
-  });
   bookmarkLink.addEventListener("click", (e) => {
     e.preventDefault();
     setStatus("Drag this button to your bookmarks bar, then click it while logged into new-portal3.hcmus.edu.vn.", "info");
   });
 
-  const copyBtn = el("button", {
-    class: "pill-btn",
-    attrs: { type: "button" },
-    text: "Copy bookmarklet code",
-  });
-  copyBtn.addEventListener("click", async () => {
+  $in("#copyBookmarklet").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(bookmarkletHref);
       setStatus("Bookmarklet code copied! Create a new bookmark and paste it as the URL.", "success");
@@ -391,74 +376,7 @@ export function initImporter(
     }
   });
 
-  const closeBtn = el("button", {
-    class: "modal-close-btn",
-    attrs: { type: "button", "aria-label": "Close import dialog" },
-    text: "×",
-  });
-
-  const settingSelects = [];
-  const makeSetting = (key, label, optionsKey) => {
-    const select = el("select", { class: "param-select", attrs: { "aria-label": label } });
-    select.addEventListener("change", () => settings?.onChange({ [key]: select.value }));
-    settingSelects.push({ key, select, optionsKey });
-    return el("label", { class: "param-select-field param-select-field-full" }, [
-      el("span", { class: "param-slider-label", text: label }),
-      select,
-    ]);
-  };
-  // Theme menu: same field style as the settings below, always first in the popup.
-  const themeSelect = el("select", { class: "param-select", attrs: { "aria-label": "Theme" } });
-  themeSelect.addEventListener("change", () => theme?.onChange(themeSelect.value));
-  const themeSection = theme
-    ? el("section", { class: "import-section" }, [
-        el("h3", { text: "Theme" }),
-        el("div", { class: "param-selects" }, [
-          el("label", { class: "param-select-field param-select-field-full" }, [
-            el("span", { class: "param-slider-label", text: "Look & layout" }),
-            themeSelect,
-          ]),
-        ]),
-      ])
-    : null;
-
-  const settingsSection = settings
-    ? el("section", { class: "import-section" }, [
-        el("h3", { text: "Cohort, scenario & specialization" }),
-        el("div", { class: "param-selects" }, [
-          makeSetting("case", "Scenario", "cases"),
-          makeSetting("cohort", "Cohort", "cohorts"),
-          makeSetting("major", "Specialization", "majors"),
-        ]),
-      ])
-    : null;
-
-  function refreshTheme() {
-    if (!theme) return;
-    themeSelect.replaceChildren(
-      ...theme.getOptions().map((opt) => el("option", { attrs: { value: opt.value }, text: opt.label })),
-    );
-    themeSelect.value = theme.getValue();
-  }
-
-  function refreshSettings() {
-    if (!settings) return;
-    const options = settings.getOptions();
-    const current = settings.getValues();
-    for (const { key, select, optionsKey } of settingSelects) {
-      select.replaceChildren(
-        ...(options[optionsKey] || []).map((opt) =>
-          el("option", { attrs: { value: opt.value }, text: opt.label }),
-        ),
-      );
-      select.value = current[key];
-    }
-  }
-
-  const saveBtn = el("button", { class: "pill-btn", attrs: { type: "button" }, text: "Save plan (.json)" });
-  const printBtn = el("button", { class: "pill-btn", attrs: { type: "button" }, text: "Print / Save as PDF" });
-
-  saveBtn.addEventListener("click", () => {
+  $in("#savePlan").addEventListener("click", () => {
     const data = getPlanData?.();
     if (data?.stale) {
       setStatus("Rebuild with current rules before saving this plan.", "error");
@@ -470,48 +388,7 @@ export function initImporter(
     }
     setStatus(`Saved ${savePlanFile(data)}. Load it in box 2 to get this plan back.`, "success");
   });
-  printBtn.addEventListener("click", () => window.print());
-
-  const dialog = el("div", { class: "import-dialog", attrs: { role: "dialog", "aria-modal": "true" } }, [
-    el("div", { class: "import-dialog-header" }, [
-      el("h2", { text: "Menu · Import & Export" }),
-      closeBtn,
-    ]),
-    ...(themeSection ? [themeSection] : []),
-    ...(settingsSection ? [settingsSection] : []),
-    el("section", { class: "import-section" }, [
-      el("h3", { text: "1. One-click Portal Bookmarklet" }),
-      el("p", {
-        class: "import-help",
-        text: "Drag the button below to your bookmarks bar once. While logged into new-portal3.hcmus.edu.vn, click it to automatically fetch all semesters and open your plan here.",
-      }),
-      el("div", { class: "import-actions" }, [bookmarkLink, copyBtn]),
-    ]),
-    el("section", { class: "import-section" }, [
-      el("h3", { text: "2. Open Courses or Saved Plan (.json / .csv)" }),
-      dropzone,
-    ]),
-    el("section", { class: "import-section" }, [
-      el("h3", { text: "3. Save or print your plan" }),
-      el("p", { class: "import-help", text: "Save: a file with your whole plan, including pins and removed courses." }),
-      el("p", { class: "import-help", text: "Print: a clean table by term (Ctrl+P works too)." }),
-      el("div", { class: "import-actions" }, [saveBtn, printBtn]),
-    ]),
-    statusEl,
-    el("div", { class: "import-footer" }, [clearBtn]),
-  ]);
-
-  modalEl.replaceChildren(dialog);
-
-  function setStatus(message, kind = "info") {
-    if (!message) {
-      statusEl.hidden = true;
-      return;
-    }
-    statusEl.textContent = message;
-    statusEl.dataset.kind = kind;
-    statusEl.hidden = false;
-  }
+  $in("#printPlan").addEventListener("click", () => window.print());
 
   async function handleFile(file) {
     if (!file) return;
@@ -527,8 +404,7 @@ export function initImporter(
         const exportedPlan = parseExportedPlan(parsed);
         if (exportedPlan) {
           const restored = await onImportPlan(exportedPlan, file.name);
-          refreshSettings();
-          clearBtn.hidden = !hasImported();
+          refresh();
           if (restored?.stale) setStatus("Saved plan needs review", "error");
           else setStatus(`Restored planned roadmap from ${file.name}.`, "success");
           return;
@@ -575,23 +451,16 @@ export function initImporter(
     setStatus("Cleared imported courses; reverted to selected test case.", "info");
   });
 
-  const close = () => {
-    modalEl.hidden = true;
-  };
-  const open = () => {
-    refreshTheme();
-    refreshSettings();
+  /** Called whenever the plan or the URL changes, so the dialog is already right when it opens. */
+  function refresh() {
     clearBtn.hidden = !hasImported();
-    modalEl.hidden = false;
+  }
+  refresh();
+
+  return {
+    open: () => { if (!dialog.open) dialog.showModal(); },
+    close: () => dialog.close(),
+    setStatus,
+    refresh,
   };
-
-  closeBtn.addEventListener("click", close);
-  modalEl.addEventListener("click", (e) => {
-    if (e.target === modalEl) close();
-  });
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !modalEl.hidden) close();
-  });
-
-  return { open, close, setStatus };
 }

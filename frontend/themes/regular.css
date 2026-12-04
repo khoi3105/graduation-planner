@@ -328,17 +328,21 @@ body[data-phase="graph"] .pill-btn {
     background: rgba(255, 255, 255, 0.96);
     padding: 22px 20px 18px;
     box-shadow: 0 16px 32px rgba(31, 44, 84, 0.07);
-    opacity: 0;
-    transform: translateY(220px) scale(0.86);
     transition:
-        opacity 0.7s cubic-bezier(0.2, 0.75, 0.25, 1),
-        transform 0.9s cubic-bezier(0.16, 0.75, 0.18, 1),
         box-shadow 0.25s,
         border-color 0.25s;
 }
-.course-card.visible {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+@keyframes card-in {
+    from { opacity: 0; transform: translateY(220px) scale(0.86); }
+}
+@supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+        .course-card {
+            animation: card-in linear backwards;
+            animation-timeline: view();
+            animation-range: entry 0% entry 45%;
+        }
+    }
 }
 .course-card:hover {
     border-color: var(--blue);
@@ -635,14 +639,8 @@ body[data-phase="graph"] .pill-btn {
 
 /* ---- add course modal -------------------------------------------------------------------- */
 
-.add-course-modal-backdrop {
-    position: fixed;
-    inset: 0;
+.add-course-modal::backdrop {
     background: rgba(15, 23, 42, 0.55);
-    z-index: 1000;
-    display: grid;
-    place-items: center;
-    padding: 20px;
     animation: modalFadeIn 0.15s ease-out;
 }
 .add-course-modal {
@@ -1029,10 +1027,10 @@ body[data-phase="graph"] .param-panel {
     padding: 9px 12px;
     border-bottom: 1px solid var(--line);
 }
-.param-panel.collapsed .param-header {
+.param-panel:not(:has(:where(#paramToggle):checked)) .param-header {
     border-bottom: 0;
 }
-.param-panel.collapsed .param-body {
+.param-panel:not(:has(:where(#paramToggle):checked)) .param-body {
     display: none;
 }
 
@@ -1214,7 +1212,7 @@ body[data-phase="terms"] .toggle-bar {
 body[data-phase="terms"] .canvas-heading #courseCount {
     margin-left: 340px;
 }
-body[data-phase="terms"].hide-unselected .course-card.unselected {
+body[data-phase="terms"]:has(:where(#hideUnselected):checked) .course-card.unselected {
     display: none;
 }
 
@@ -1267,13 +1265,13 @@ body[data-phase="terms"].hide-unselected .course-card.unselected {
 .course-reasons li + li {
     margin-top: 5px;
 }
-body[data-phase="terms"].show-reasons .course-meta {
+body[data-phase="terms"]:has(:where(#showReasons):checked) .course-meta {
     display: none;
 }
-body[data-phase="terms"].show-reasons .course-reasons {
+body[data-phase="terms"]:has(:where(#showReasons):checked) .course-reasons {
     display: block;
 }
-body[data-phase="terms"].show-reasons .course-card h3 {
+body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
     margin-bottom: 12px;
 }
 
@@ -1510,14 +1508,7 @@ body[data-phase="terms"].show-reasons .course-card h3 {
     border: 0;
 }
 
-.import-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 60;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
+.import-dialog::backdrop {
     background: rgba(23, 33, 60, 0.45);
     backdrop-filter: blur(2px);
 }
