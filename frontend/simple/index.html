@@ -17,7 +17,7 @@
 </header>
 <main>
   <form id="form" class="panel">
-    <label><span data-i18n="student"></span><select id="case"></select></label>
+    <label><span data-i18n="cohort"></span><select id="cohort"></select></label>
     <label><span data-i18n="major"></span><select id="major"></select></label>
     <div class="actions">
       <button type="button" id="importBtn" class="btn" data-i18n="import"></button>
@@ -26,12 +26,14 @@
     </div>
     <details class="more">
       <summary data-i18n="more"></summary>
+      <label><span data-i18n="student"></span><select id="case"></select></label>
       <label><span data-i18n="min_cr"></span><input type="number" id="min" min="1" max="30" data-i18n-ph="default"></label>
       <label><span data-i18n="max_cr"></span><input type="number" id="max" min="1" max="40" data-i18n-ph="default"></label>
       <label><span data-i18n="terms_n"></span><input type="number" id="terms" min="1" max="30" data-i18n-ph="default"></label>
     </details>
   </form>
 
+  <p id="sampleNote" class="muted" data-i18n="sample_note" hidden></p>
   <div id="message" hidden></div>
   <p id="summary"></p>
   <div class="bar">
@@ -61,6 +63,17 @@
   <h3 data-i18n="file_title"></h3>
   <p class="muted" data-i18n="file_help"></p>
   <div class="dlg-actions"><button type="button" id="chooseFile" class="btn" data-i18n="file_choose"></button><button type="button" id="clearImport" class="btn" data-i18n="import_clear" hidden></button></div>
+</dialog>
+<dialog id="portalDialog" aria-labelledby="portalTitle">
+  <form id="portalForm">
+    <div class="dlg-head"><h2 id="portalTitle" data-i18n="portal_confirm_title"></h2><button type="button" id="portalClose" class="icon always" data-i18n-title="close">✕</button></div>
+    <div class="dlg-filters">
+      <label><span data-i18n="cohort"></span><select id="portalCohort" autofocus></select></label>
+      <label><span data-i18n="major"></span><select id="portalMajor"></select></label>
+    </div>
+    <p id="portalStatus" role="status" aria-live="polite"></p>
+    <button type="submit" id="portalConfirm" class="btn primary" data-i18n="portal_confirm"></button>
+  </form>
 </dialog>
 <dialog id="addDialog">
   <div class="dlg-head"><h2 id="addTitle"></h2><button type="button" id="addClose" class="icon always" data-i18n-title="close">✕</button></div>

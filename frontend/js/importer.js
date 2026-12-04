@@ -33,11 +33,7 @@ function resolveCourseId(rawCourse, maps) {
 
   const codeMatch = text.match(COURSE_CODE_RE);
   if (codeMatch) {
-    const code = codeMatch[1].toUpperCase();
-    if (maps.byId.size === 0 || maps.byId.has(code)) {
-      return code;
-    }
-    return code;
+    return codeMatch[1].toUpperCase();
   }
 
   const norm = normalizeText(text);
@@ -88,6 +84,15 @@ function assignTermNumbers(entries) {
     ...e,
     term: e.term > 0 ? e.term : semToTerm.get(e.semester) || 1,
   }));
+}
+
+export function earliestPortalYear(rows) {
+  let earliest = Infinity;
+  for (const { semester } of entriesFromJson(rows).entries) {
+    const [year] = semesterSortKey(semester);
+    if (year >= 2000 && year <= 2100) earliest = Math.min(earliest, year);
+  }
+  return Number.isFinite(earliest) ? String(earliest) : null;
 }
 
 function parseCsvRows(text) {
@@ -267,6 +272,7 @@ export function parseStudiedData(input, coursesCatalog = [], { fileName = "" } =
   const failedMap = {};
   const unmatched = [];
   let skippedFailed = 0;
+  let hasCatalogMatch = false;
 
   for (const item of withTerms) {
     const cid = resolveCourseId(item.course, maps);
@@ -274,6 +280,7 @@ export function parseStudiedData(input, coursesCatalog = [], { fileName = "" } =
       if (item.course) unmatched.push(String(item.course));
       continue;
     }
+    if (maps.byId.has(cid)) hasCatalogMatch = true;
     if (!isPassingScore(item.score, item.note)) {
       skippedFailed++;
       failedMap[cid] = Math.max(failedMap[cid] || 0, item.term || 1);
@@ -292,6 +299,7 @@ export function parseStudiedData(input, coursesCatalog = [], { fileName = "" } =
     cohort,
     matchedCount: Object.keys(completedMap).length,
     failedCount: Object.keys(failedMap).length,
+    hasCatalogMatch,
     skippedFailed,
     unmatched,
   };
@@ -341,10 +349,10 @@ export function initImporter(
   modalEl,
   { getCatalog, getPlanData, onImport, onImportPlan, onClear, hasImported, settings, theme },
 ) {
-  if (!modalEl) return { open: () => {}, close: () => {}, setStatus: () => {} };
+  if (!modalEl) return { open: () => {}, close: () => {}, setStatus: () => {}, confirmPortal: async () => false };
 
   const bookmarkletHref = buildBookmarkletHref();
-  const statusEl = el("div", { class: "import-status", attrs: { hidden: "" } });
+  const statusEl = el("div", { class: "import-status", attrs: { role: "status", hidden: "" } });
   const clearBtn = el("button", {
     class: "pill-btn import-clear-btn",
     attrs: { type: "button", hidden: "" },
@@ -398,9 +406,12 @@ export function initImporter(
   });
 
   const settingSelects = [];
+  let portal = null;
   const makeSetting = (key, label, optionsKey) => {
     const select = el("select", { class: "param-select", attrs: { "aria-label": label } });
-    select.addEventListener("change", () => settings?.onChange({ [key]: select.value }));
+    select.addEventListener("change", () => {
+      if (!portal) settings?.onChange({ [key]: select.value });
+    });
     settingSelects.push({ key, select, optionsKey });
     return el("label", { class: "param-select-field param-select-field-full" }, [
       el("span", { class: "param-slider-label", text: label }),
@@ -422,14 +433,25 @@ export function initImporter(
       ])
     : null;
 
+  const portalHint = el("p", {
+    class: "import-help portal-prompt",
+    attrs: { hidden: "" },
+    text: "Confirm your cohort and specialization to import your portal courses.",
+  });
+  const confirmBtn = el("button", {
+    class: "pill-btn portal-confirm",
+    attrs: { type: "button", hidden: "" },
+    text: "Confirm and import",
+  });
   const settingsSection = settings
     ? el("section", { class: "import-section" }, [
-        el("h3", { text: "Cohort, scenario & specialization" }),
+        el("h3", { text: "Cohort & specialization" }),
+        portalHint,
         el("div", { class: "param-selects" }, [
-          makeSetting("case", "Scenario", "cases"),
           makeSetting("cohort", "Cohort", "cohorts"),
           makeSetting("major", "Specialization", "majors"),
         ]),
+        confirmBtn,
       ])
     : null;
 
@@ -477,8 +499,6 @@ export function initImporter(
       el("h2", { text: "Menu · Import & Export" }),
       closeBtn,
     ]),
-    ...(themeSection ? [themeSection] : []),
-    ...(settingsSection ? [settingsSection] : []),
     el("section", { class: "import-section" }, [
       el("h3", { text: "1. One-click Portal Bookmarklet" }),
       el("p", {
@@ -487,6 +507,7 @@ export function initImporter(
       }),
       el("div", { class: "import-actions" }, [bookmarkLink, copyBtn]),
     ]),
+    ...(settingsSection ? [settingsSection] : []),
     el("section", { class: "import-section" }, [
       el("h3", { text: "2. Open Courses or Saved Plan (.json / .csv)" }),
       dropzone,
@@ -498,6 +519,7 @@ export function initImporter(
       el("div", { class: "import-actions" }, [saveBtn, printBtn]),
     ]),
     statusEl,
+    ...(themeSection ? [themeSection] : []),
     el("div", { class: "import-footer" }, [clearBtn]),
   ]);
 
@@ -576,7 +598,10 @@ export function initImporter(
   });
 
   const close = () => {
+    if (confirmBtn.disabled) return;
+    if (portal) finishPortal(false);
     modalEl.hidden = true;
+    document.getElementById("importBtn")?.focus();
   };
   const open = () => {
     refreshTheme();
@@ -593,5 +618,61 @@ export function initImporter(
     if (e.key === "Escape" && !modalEl.hidden) close();
   });
 
-  return { open, close, setStatus };
+  function finishPortal(imported) {
+    const { resolve, inactive } = portal;
+    portal = null;
+    for (const node of inactive) node.inert = false;
+    portalHint.hidden = confirmBtn.hidden = true;
+    dialog.insertBefore(statusEl, themeSection || dialog.lastElementChild);
+    resolve(imported);
+  }
+
+  function confirmPortal(submit, rows = []) {
+    open();
+    const inactive = [
+      ...Array.from(modalEl.parentElement.children).filter(node => node !== modalEl),
+      ...Array.from(dialog.children).filter(node =>
+        node !== settingsSection && node !== dialog.firstElementChild && node !== statusEl),
+    ].filter(node => !node.inert);
+    for (const node of inactive) node.inert = true;
+    settingsSection.append(statusEl);
+    if (submit) {
+      const cohortSelect = settingSelects.find(field => field.key === "cohort").select;
+      const supported = new Set(Array.from(cohortSelect.options, option => option.value));
+      const query = new URLSearchParams(window.location.search);
+      const explicit = query.get("cohort");
+      const earliest = earliestPortalYear(rows);
+      if (supported.has(explicit)) cohortSelect.value = explicit;
+      else if (supported.has(earliest)) cohortSelect.value = earliest;
+      portalHint.hidden = confirmBtn.hidden = false;
+      cohortSelect.focus();
+    } else {
+      setStatus("Invalid portal data. Run the bookmarklet again.", "error");
+      closeBtn.focus();
+    }
+    return new Promise(resolve => { portal = { submit, resolve, inactive }; });
+  }
+
+  confirmBtn.addEventListener("click", async () => {
+    if (!portal?.submit || confirmBtn.disabled) return;
+    confirmBtn.disabled = closeBtn.disabled = true;
+    for (const { select } of settingSelects) select.disabled = true;
+    setStatus("Importing portal courses…");
+    try {
+      const choices = Object.fromEntries(settingSelects.map(({ key, select }) => [key, select.value]));
+      const message = await portal.submit(choices);
+      finishPortal(true);
+      clearBtn.hidden = false;
+      setStatus(message, "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    } finally {
+      confirmBtn.disabled = closeBtn.disabled = false;
+      for (const { select } of settingSelects) select.disabled = false;
+      if (portal) confirmBtn.focus();
+      else close();
+    }
+  });
+
+  return { open, close, setStatus, confirmPortal };
 }
