@@ -20,7 +20,7 @@ const PHRASES = [
   ["Min TC", "TC tối thiểu"], ["Max TC", "TC tối đa"], ["Ideal TC", "TC lý tưởng"], ["Early (M1)", "Học sớm (M1)"],
   ["Balance (M2)", "Cân bằng (M2)"], ["Depth (w1)", "Độ sâu (w1)"], ["Rarity (w2)", "Độ hiếm (w2)"],
   ["Test Case", "Sinh viên mẫu"], ["Scenario", "Sinh viên mẫu"], ["Cohort", "Khóa"], ["Specialization", "Chuyên ngành"],
-  ["Cohort & specialization", "Khóa và chuyên ngành"], ["Imported courses", "Môn đã nhập"],
+  ["Cohort & specialization", "Khóa và chuyên ngành"], ["Advanced", "Nâng cao"], ["Imported courses", "Môn đã nhập"],
   ["Confirm your cohort and specialization to import your portal courses.", "Chọn đúng khóa và chuyên ngành rồi bấm xác nhận để nhập môn từ portal."],
   ["Confirm and import", "Xác nhận và nhập môn"], ["Importing portal courses…", "Đang nhập môn từ portal…"],
   ["Invalid portal data. Run the bookmarklet again.", "Dữ liệu từ portal bị lỗi. Hãy bấm lại bookmark."],
