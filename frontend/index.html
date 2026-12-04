@@ -153,13 +153,12 @@
           <span><i class="status-swatch critical"></i>Critical path</span>
         </aside>
         <aside id="paramPanel" class="param-panel" aria-label="Solver parameters">
-          <input type="checkbox" id="paramToggle" class="sr-only" aria-label="Toggle parameters panel" />
+          <input type="checkbox" id="paramToggle" class="sr-only" autocomplete="off" checked aria-label="Toggle parameters panel" />
           <div class="param-header">
             <div class="param-title-wrap"><strong>Parameters</strong><span class="param-badge">Default</span></div>
             <label for="paramToggle" class="param-toggle-btn" title="Toggle parameters panel" aria-hidden="true"></label>
           </div>
           <div class="param-body">
-            <label class="param-select-field param-select-field-full"><span class="param-slider-label">Test Case</span><select class="param-select" data-setting="case" aria-label="Test Case"><option value="1" data-cohort="2025">Test Case 1 (Hoàn thành Năm 1: 10 môn - 39 TC)</option><option value="2" data-cohort="2025">Test Case 2 (Hoàn thành 4 Kỳ: 16 môn - 58 TC)</option><option value="3" data-cohort="2026">Test Case 3 (Sinh viên mới: 0 môn)</option><option value="4" data-cohort="2025">Test Case 4 (Rớt CSC10012 Kỳ 1 &amp; CSC10004 Kỳ 2)</option><option value="5" data-cohort="2026">Test Case 5 (Rớt hết 4 môn Kỳ 1: 0 TC đạt)</option></select></label>
             <table class="param-table">
               <thead><tr><th>Preset</th><th>TC</th><th>Ideal</th><th>M1/M2</th></tr></thead>
               <tbody>
@@ -168,6 +167,9 @@
             <tr class="param-preset-row" data-preset="light" data-min="10" data-max="14" data-c_ideal="10" data-m1="0" data-m2="2000" data-w1="10" data-w2="5" tabindex="0" role="button" aria-label="Apply Light Load preset"><td>Light Load</td><td>10–14</td><td>10</td><td>0/2000</td></tr>
               </tbody>
             </table>
+            <details class="param-advanced">
+              <summary>Advanced</summary>
+              <label class="param-select-field param-select-field-full"><span class="param-slider-label">Test Case</span><select class="param-select" data-setting="case" aria-label="Test Case"><option value="1" data-cohort="2025">Test Case 1 (Hoàn thành Năm 1: 10 môn - 39 TC)</option><option value="2" data-cohort="2025">Test Case 2 (Hoàn thành 4 Kỳ: 16 môn - 58 TC)</option><option value="3" data-cohort="2026">Test Case 3 (Sinh viên mới: 0 môn)</option><option value="4" data-cohort="2025">Test Case 4 (Rớt CSC10012 Kỳ 1 &amp; CSC10004 Kỳ 2)</option><option value="5" data-cohort="2026">Test Case 5 (Rớt hết 4 môn Kỳ 1: 0 TC đạt)</option></select></label>
             <div class="param-sliders">
           <label class="param-slider-row"><span class="param-slider-label">Min TC</span><input type="range" data-key="min" min="10" max="18" step="1" aria-label="Min TC"><span class="param-val"></span></label>
           <label class="param-slider-row"><span class="param-slider-label">Max TC</span><input type="range" data-key="max" min="14" max="22" step="1" aria-label="Max TC"><span class="param-val"></span></label>
@@ -177,6 +179,7 @@
           <label class="param-slider-row"><span class="param-slider-label">Depth (w1)</span><input type="range" data-key="w1" min="0" max="30" step="1" aria-label="Depth (w1)"><span class="param-val"></span></label>
           <label class="param-slider-row"><span class="param-slider-label">Rarity (w2)</span><input type="range" data-key="w2" min="0" max="20" step="1" aria-label="Rarity (w2)"><span class="param-val"></span></label>
             </div>
+            </details>
           </div>
         </aside>
       </div>
