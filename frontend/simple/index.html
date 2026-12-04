@@ -11,10 +11,17 @@
 <body>
 <header class="top">
   <h1 data-i18n="title"></h1>
-  <button type="button" id="settingsBtn" class="btn" aria-haspopup="dialog" aria-expanded="false">
+  <button type="button" id="settingsBtn" class="btn" popovertarget="settingsPanel" aria-haspopup="dialog" title="Settings" aria-label="Settings">
     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.97z"/></svg>
   </button>
 </header>
+    <div id="settingsPanel" class="settings-panel" popover role="dialog" aria-labelledby="settingsTitle" data-no-translate>
+      <strong id="settingsTitle"><span lang="vi">Cài đặt</span><span lang="en">Settings</span></strong>
+      <label><span><span lang="vi">Ngôn ngữ</span><span lang="en">Language</span></span>
+        <select id="languageSelect" autofocus><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
+      <label><span><span lang="vi">Giao diện</span><span lang="en">Interface</span></span>
+        <select id="themeSelect"><option value="bauhaus">Bauhaus</option><option value="regular">Regular</option><option value="simple">Simple</option></select></label>
+    </div>
 <main>
   <form id="form" class="panel">
     <label><span data-i18n="cohort"></span><select id="cohort"></select></label>

@@ -16,13 +16,14 @@ class Pull {
     return this.value > 0;
   }
 
+  // CSS draws the pull (see settings.css): script only reports how far (0..1) and which way.
   render() {
-    const ratio = Math.min(this.value / GESTURE.pullThreshold, 1);
-    const { style } = this.canvas;
-    style.transition = this.value > 0 ? "none" : "transform .45s cubic-bezier(.2,.8,.2,1)";
-    style.transform = this.value > 0
-      ? `translateY(${ratio * GESTURE.maxOffsetPx * this.signFor()}px) scale(${1 - ratio * GESTURE.maxShrink})`
-      : "";
+    const { classList, style } = this.canvas;
+    classList.toggle("pulling", this.value > 0);
+    if (this.value > 0) {
+      style.setProperty("--pull", Math.min(this.value / GESTURE.pullThreshold, 1));
+      style.setProperty("--pull-dir", this.signFor());
+    }
   }
 
   /** Returns true (and resets) once the threshold is crossed. */

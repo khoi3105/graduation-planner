@@ -930,7 +930,7 @@ class ConflictAnalysisLayer:
             return solve_academic_plan(
                 groups=groups, courses=courses, config=cfg,
                 num_terms=num_terms, terms_per_year=terms_per_year,
-                constraint_mask=ConstraintBit.ALL_STRICT,
+                constraint_mask=ConstraintBit.ALL_STRICT_WITH_COHORT,
                 time_limit_seconds=self.time_limit_per_trial,
                 num_workers=self.num_workers,
                 auto_fallback=False, **options,

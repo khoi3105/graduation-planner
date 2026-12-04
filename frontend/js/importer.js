@@ -1,4 +1,3 @@
-import { el } from "./dom.js";
 import { parseExportedPlan, savePlanFile } from "./plan_export.js";
 
 const COURSE_CODE_RE = /\b([A-Z]{2,4}\d{4,5})\b/i;
@@ -272,15 +271,13 @@ export function parseStudiedData(input, coursesCatalog = [], { fileName = "" } =
   const failedMap = {};
   const unmatched = [];
   let skippedFailed = 0;
-  let hasCatalogMatch = false;
 
   for (const item of withTerms) {
     const cid = resolveCourseId(item.course, maps);
-    if (!cid) {
+    if (!cid || (maps.byId.size && !maps.byId.has(cid))) {
       if (item.course) unmatched.push(String(item.course));
       continue;
     }
-    if (maps.byId.has(cid)) hasCatalogMatch = true;
     if (!isPassingScore(item.score, item.note)) {
       skippedFailed++;
       failedMap[cid] = Math.max(failedMap[cid] || 0, item.term || 1);
@@ -299,7 +296,6 @@ export function parseStudiedData(input, coursesCatalog = [], { fileName = "" } =
     cohort,
     matchedCount: Object.keys(completedMap).length,
     failedCount: Object.keys(failedMap).length,
-    hasCatalogMatch,
     skippedFailed,
     unmatched,
   };
@@ -345,52 +341,44 @@ window.open(${JSON.stringify(appOrigin + appPath)}+"\\x23imported="+encodeURICom
   return "javascript:" + code.replace(/\n+/g, "");
 }
 
+/**
+ * The Menu dialog is a native <dialog> in index.html: opening (command="show-modal"), closing
+ * (the close form, Escape, click outside) and all static text and selects need no script.
+ * This wires up what has to be code: the bookmarklet, file reading, saving, clearing and status.
+ */
 export function initImporter(
-  modalEl,
-  { getCatalog, getPlanData, onImport, onImportPlan, onClear, hasImported, settings, theme },
+  dialog,
+  { getPlanData, getCatalog, onImport, onImportPlan, onClear, hasImported },
 ) {
-  if (!modalEl) return { open: () => {}, close: () => {}, setStatus: () => {}, confirmPortal: async () => false };
+  if (!dialog) return { open: () => {}, close: () => {}, setStatus: () => {}, refresh: () => {}, confirmPortal: async () => false };
 
+  const $in = (selector) => dialog.querySelector(selector);
+  const statusEl = $in("#importStatus");
+  const clearBtn = $in("#clearImported");
+  const fileInput = $in("#importFile");
+  const dropzone = $in("#importDropzone");
+  const bookmarkLink = $in("#bookmarkLink");
   const bookmarkletHref = buildBookmarkletHref();
-  const statusEl = el("div", { class: "import-status", attrs: { role: "status", hidden: "" } });
-  const clearBtn = el("button", {
-    class: "pill-btn import-clear-btn",
-    attrs: { type: "button", hidden: "" },
-    text: "Clear imported courses",
-  });
+  bookmarkLink.href = bookmarkletHref;
+  const settingsSection = $in("#importSettings");
+  const portalHint = $in("#portalPrompt");
+  const confirmBtn = $in("#confirmPortal");
+  const closeBtn = $in(".modal-close-btn");
+  const settingSelects = [...settingsSection.querySelectorAll("select[data-setting]")];
+  let portal = null;
 
-  const fileInput = el("input", {
-    attrs: {
-      type: "file",
-      accept: ".json,.csv,application/json,text/csv",
-      class: "sr-only",
-    },
-  });
+  function setStatus(message, kind = "info") {
+    statusEl.textContent = message || ""; // an empty status is hidden by CSS (:empty)
+    if (message) statusEl.dataset.kind = kind;
+    else delete statusEl.dataset.kind;
+  }
 
-  const dropzone = el("label", { class: "import-dropzone" }, [
-    fileInput,
-    el("strong", { text: "Choose or drop a .json / .csv file" }),
-    el("span", {
-      text: "Supports exported plan JSON, test_case JSON, GPABookmarklet GPA.csv, or simple course_id,term CSV",
-    }),
-  ]);
-
-  const bookmarkLink = el("a", {
-    class: "bookmarklet-pill",
-    attrs: { href: bookmarkletHref, draggable: "true", title: "Drag to bookmarks bar" },
-    text: "HCMUS Import Courses",
-  });
   bookmarkLink.addEventListener("click", (e) => {
     e.preventDefault();
     setStatus("Drag this button to your bookmarks bar, then click it while logged into new-portal3.hcmus.edu.vn.", "info");
   });
 
-  const copyBtn = el("button", {
-    class: "pill-btn",
-    attrs: { type: "button" },
-    text: "Copy bookmarklet code",
-  });
-  copyBtn.addEventListener("click", async () => {
+  $in("#copyBookmarklet").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(bookmarkletHref);
       setStatus("Bookmarklet code copied! Create a new bookmark and paste it as the URL.", "success");
@@ -399,88 +387,7 @@ export function initImporter(
     }
   });
 
-  const closeBtn = el("button", {
-    class: "modal-close-btn",
-    attrs: { type: "button", "aria-label": "Close import dialog" },
-    text: "×",
-  });
-
-  const settingSelects = [];
-  let portal = null;
-  const makeSetting = (key, label, optionsKey) => {
-    const select = el("select", { class: "param-select", attrs: { "aria-label": label } });
-    select.addEventListener("change", () => {
-      if (!portal) settings?.onChange({ [key]: select.value });
-    });
-    settingSelects.push({ key, select, optionsKey });
-    return el("label", { class: "param-select-field param-select-field-full" }, [
-      el("span", { class: "param-slider-label", text: label }),
-      select,
-    ]);
-  };
-  // Theme menu: same field style as the settings below, always first in the popup.
-  const themeSelect = el("select", { class: "param-select", attrs: { "aria-label": "Theme" } });
-  themeSelect.addEventListener("change", () => theme?.onChange(themeSelect.value));
-  const themeSection = theme
-    ? el("section", { class: "import-section" }, [
-        el("h3", { text: "Theme" }),
-        el("div", { class: "param-selects" }, [
-          el("label", { class: "param-select-field param-select-field-full" }, [
-            el("span", { class: "param-slider-label", text: "Look & layout" }),
-            themeSelect,
-          ]),
-        ]),
-      ])
-    : null;
-
-  const portalHint = el("p", {
-    class: "import-help portal-prompt",
-    attrs: { hidden: "" },
-    text: "Confirm your cohort and specialization to import your portal courses.",
-  });
-  const confirmBtn = el("button", {
-    class: "pill-btn portal-confirm",
-    attrs: { type: "button", hidden: "" },
-    text: "Confirm and import",
-  });
-  const settingsSection = settings
-    ? el("section", { class: "import-section" }, [
-        el("h3", { text: "Cohort & specialization" }),
-        portalHint,
-        el("div", { class: "param-selects" }, [
-          makeSetting("cohort", "Cohort", "cohorts"),
-          makeSetting("major", "Specialization", "majors"),
-        ]),
-        confirmBtn,
-      ])
-    : null;
-
-  function refreshTheme() {
-    if (!theme) return;
-    themeSelect.replaceChildren(
-      ...theme.getOptions().map((opt) => el("option", { attrs: { value: opt.value }, text: opt.label })),
-    );
-    themeSelect.value = theme.getValue();
-  }
-
-  function refreshSettings() {
-    if (!settings) return;
-    const options = settings.getOptions();
-    const current = settings.getValues();
-    for (const { key, select, optionsKey } of settingSelects) {
-      select.replaceChildren(
-        ...(options[optionsKey] || []).map((opt) =>
-          el("option", { attrs: { value: opt.value }, text: opt.label }),
-        ),
-      );
-      select.value = current[key];
-    }
-  }
-
-  const saveBtn = el("button", { class: "pill-btn", attrs: { type: "button" }, text: "Save plan (.json)" });
-  const printBtn = el("button", { class: "pill-btn", attrs: { type: "button" }, text: "Print / Save as PDF" });
-
-  saveBtn.addEventListener("click", () => {
+  $in("#savePlan").addEventListener("click", () => {
     const data = getPlanData?.();
     if (data?.stale) {
       setStatus("Rebuild with current rules before saving this plan.", "error");
@@ -492,48 +399,7 @@ export function initImporter(
     }
     setStatus(`Saved ${savePlanFile(data)}. Load it in box 2 to get this plan back.`, "success");
   });
-  printBtn.addEventListener("click", () => window.print());
-
-  const dialog = el("div", { class: "import-dialog", attrs: { role: "dialog", "aria-modal": "true" } }, [
-    el("div", { class: "import-dialog-header" }, [
-      el("h2", { text: "Menu · Import & Export" }),
-      closeBtn,
-    ]),
-    el("section", { class: "import-section" }, [
-      el("h3", { text: "1. One-click Portal Bookmarklet" }),
-      el("p", {
-        class: "import-help",
-        text: "Drag the button below to your bookmarks bar once. While logged into new-portal3.hcmus.edu.vn, click it to automatically fetch all semesters and open your plan here.",
-      }),
-      el("div", { class: "import-actions" }, [bookmarkLink, copyBtn]),
-    ]),
-    ...(settingsSection ? [settingsSection] : []),
-    el("section", { class: "import-section" }, [
-      el("h3", { text: "2. Open Courses or Saved Plan (.json / .csv)" }),
-      dropzone,
-    ]),
-    el("section", { class: "import-section" }, [
-      el("h3", { text: "3. Save or print your plan" }),
-      el("p", { class: "import-help", text: "Save: a file with your whole plan, including pins and removed courses." }),
-      el("p", { class: "import-help", text: "Print: a clean table by term (Ctrl+P works too)." }),
-      el("div", { class: "import-actions" }, [saveBtn, printBtn]),
-    ]),
-    statusEl,
-    ...(themeSection ? [themeSection] : []),
-    el("div", { class: "import-footer" }, [clearBtn]),
-  ]);
-
-  modalEl.replaceChildren(dialog);
-
-  function setStatus(message, kind = "info") {
-    if (!message) {
-      statusEl.hidden = true;
-      return;
-    }
-    statusEl.textContent = message;
-    statusEl.dataset.kind = kind;
-    statusEl.hidden = false;
-  }
+  $in("#printPlan").addEventListener("click", () => window.print());
 
   async function handleFile(file) {
     if (!file) return;
@@ -549,8 +415,7 @@ export function initImporter(
         const exportedPlan = parseExportedPlan(parsed);
         if (exportedPlan) {
           const restored = await onImportPlan(exportedPlan, file.name);
-          refreshSettings();
-          clearBtn.hidden = !hasImported();
+          refresh();
           if (restored?.stale) setStatus("Saved plan needs review", "error");
           else setStatus(`Restored planned roadmap from ${file.name}.`, "success");
           return;
@@ -597,50 +462,33 @@ export function initImporter(
     setStatus("Cleared imported courses; reverted to selected test case.", "info");
   });
 
-  const close = () => {
-    if (confirmBtn.disabled) return;
-    if (portal) finishPortal(false);
-    modalEl.hidden = true;
-    document.getElementById("importBtn")?.focus();
-  };
-  const open = () => {
-    refreshTheme();
-    refreshSettings();
+  /** Called whenever the plan or the URL changes, so the dialog is already right when it opens. */
+  function refresh() {
     clearBtn.hidden = !hasImported();
-    modalEl.hidden = false;
-  };
+  }
+  refresh();
 
-  closeBtn.addEventListener("click", close);
-  modalEl.addEventListener("click", (e) => {
-    if (e.target === modalEl) close();
-  });
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !modalEl.hidden) close();
-  });
+  const open = () => { if (!dialog.open) dialog.showModal(); };
 
   function finishPortal(imported) {
     const { resolve, inactive } = portal;
     portal = null;
     for (const node of inactive) node.inert = false;
     portalHint.hidden = confirmBtn.hidden = true;
-    dialog.insertBefore(statusEl, themeSection || dialog.lastElementChild);
+    dialog.insertBefore(statusEl, dialog.lastElementChild);
     resolve(imported);
   }
 
   function confirmPortal(submit, rows = []) {
     open();
-    const inactive = [
-      ...Array.from(modalEl.parentElement.children).filter(node => node !== modalEl),
-      ...Array.from(dialog.children).filter(node =>
-        node !== settingsSection && node !== dialog.firstElementChild && node !== statusEl),
-    ].filter(node => !node.inert);
+    const inactive = Array.from(dialog.children).filter(node =>
+      node !== settingsSection && node !== dialog.firstElementChild && node !== statusEl && !node.inert);
     for (const node of inactive) node.inert = true;
     settingsSection.append(statusEl);
     if (submit) {
-      const cohortSelect = settingSelects.find(field => field.key === "cohort").select;
+      const cohortSelect = settingSelects.find(select => select.dataset.setting === "cohort");
       const supported = new Set(Array.from(cohortSelect.options, option => option.value));
-      const query = new URLSearchParams(window.location.search);
-      const explicit = query.get("cohort");
+      const explicit = new URLSearchParams(window.location.search).get("cohort");
       const earliest = earliestPortalYear(rows);
       if (supported.has(explicit)) cohortSelect.value = explicit;
       else if (supported.has(earliest)) cohortSelect.value = earliest;
@@ -653,13 +501,21 @@ export function initImporter(
     return new Promise(resolve => { portal = { submit, resolve, inactive }; });
   }
 
+  // While portal rows wait for confirmation, the choices must not re-solve on their own.
+  dialog.addEventListener("change", (e) => {
+    if (portal && settingSelects.includes(e.target)) e.stopPropagation();
+  }, true);
+  dialog.addEventListener("close", () => { if (portal) finishPortal(false); });
+
   confirmBtn.addEventListener("click", async () => {
     if (!portal?.submit || confirmBtn.disabled) return;
+    const closedBy = dialog.getAttribute("closedby");
     confirmBtn.disabled = closeBtn.disabled = true;
-    for (const { select } of settingSelects) select.disabled = true;
+    dialog.setAttribute("closedby", "none");
+    for (const select of settingSelects) select.disabled = true;
     setStatus("Importing portal courses…");
     try {
-      const choices = Object.fromEntries(settingSelects.map(({ key, select }) => [key, select.value]));
+      const choices = Object.fromEntries(settingSelects.map(select => [select.dataset.setting, select.value]));
       const message = await portal.submit(choices);
       finishPortal(true);
       clearBtn.hidden = false;
@@ -668,11 +524,12 @@ export function initImporter(
       setStatus(error.message, "error");
     } finally {
       confirmBtn.disabled = closeBtn.disabled = false;
-      for (const { select } of settingSelects) select.disabled = false;
+      dialog.setAttribute("closedby", closedBy);
+      for (const select of settingSelects) select.disabled = false;
       if (portal) confirmBtn.focus();
-      else close();
+      else dialog.close();
     }
   });
 
-  return { open, close, setStatus, confirmPortal };
+  return { open, close: () => dialog.close(), setStatus, refresh, confirmPortal };
 }

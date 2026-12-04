@@ -1,50 +1,9 @@
-import { el } from "./dom.js";
-
-export const PARAM_PRESETS = [
-  {
-    id: "default",
-    label: "Default",
-    min: 10,
-    max: 20,
-    c_ideal: 20,
-    m1: 10000,
-    m2: 100,
-    w1: 10,
-    w2: 5,
-  },
-  {
-    id: "balanced",
-    label: "Balanced",
-    min: 10,
-    max: 18,
-    c_ideal: 14,
-    m1: 1,
-    m2: 2000,
-    w1: 10,
-    w2: 5,
-  },
-  {
-    id: "light",
-    label: "Light Load",
-    min: 10,
-    max: 14,
-    c_ideal: 10,
-    m1: 0,
-    m2: 2000,
-    w1: 10,
-    w2: 5,
-  },
-];
-
-const SLIDER_DEFS = [
-  { key: "min", label: "Min TC", min: 10, max: 18, step: 1 },
-  { key: "max", label: "Max TC", min: 14, max: 22, step: 1 },
-  { key: "c_ideal", label: "Ideal TC", min: 10, max: 22, step: 1 },
-  { key: "m1", label: "Early (M1)", min: 0, max: 10000, step: 1 },
-  { key: "m2", label: "Balance (M2)", min: 0, max: 3000, step: 50 },
-  { key: "w1", label: "Depth (w1)", min: 0, max: 30, step: 1 },
-  { key: "w2", label: "Rarity (w2)", min: 0, max: 20, step: 1 },
-];
+// Solver parameter panel. The markup (selects, preset rows, sliders) and the open/closed state live
+// in index.html and CSS; this file only reads the page's controls, keeps them in step with the URL
+// and the solver's answer, and asks for a re-solve when one changes.
+//   select[data-setting]   case / cohort / major (the panel and the Menu dialog share these)
+//   tr[data-preset]        preset rows; their numbers are data-* attributes
+//   input[data-key]        sliders; the value label is the next element
 
 const PARAM_KEYS = ["min", "max", "c_ideal", "m1", "m2", "w1", "w2"];
 
@@ -63,30 +22,17 @@ export const COHORT_OPTIONS = [
   { value: "2026", label: "K2026" },
 ];
 
-const MAJOR_OPTIONS = [
-  { value: "cntt", label: "CNTT (Công nghệ thông tin)" },
-  { value: "ktpm", label: "KTPM (Kỹ thuật phần mềm)" },
-  { value: "khmt", label: "KHMT (Khoa học máy tính)" },
-  { value: "attt", label: "ATTT (An toàn thông tin)" },
-  { value: "httt", label: "HTTT (Hệ thống thông tin)" },
-  { value: "khdl", label: "KHDL (Khoa học dữ liệu)" },
-  { value: "cngt", label: "CNGT (Công nghệ tri thức)" },
-  { value: "mmt", label: "MMT & VT (Mạng máy tính)" },
-  { value: "tgmt", label: "TGMT (Thị giác máy tính)" },
-];
+export function defaultCohort(caseId = "2") {
+  return CASE_OPTIONS.find(option => option.value === caseId)?.cohort ?? 2025;
+}
 
 function normalizeMajor(raw) {
   const key = String(raw || "cntt").toLowerCase().trim();
   return key === "mmt_vt" ? "mmt" : key;
 }
 
-export function defaultCohort(caseId = "2") {
-  return CASE_OPTIONS.find(option => option.value === caseId)?.cohort ?? 2025;
-}
-
-function readValuesFromUrlAndLimits(limits = {}) {
+function readValuesFromUrlAndLimits(base, limits = {}) {
   const params = new URLSearchParams(window.location.search);
-  const base = PARAM_PRESETS[0];
   const num = (key, fallback) => {
     const raw = params.get(key);
     if (raw !== null && raw !== "" && !Number.isNaN(Number(raw))) return Number(raw);
@@ -112,213 +58,67 @@ function readValuesFromUrlAndLimits(limits = {}) {
   };
 }
 
-function matchingPresetId(values) {
-  const hit = PARAM_PRESETS.find((p) =>
-    PARAM_KEYS.every((k) => String(p[k]) === String(values[k])),
-  );
-  return hit ? hit.id : "custom";
-}
-
 export function initParamPanel(container, { onApply }) {
   if (!container) {
-    return {
-      sync: () => {},
-      getSelection: () => ({}),
-      getSelectOptions: () => ({ cases: [], cohorts: [], majors: [] }),
-      setSelection: () => {},
-    };
+    return { sync: () => {}, getSelection: () => ({}), setSelection: () => {} };
   }
 
-  let values = readValuesFromUrlAndLimits();
-  let collapsed = true;
+  const badge = container.querySelector(".param-badge");
+  const selects = [...document.querySelectorAll("select[data-setting]")];
+  const selectsFor = (key) => selects.filter((s) => s.dataset.setting === key);
 
-  const badge = el("span", { class: "param-badge", text: "Default" });
-  const toggleBtn = el("button", {
-    class: "param-toggle-btn",
-    attrs: { type: "button", "aria-expanded": "false", title: "Toggle parameters panel" },
-    text: "+",
-  });
-  const header = el("div", { class: "param-header" }, [
-    el("div", { class: "param-title-wrap" }, [el("strong", { text: "Parameters" }), badge]),
-    toggleBtn,
-  ]);
-
-  const rows = new Map();
-  const tbody = el("tbody", {}, PARAM_PRESETS.map((preset) => {
-    const activate = () => {
-      values = { ...values, ...Object.fromEntries(PARAM_KEYS.map((k) => [k, preset[k]])) };
-      syncInputs();
-      commit();
-    };
-    const row = el("tr", {
-      class: "param-preset-row",
-      dataset: { preset: preset.id },
-      attrs: { tabindex: "0", role: "button", "aria-label": `Apply ${preset.label} preset` },
-    }, [
-      el("td", { text: preset.label }),
-      el("td", { text: `${preset.min}–${preset.max}` }),
-      el("td", { text: String(preset.c_ideal) }),
-      el("td", { text: `${preset.m1}/${preset.m2}` }),
-    ]);
-    row.addEventListener("click", activate);
-    row.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        activate();
-      }
-    });
-    rows.set(preset.id, row);
-    return row;
+  const presets = [...container.querySelectorAll("[data-preset]")].map((row) => ({
+    id: row.dataset.preset,
+    label: row.firstElementChild.textContent,
+    row,
+    ...Object.fromEntries(PARAM_KEYS.map((k) => [k, Number(row.dataset[k])])),
   }));
-
-  const table = el("table", { class: "param-table" }, [
-    el("thead", {}, [
-      el("tr", {}, [
-        el("th", { text: "Preset" }),
-        el("th", { text: "TC" }),
-        el("th", { text: "Ideal" }),
-        el("th", { text: "M1/M2" }),
-      ]),
+  const sliders = new Map(
+    [...container.querySelectorAll("input[data-key]")].map((input) => [
+      input.dataset.key,
+      { input, valueEl: input.nextElementSibling },
     ]),
-    tbody,
-  ]);
+  );
 
-  const sliders = new Map();
-  const sliderBox = el("div", { class: "param-sliders" }, SLIDER_DEFS.map((def) => {
-    const valueEl = el("span", { class: "param-val", text: String(values[def.key]) });
-    const input = el("input", {
-      attrs: {
-        type: "range",
-        min: String(def.min),
-        max: String(def.max),
-        step: String(def.step),
-        value: String(values[def.key]),
-        "aria-label": def.label,
-      },
-    });
-    input.addEventListener("input", () => {
-      const next = Number(input.value);
-      values[def.key] = next;
-      if (def.key === "min" && values.min > values.max) {
-        values.max = values.min;
-      } else if (def.key === "max" && values.max < values.min) {
-        values.min = values.max;
-      }
-      syncInputs();
-    });
-    input.addEventListener("change", () => commit());
-    sliders.set(def.key, { input, valueEl });
-    return el("label", { class: "param-slider-row" }, [
-      el("span", { class: "param-slider-label", text: def.label }),
-      input,
-      valueEl,
-    ]);
-  }));
+  let values = readValuesFromUrlAndLimits(presets[0]);
 
-  const createSelect = (label, options, initial, onChange, { fullWidth = false } = {}) => {
-    const select = el(
-      "select",
-      { class: "param-select", attrs: { "aria-label": label } },
-      options.map((opt) =>
-        el("option", { attrs: { value: opt.value }, text: opt.label }),
-      ),
-    );
-    select.value = initial;
-    select.addEventListener("change", () => onChange(select.value));
-    return {
-      select,
-      row: el("label", {
-        class: fullWidth ? "param-select-field param-select-field-full" : "param-select-field",
-      }, [
-        el("span", { class: "param-slider-label", text: label }),
-        select,
-      ]),
-    };
+  const matchingPresetId = () => presets.find((p) => PARAM_KEYS.every((k) => p[k] === Number(values[k])))?.id ?? "custom";
+
+  const cohortOfCase = (id) => {
+    const option = [...(selectsFor("case")[0]?.options ?? [])].find((o) => o.value === id);
+    return option?.dataset.cohort;
   };
 
   const clearStudiedUrlParams = () => {
     const url = new URL(window.location.href);
-    url.searchParams.delete("completed");
-    url.searchParams.delete("passed");
-    url.searchParams.delete("failed");
+    for (const key of ["completed", "passed", "failed"]) url.searchParams.delete(key);
     history.replaceState(null, "", url);
   };
 
-  let caseOptions = [...CASE_OPTIONS];
-  const caseField = createSelect("Test Case", caseOptions, values.case, (val) => {
-    values.case = val;
-    const matched = caseOptions.find((c) => c.value === val);
-    if (matched?.cohort != null) {
-      values.cohort = String(matched.cohort);
-    }
-    clearStudiedUrlParams();
-    syncInputs();
-    commit();
-  }, { fullWidth: true });
-
-  const cohortField = createSelect("Cohort", COHORT_OPTIONS, values.cohort, (val) => {
-    values.cohort = val;
-    commit();
-  });
-  const majorField = createSelect("Specialization", MAJOR_OPTIONS, values.major, (val) => {
-    values.major = val;
-    commit();
-  });
-  const selectBox = el("div", { class: "param-selects" }, [
-    cohortField.row,
-    majorField.row,
-  ]);
-
-  const advanced = el("details", { class: "param-advanced" }, [
-    el("summary", { text: "Advanced" }),
-    caseField.row,
-    table,
-    sliderBox,
-  ]);
-  const body = el("div", { class: "param-body" }, [selectBox, advanced]);
-  container.classList.toggle("collapsed", collapsed);
-  container.replaceChildren(header, body);
-
-  toggleBtn.addEventListener("click", () => {
-    collapsed = !collapsed;
-    container.classList.toggle("collapsed", collapsed);
-    toggleBtn.textContent = collapsed ? "+" : "−";
-    toggleBtn.setAttribute("aria-expanded", String(!collapsed));
-  });
-
   function syncCaseOptions(cases) {
     if (!Array.isArray(cases) || !cases.length) return;
-    caseOptions = cases.map((c) => ({
-      value: String(c.id),
-      label: c.name || `Test Case ${c.id}`,
-      cohort: c.cohort,
-    }));
-    if (new URLSearchParams(window.location.search).get("case") === "imported" &&
-        !caseOptions.some((option) => option.value === "imported")) {
-      caseOptions.push({ value: "imported", label: "Imported courses" });
+    for (const select of selectsFor("case")) {
+      select.replaceChildren(...cases.map((c) => {
+        const option = new Option(c.name || `Test Case ${c.id}`, String(c.id));
+        if (c.cohort != null) option.dataset.cohort = String(c.cohort);
+        return option;
+      }));
+      if (new URLSearchParams(window.location.search).get("case") === "imported" &&
+          !cases.some((c) => String(c.id) === "imported")) {
+        select.add(new Option("Imported courses", "imported"));
+      }
     }
-    caseField.select.replaceChildren(
-      ...caseOptions.map((opt) =>
-        el("option", { attrs: { value: opt.value }, text: opt.label }),
-      ),
-    );
   }
 
   function syncInputs() {
-    caseField.select.value = values.case;
-    cohortField.select.value = values.cohort;
-    majorField.select.value = values.major;
-    for (const def of SLIDER_DEFS) {
-      const entry = sliders.get(def.key);
-      entry.input.value = String(values[def.key]);
-      entry.valueEl.textContent = String(values[def.key]);
+    for (const select of selects) select.value = values[select.dataset.setting];
+    for (const [key, { input, valueEl }] of sliders) {
+      input.value = String(values[key]);
+      valueEl.textContent = String(values[key]);
     }
-    const activeId = matchingPresetId(values);
-    const activePreset = PARAM_PRESETS.find((p) => p.id === activeId);
-    badge.textContent = activePreset ? activePreset.label : "Custom";
-    for (const [id, row] of rows.entries()) {
-      row.classList.toggle("active", id === activeId);
-    }
+    const activeId = matchingPresetId();
+    badge.textContent = presets.find((p) => p.id === activeId)?.label ?? "Custom";
+    for (const { id, row } of presets) row.classList.toggle("active", id === activeId);
   }
 
   function commit() {
@@ -327,20 +127,16 @@ export function initParamPanel(container, { onApply }) {
     url.searchParams.set("cohort", values.cohort);
     url.searchParams.set("major", values.major);
     url.searchParams.delete("cn");
-    for (const key of PARAM_KEYS) {
-      url.searchParams.set(key, String(values[key]));
-    }
+    for (const key of PARAM_KEYS) url.searchParams.set(key, String(values[key]));
     history.replaceState(null, "", url);
     onApply();
   }
 
-  syncInputs();
-
   function setSelection(partial = {}) {
     if (partial.case != null && partial.case !== values.case) {
       values.case = partial.case;
-      const matched = caseOptions.find((c) => c.value === partial.case);
-      if (matched?.cohort != null) values.cohort = String(matched.cohort);
+      const cohort = cohortOfCase(partial.case);
+      if (cohort != null) values.cohort = String(cohort);
       clearStudiedUrlParams();
     }
     if (partial.cohort != null) values.cohort = String(partial.cohort);
@@ -349,17 +145,43 @@ export function initParamPanel(container, { onApply }) {
     commit();
   }
 
+  for (const select of selects) {
+    select.addEventListener("change", () => setSelection({ [select.dataset.setting]: select.value }));
+  }
+
+  for (const preset of presets) {
+    const activate = () => {
+      values = { ...values, ...Object.fromEntries(PARAM_KEYS.map((k) => [k, preset[k]])) };
+      syncInputs();
+      commit();
+    };
+    preset.row.addEventListener("click", activate);
+    preset.row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        activate();
+      }
+    });
+  }
+
+  for (const [key, { input }] of sliders) {
+    input.addEventListener("input", () => {
+      values[key] = Number(input.value);
+      if (key === "min" && values.min > values.max) values.max = values.min;
+      else if (key === "max" && values.max < values.min) values.min = values.max;
+      syncInputs();
+    });
+    input.addEventListener("change", commit);
+  }
+
+  syncInputs();
+
   return {
     getSelection: () => ({ case: values.case, cohort: values.cohort, major: values.major }),
-    getSelectOptions: () => ({
-      cases: caseOptions,
-      cohorts: COHORT_OPTIONS,
-      majors: MAJOR_OPTIONS,
-    }),
     setSelection,
     sync(limits) {
       syncCaseOptions(limits?.cases);
-      values = readValuesFromUrlAndLimits(limits);
+      values = readValuesFromUrlAndLimits(presets[0], limits);
       syncInputs();
     },
   };
