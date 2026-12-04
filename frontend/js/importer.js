@@ -32,11 +32,7 @@ function resolveCourseId(rawCourse, maps) {
 
   const codeMatch = text.match(COURSE_CODE_RE);
   if (codeMatch) {
-    const code = codeMatch[1].toUpperCase();
-    if (maps.byId.size === 0 || maps.byId.has(code)) {
-      return code;
-    }
-    return code;
+    return codeMatch[1].toUpperCase();
   }
 
   const norm = normalizeText(text);
@@ -87,6 +83,15 @@ function assignTermNumbers(entries) {
     ...e,
     term: e.term > 0 ? e.term : semToTerm.get(e.semester) || 1,
   }));
+}
+
+export function earliestPortalYear(rows) {
+  let earliest = Infinity;
+  for (const { semester } of entriesFromJson(rows).entries) {
+    const [year] = semesterSortKey(semester);
+    if (year >= 2000 && year <= 2100) earliest = Math.min(earliest, year);
+  }
+  return Number.isFinite(earliest) ? String(earliest) : null;
 }
 
 function parseCsvRows(text) {
@@ -269,7 +274,7 @@ export function parseStudiedData(input, coursesCatalog = [], { fileName = "" } =
 
   for (const item of withTerms) {
     const cid = resolveCourseId(item.course, maps);
-    if (!cid) {
+    if (!cid || (maps.byId.size && !maps.byId.has(cid))) {
       if (item.course) unmatched.push(String(item.course));
       continue;
     }
@@ -345,7 +350,7 @@ export function initImporter(
   dialog,
   { getPlanData, getCatalog, onImport, onImportPlan, onClear, hasImported },
 ) {
-  if (!dialog) return { open: () => {}, close: () => {}, setStatus: () => {}, refresh: () => {} };
+  if (!dialog) return { open: () => {}, close: () => {}, setStatus: () => {}, refresh: () => {}, confirmPortal: async () => false };
 
   const $in = (selector) => dialog.querySelector(selector);
   const statusEl = $in("#importStatus");
@@ -355,6 +360,12 @@ export function initImporter(
   const bookmarkLink = $in("#bookmarkLink");
   const bookmarkletHref = buildBookmarkletHref();
   bookmarkLink.href = bookmarkletHref;
+  const settingsSection = $in("#importSettings");
+  const portalHint = $in("#portalPrompt");
+  const confirmBtn = $in("#confirmPortal");
+  const closeBtn = $in(".modal-close-btn");
+  const settingSelects = [...settingsSection.querySelectorAll("select[data-setting]")];
+  let portal = null;
 
   function setStatus(message, kind = "info") {
     statusEl.textContent = message || ""; // an empty status is hidden by CSS (:empty)
@@ -457,10 +468,68 @@ export function initImporter(
   }
   refresh();
 
-  return {
-    open: () => { if (!dialog.open) dialog.showModal(); },
-    close: () => dialog.close(),
-    setStatus,
-    refresh,
-  };
+  const open = () => { if (!dialog.open) dialog.showModal(); };
+
+  function finishPortal(imported) {
+    const { resolve, inactive } = portal;
+    portal = null;
+    for (const node of inactive) node.inert = false;
+    portalHint.hidden = confirmBtn.hidden = true;
+    dialog.insertBefore(statusEl, dialog.lastElementChild);
+    resolve(imported);
+  }
+
+  function confirmPortal(submit, rows = []) {
+    open();
+    const inactive = Array.from(dialog.children).filter(node =>
+      node !== settingsSection && node !== dialog.firstElementChild && node !== statusEl && !node.inert);
+    for (const node of inactive) node.inert = true;
+    settingsSection.append(statusEl);
+    if (submit) {
+      const cohortSelect = settingSelects.find(select => select.dataset.setting === "cohort");
+      const supported = new Set(Array.from(cohortSelect.options, option => option.value));
+      const explicit = new URLSearchParams(window.location.search).get("cohort");
+      const earliest = earliestPortalYear(rows);
+      if (supported.has(explicit)) cohortSelect.value = explicit;
+      else if (supported.has(earliest)) cohortSelect.value = earliest;
+      portalHint.hidden = confirmBtn.hidden = false;
+      cohortSelect.focus();
+    } else {
+      setStatus("Invalid portal data. Run the bookmarklet again.", "error");
+      closeBtn.focus();
+    }
+    return new Promise(resolve => { portal = { submit, resolve, inactive }; });
+  }
+
+  // While portal rows wait for confirmation, the choices must not re-solve on their own.
+  dialog.addEventListener("change", (e) => {
+    if (portal && settingSelects.includes(e.target)) e.stopPropagation();
+  }, true);
+  dialog.addEventListener("close", () => { if (portal) finishPortal(false); });
+
+  confirmBtn.addEventListener("click", async () => {
+    if (!portal?.submit || confirmBtn.disabled) return;
+    const closedBy = dialog.getAttribute("closedby");
+    confirmBtn.disabled = closeBtn.disabled = true;
+    dialog.setAttribute("closedby", "none");
+    for (const select of settingSelects) select.disabled = true;
+    setStatus("Importing portal courses…");
+    try {
+      const choices = Object.fromEntries(settingSelects.map(select => [select.dataset.setting, select.value]));
+      const message = await portal.submit(choices);
+      finishPortal(true);
+      clearBtn.hidden = false;
+      setStatus(message, "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    } finally {
+      confirmBtn.disabled = closeBtn.disabled = false;
+      dialog.setAttribute("closedby", closedBy);
+      for (const select of settingSelects) select.disabled = false;
+      if (portal) confirmBtn.focus();
+      else dialog.close();
+    }
+  });
+
+  return { open, close: () => dialog.close(), setStatus, refresh, confirmPortal };
 }
