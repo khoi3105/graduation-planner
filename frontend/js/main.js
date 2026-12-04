@@ -591,6 +591,8 @@ function openAddCourseModal(term) {
   addSearch.value = "";
   renderAddList();
   if (!addDialog.open) addDialog.showModal();
+  // Desktop: ready to type. Touch: leave the keyboard closed so the course list stays visible.
+  if (window.matchMedia("(pointer: fine)").matches) addSearch.focus();
 }
 
 function bindAddCourse() {
