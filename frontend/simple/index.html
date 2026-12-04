@@ -11,13 +11,20 @@
 <body>
 <header class="top">
   <h1 data-i18n="title"></h1>
-  <button type="button" id="settingsBtn" class="btn" aria-haspopup="dialog" aria-expanded="false">
+  <button type="button" id="settingsBtn" class="btn" popovertarget="settingsPanel" aria-haspopup="dialog" title="Settings" aria-label="Settings">
     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.97z"/></svg>
   </button>
 </header>
+    <div id="settingsPanel" class="settings-panel" popover role="dialog" aria-labelledby="settingsTitle" data-no-translate>
+      <strong id="settingsTitle"><span lang="vi">Cài đặt</span><span lang="en">Settings</span></strong>
+      <label><span><span lang="vi">Ngôn ngữ</span><span lang="en">Language</span></span>
+        <select id="languageSelect" autofocus><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
+      <label><span><span lang="vi">Giao diện</span><span lang="en">Interface</span></span>
+        <select id="themeSelect"><option value="bauhaus">Bauhaus</option><option value="regular">Regular</option><option value="simple">Simple</option></select></label>
+    </div>
 <main>
   <form id="form" class="panel">
-    <label><span data-i18n="student"></span><select id="case"></select></label>
+    <label><span data-i18n="cohort"></span><select id="cohort"></select></label>
     <label><span data-i18n="major"></span><select id="major"></select></label>
     <div class="actions">
       <button type="button" id="importBtn" class="btn" data-i18n="import"></button>
@@ -26,12 +33,14 @@
     </div>
     <details class="more">
       <summary data-i18n="more"></summary>
+      <label><span data-i18n="student"></span><select id="case"></select></label>
       <label><span data-i18n="min_cr"></span><input type="number" id="min" min="1" max="30" data-i18n-ph="default"></label>
       <label><span data-i18n="max_cr"></span><input type="number" id="max" min="1" max="40" data-i18n-ph="default"></label>
       <label><span data-i18n="terms_n"></span><input type="number" id="terms" min="1" max="30" data-i18n-ph="default"></label>
     </details>
   </form>
 
+  <p id="sampleNote" class="muted" data-i18n="sample_note" hidden></p>
   <div id="message" hidden></div>
   <p id="summary"></p>
   <div class="bar">
@@ -61,6 +70,17 @@
   <h3 data-i18n="file_title"></h3>
   <p class="muted" data-i18n="file_help"></p>
   <div class="dlg-actions"><button type="button" id="chooseFile" class="btn" data-i18n="file_choose"></button><button type="button" id="clearImport" class="btn" data-i18n="import_clear" hidden></button></div>
+</dialog>
+<dialog id="portalDialog" aria-labelledby="portalTitle">
+  <form id="portalForm">
+    <div class="dlg-head"><h2 id="portalTitle" data-i18n="portal_confirm_title"></h2><button type="button" id="portalClose" class="icon always" data-i18n-title="close">✕</button></div>
+    <div class="dlg-filters">
+      <label><span data-i18n="cohort"></span><select id="portalCohort" autofocus></select></label>
+      <label><span data-i18n="major"></span><select id="portalMajor"></select></label>
+    </div>
+    <p id="portalStatus" role="status" aria-live="polite"></p>
+    <button type="submit" id="portalConfirm" class="btn primary" data-i18n="portal_confirm"></button>
+  </form>
 </dialog>
 <dialog id="addDialog">
   <div class="dlg-head"><h2 id="addTitle"></h2><button type="button" id="addClose" class="icon always" data-i18n-title="close">✕</button></div>
