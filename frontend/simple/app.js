@@ -1,4 +1,5 @@
-import { parseStudiedData, buildBookmarkletHref } from "../js/importer.js";
+import { parseStudiedData, buildBookmarkletHref, earliestPortalYear } from "../js/importer.js";
+import { COHORT_OPTIONS, defaultCohort } from "../js/params.js";
 import { getEligibleCoursesForTerm, getValidPinTerms } from "../js/model.js";
 import { t, translatePage } from "./i18n.js";
 import { THEMES, MAIN_URL, saveTheme } from "../js/theme.js";
@@ -10,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const PROGRAM = "clc"; // the only curriculum the team supports
 const MAJORS = ["cntt", "ktpm", "khmt", "attt", "httt", "khdl", "cngt", "mmt", "tgmt"];
 
-const state = { saved: null, failed: null, extra: {}, savedCase: null, data: null, pins: {}, excluded: new Set(), completed: null, cohort: null, open: new Set(), busy: false, view: location.hash === "#groups" ? "groups" : "terms", picking: null, error: null, openGroups: new Set(location.hash === "#groups" ? ["CN_TC", "DC_TC_TOAN"] : []) };
+const state = { saved: null, failed: null, extra: {}, savedCase: null, data: null, pins: {}, excluded: new Set(), completed: null, open: new Set(), busy: false, view: location.hash === "#groups" ? "groups" : "terms", picking: null, error: null, openGroups: new Set(location.hash === "#groups" ? ["CN_TC", "DC_TC_TOAN"] : []) };
 
 const GROUPS = ["DC_LLCT_BB", "DC_KHXH_TC", "DC_TOANTIN_BB", "DC_TC_TOAN", "DC_TC_KHTN", "CSN_BB", "CN_BB", "CN_TC", "CN_TD", "TN_TC"];
 const groupName = (id) => (GROUPS.includes(id) ? t("g_" + id) : id);
@@ -32,7 +33,7 @@ function persist() {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       case: $("case").value, major: $("major").value,
       min: $("min").value, max: $("max").value, terms: $("terms").value,
-      pins: state.pins, excluded: [...state.excluded], completed: state.completed, failed: state.failed, extra: state.extra, cohort: state.cohort, view: state.view, saved: state.saved,
+      pins: state.pins, excluded: [...state.excluded], completed: state.completed, failed: state.failed, extra: state.extra, cohort: Number($("cohort").value), view: state.view, saved: state.saved,
     }));
   } catch { /* storage blocked or full: the plan still works, it just won't be remembered */ }
 }
@@ -54,7 +55,7 @@ function restore() {
   if (isMap(saved.completed)) state.completed = saved.completed;
   if (isMap(saved.failed)) state.failed = saved.failed;
   if (saved.extra && typeof saved.extra === "object" && Object.values(saved.extra).every((v) => typeof v === "string")) state.extra = saved.extra;
-  if (Number.isFinite(saved.cohort)) state.cohort = saved.cohort;
+  if (validCohort(saved.cohort)) $("cohort").value = String(saved.cohort);
   if (saved.view === "groups" || saved.view === "terms") state.view = saved.view;
   if (typeof saved.saved?.key === "string" && isMap(saved.saved.terms)) state.saved = saved.saved;
   return Boolean(state.savedCase || Object.keys(state.pins).length || state.excluded.size || hasPersonal());
@@ -101,8 +102,8 @@ function adoptQuery(query) {
   state.failed = Object.keys(failed).length ? failed : null;
   state.pins = pins;
   state.excluded = new Set(excluded);
-  const cohort = Number(take("cohort"));
-  state.cohort = cohort || null;
+  const cohort = take("cohort");
+  $("cohort").value = validCohort(cohort) ? cohort : String(defaultCohort(caseId));
   take("program"); // only one curriculum is supported
   const major = take("major", "cn");
   $("major").value = MAJORS.includes(major) ? major : "cntt";
@@ -114,8 +115,10 @@ function adoptQuery(query) {
 function takeHashRows() {
   const hash = window.location.hash;
   if (!hash.startsWith("#imported=")) return null;
-  history.replaceState(null, "", window.location.pathname + window.location.search);
-  try { return JSON.parse(decodeURIComponent(hash.slice("#imported=".length))); } catch { return []; }
+  try {
+    const rows = JSON.parse(decodeURIComponent(hash.slice("#imported=".length)));
+    return Array.isArray(rows) ? rows : [];
+  } catch { return []; }
 }
 
 function dropInclude(id) {
@@ -128,23 +131,27 @@ function dropInclude(id) {
 const hasPersonal = () => Boolean(state.completed || state.failed);
 
 function resetPersonal() {
-  state.completed = null; state.failed = null; state.cohort = null;
+  state.completed = null; state.failed = null;
 }
+
+const validCohort = value => COHORT_OPTIONS.some(option => option.value === String(value));
 
 async function boot() {
   const rows = takeHashRows();
+  $("cohort").replaceChildren(...COHORT_OPTIONS.map(({ value, label }) => el("option", { value, textContent: label })));
+  $("cohort").value = "";
   const restored = restore();
-  const fromUrl = adoptUrl();
-  await load();
+  const savedCohort = $("cohort").value;
+  if (!savedCohort) $("cohort").value = String(defaultCohort(state.savedCase));
   if (rows) {
-    try {
-      await applyImport(parseStudiedData(rows, state.data?.courses || []), "portal");
-    } catch (err) {
-      show("error", t("read_err", { e: err.message }));
-    }
+    const imported = await confirmPortal(rows, savedCohort);
+    history.replaceState(null, "", window.location.pathname);
+    if (!imported) await load(undefined, undefined, false);
     return;
   }
-  if (restored && !fromUrl && !isOk(state.data)) {
+  const fromUrl = adoptUrl();
+  await load();
+  if (restored && !fromUrl && !hasPersonal() && state.data && !isOk(state.data)) {
     // The remembered choices no longer give a valid plan: start clean instead of getting stuck.
     state.pins = {}; state.excluded.clear(); state.extra = {}; resetPersonal(); state.savedCase = null;
     $("case").value = "2";
@@ -165,7 +172,7 @@ function params() {
     const list = Object.entries(state[key] || {}).map(([id, t]) => `${id}:${t}`).join(",");
     if (list) p.set(key, list);
   }
-  if (state.cohort != null) p.set("cohort", state.cohort);
+  p.set("cohort", $("cohort").value);
   const pins = Object.entries(state.pins).map(([id, t]) => `${id}:${t}`).join(",");
   if (pins) p.set("pin", pins);
   if (state.excluded.size) p.set("exclude", [...state.excluded].join(","));
@@ -187,7 +194,7 @@ function change(edit, at) {
   return load(before, "toast_updated");
 }
 
-async function load(rollback, toastKey) {
+async function load(rollback, toastKey, save = true) {
   if (state.busy) return;
   state.busy = true;
   showLoading();
@@ -201,11 +208,16 @@ async function load(rollback, toastKey) {
       toast(t("toast_not_applied"), "error");
       return fail(rollback, [t("not_applied"), ...[d?.headline, ...(d?.items || [])].filter(Boolean)]);
     }
+    if (state.saved && !new URLSearchParams(state.saved.key).has("cohort")) {
+      const legacy = new URLSearchParams(query);
+      legacy.delete("cohort");
+      if (legacy.toString() === state.saved.key && Number($("cohort").value) === defaultCohort(state.savedCase)) state.saved.key = query;
+    }
     const kept = state.saved?.key === query;
     state.data = { ...(kept ? applySavedScheduleOverlay(data, savedPlan()).data : data), query, stale: kept && state.saved.stale };
     fillCases(data);
     render();
-    if (isOk(data)) persist();
+    if (save && isOk(data)) persist();
     if (toastKey) {
       const ok = ["OPTIMAL", "FEASIBLE"].includes(data.status);
       toast(t(ok ? toastKey : "toast_failed"), ok ? "ok" : "error");
@@ -278,6 +290,7 @@ function hideLoading() {
 
 function render() {
   const { data } = state;
+  $("sampleNote").hidden = new URLSearchParams(data.query).get("case") === "imported";
   const d = data.diagnostics;
   const stale = data.stale;
   if (stale) {
@@ -464,7 +477,12 @@ initSettings({
   onLanguage: applyLanguage, // also draws the page's text the first time
 });
 $("form").addEventListener("submit", (e) => { e.preventDefault(); state.saved = null; state.pins = {}; state.excluded.clear(); load(undefined, "toast_built"); });
-$("case").addEventListener("change", () => { if ($("case").value !== "imported") resetPersonal(); });
+$("case").addEventListener("change", () => {
+  if ($("case").value !== "imported") {
+    resetPersonal();
+    $("cohort").value = String(defaultCohort($("case").value));
+  }
+});
 const importDialog = $("importDialog");
 const bookmarklet = buildBookmarkletHref(window.location.origin, "/simple/index.html");
 $("bookmarklet").href = bookmarklet;
@@ -493,16 +511,19 @@ $("clearImport").addEventListener("click", () => {
   load(undefined, "toast_built");
 });
 
-// Shared by the file picker and the portal bookmarklet.
-async function applyImport(r, source) {
-  const known = new Set((state.data?.courses || []).map((c) => c.id));
+function matchHistory(r, courses) {
+  const known = new Set(courses.map((c) => c.id));
   const keep = (map) => Object.fromEntries(Object.entries(map || {}).filter(([id]) => known.has(id)));
-  const completed = keep(r.completedMap), failed = keep(r.failedMap);
+  return { completed: keep(r.completedMap), failed: keep(r.failedMap) };
+}
+
+async function applyImport(r, source) {
+  const { completed, failed } = matchHistory(r, state.data?.courses || []);
   const passedCount = Object.keys(completed).length, failedCount = Object.keys(failed).length;
   if (!passedCount && !failedCount) return show("error", t("no_match_file"));
   state.completed = completed;
   state.failed = failedCount ? failed : null;
-  state.cohort = r.cohort ?? state.cohort;
+  if (validCohort(r.cohort)) $("cohort").value = String(r.cohort);
   state.pins = {}; state.excluded.clear();
   await load(undefined, "toast_built");
   if (isOk(state.data)) show("ok", t("imported", { n: passedCount, k: failedCount, f: source })); // else keep the solver's explanation visible
@@ -514,6 +535,69 @@ const historyKey = (map) => JSON.stringify(Object.entries(map || {}).map(([id, t
 async function fetchRun(query) {
   const res = await fetch(`/api/run?${query}`);
   return res.ok ? res.json() : null;
+}
+
+function confirmPortal(rows, savedCohort) {
+  const dialog = $("portalDialog");
+  const cohort = $("portalCohort");
+  const major = $("portalMajor");
+  const button = $("portalConfirm");
+  const status = $("portalStatus");
+  const query = new URLSearchParams(location.search);
+  cohort.replaceChildren(...Array.from($("cohort").options, option => option.cloneNode(true)));
+  major.replaceChildren(...Array.from($("major").options, option => option.cloneNode(true)));
+  cohort.value = [
+    query.get("cohort"),
+    state.savedCase === "imported" ? savedCohort : null,
+    earliestPortalYear(rows),
+    savedCohort,
+    defaultCohort(query.get("case") || state.savedCase),
+  ].find(validCohort);
+  const requestedMajor = query.get("major") || query.get("cn");
+  major.value = MAJORS.includes(requestedMajor) ? requestedMajor : $("major").value;
+  button.disabled = !rows.length;
+  status.textContent = rows.length ? "" : t("portal_invalid");
+  $("portalClose").onclick = () => dialog.close();
+  $("portalForm").onsubmit = async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = cohort.disabled = major.disabled = true;
+    status.textContent = t("portal_loading");
+    try {
+      const request = params();
+      for (const key of ["completed", "failed", "pin", "exclude", "include"]) request.delete(key);
+      request.set("case", "imported");
+      request.set("cohort", cohort.value);
+      request.set("major", major.value);
+      const catalog = await fetchRun(request);
+      if (!dialog.open) return;
+      if (!catalog?.courses?.length) throw new Error(t("portal_retry"));
+      const history = matchHistory(parseStudiedData(rows, catalog.courses), catalog.courses);
+      if (!Object.keys(history.completed).length && !Object.keys(history.failed).length) throw new Error(t("portal_no_match"));
+      for (const [key, courses] of Object.entries(history)) {
+        const list = Object.entries(courses).map(([id, term]) => `${id}:${term}`).join(",");
+        if (list) request.set(key, list);
+      }
+      const data = await fetchRun(request);
+      if (!dialog.open) return;
+      if (!data?.courses?.length) throw new Error(t("portal_retry"));
+      adoptQuery(new URLSearchParams(request));
+      state.saved = null;
+      state.error = null;
+      state.data = { ...data, query: String(request) };
+      fillCases(data);
+      render();
+      persist();
+      dialog.close("imported");
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = cohort.disabled = major.disabled = false;
+    }
+  };
+  const closed = new Promise(resolve => dialog.addEventListener("close", () => resolve(dialog.returnValue === "imported"), { once: true }));
+  dialog.showModal();
+  return closed;
 }
 
 async function withoutSampleHistory(saved) {
@@ -533,7 +617,7 @@ async function withoutSampleHistory(saved) {
 async function openPlan(plan, name) {
   const saved = await withoutSampleHistory(plan.params);
   const before = { ...state };
-  const inputs = ["major", "min", "max", "terms"].map((k) => [k, $(k).value]);
+  const inputs = ["major", "cohort", "min", "max", "terms"].map((k) => [k, $(k).value]);
   adoptQuery(new URLSearchParams(buildSearchFromPlanParams(saved)));
   $("case").replaceChildren();
   state.error = null;

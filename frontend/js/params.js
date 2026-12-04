@@ -56,7 +56,7 @@ const CASE_OPTIONS = [
   { value: "5", label: "Test Case 5 (Rớt hết 4 môn Kỳ 1: 0 TC đạt)", cohort: 2026 },
 ];
 
-const COHORT_OPTIONS = [
+export const COHORT_OPTIONS = [
   { value: "2023", label: "K2023" },
   { value: "2024", label: "K2024" },
   { value: "2025", label: "K2025" },
@@ -80,6 +80,10 @@ function normalizeMajor(raw) {
   return key === "mmt_vt" ? "mmt" : key;
 }
 
+export function defaultCohort(caseId = "2") {
+  return CASE_OPTIONS.find(option => option.value === caseId)?.cohort ?? 2025;
+}
+
 function readValuesFromUrlAndLimits(limits = {}) {
   const params = new URLSearchParams(window.location.search);
   const base = PARAM_PRESETS[0];
@@ -90,9 +94,9 @@ function readValuesFromUrlAndLimits(limits = {}) {
   };
   const caseId = params.get("case") || String(limits.case ?? "2");
   const cohortRaw = params.get("cohort");
-  const cohort = cohortRaw && !Number.isNaN(Number(cohortRaw))
-    ? String(Number(cohortRaw))
-    : String(limits.cohort ?? "2024");
+  const cohort = COHORT_OPTIONS.some(option => option.value === cohortRaw)
+    ? cohortRaw
+    : String(limits.cohort ?? defaultCohort(caseId));
   const major = normalizeMajor(params.get("major") || params.get("cn") || limits.major || "cntt");
   return {
     case: caseId,
@@ -261,12 +265,17 @@ export function initParamPanel(container, { onApply }) {
     commit();
   });
   const selectBox = el("div", { class: "param-selects" }, [
-    caseField.row,
     cohortField.row,
     majorField.row,
   ]);
 
-  const body = el("div", { class: "param-body" }, [selectBox, table, sliderBox]);
+  const advanced = el("details", { class: "param-advanced" }, [
+    el("summary", { text: "Advanced" }),
+    caseField.row,
+    table,
+    sliderBox,
+  ]);
+  const body = el("div", { class: "param-body" }, [selectBox, advanced]);
   container.classList.toggle("collapsed", collapsed);
   container.replaceChildren(header, body);
 
@@ -284,6 +293,10 @@ export function initParamPanel(container, { onApply }) {
       label: c.name || `Test Case ${c.id}`,
       cohort: c.cohort,
     }));
+    if (new URLSearchParams(window.location.search).get("case") === "imported" &&
+        !caseOptions.some((option) => option.value === "imported")) {
+      caseOptions.push({ value: "imported", label: "Imported courses" });
+    }
     caseField.select.replaceChildren(
       ...caseOptions.map((opt) =>
         el("option", { attrs: { value: opt.value }, text: opt.label }),
