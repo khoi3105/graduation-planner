@@ -1,8 +1,7 @@
 // Keeps people busy while the solver runs: a progress strip with an ETA, rotating plan facts drawn
-// from the data already on screen, and skeleton cards when there is nothing to show yet.
+// from the data already on screen. (The skeleton cards are plain markup in index.html.)
 // The phase lines are narration, not real solver telemetry.
 import { REDUCED_MOTION } from "./config.js";
-import { el } from "./dom.js";
 
 // Solves take about 3s, so three phases (about a second each) read calmly; five would flicker.
 const PHASES = [
@@ -34,23 +33,12 @@ export function factsFrom(data) {
   return facts;
 }
 
-export function showSkeleton(container, count = 12) {
-  const cards = Array.from({ length: count }, () =>
-    el("article", { class: "course-card skeleton visible" }, [
-      el("span", { class: "sk-line short" }), el("span", { class: "sk-line" }), el("span", { class: "sk-line" }),
-    ]));
-  container.replaceChildren(el("section", { class: "category-band" }, [
-    el("div", { class: "category-course-grid" }, cards),
-  ]));
-}
-
 export function createSolveStatus(strip) {
-  const bar = el("span", { class: "solve-bar" });
-  const phase = el("strong", { class: "solve-phase" });
-  const fact = el("span", { class: "solve-fact" });
-  const clock = el("span", { class: "solve-clock" });
-  strip.replaceChildren(el("div", { class: "solve-track" }, [bar]), phase, clock, fact);
-  strip.setAttribute("role", "status");
+  // The strip's structure is in index.html; this only fills it in.
+  const bar = strip.querySelector(".solve-bar");
+  const phase = strip.querySelector(".solve-phase");
+  const fact = strip.querySelector(".solve-fact");
+  const clock = strip.querySelector(".solve-clock");
 
   let timers = [];
   let session = 0;

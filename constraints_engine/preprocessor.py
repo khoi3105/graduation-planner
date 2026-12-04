@@ -300,7 +300,14 @@ def build_availability_matrix(
 # =============================================================================
 # 4. CẤU TRÚC KHUNG CTĐT (TENSOR K = <M_must, E_opt, REQ>)
 # =============================================================================
-def build_curriculum_matrices(groups_data, courses_data, course_to_id, group_to_id):
+def build_curriculum_matrices(
+    groups_data,
+    courses_data,
+    course_to_id,
+    group_to_id,
+    dropped_due_to_no_offering: Optional[Dict[str, List[str]]] = None,
+    warnings: Optional[List[str]] = None,
+):
     """
     Gom nhóm toàn bộ quy chế tốt nghiệp vào bộ K = <M^{must}, E^{opt}, REQ>:
       - M^{must} in {0, 1}^{N_g x N_c}: 1 nếu môn i bắt buộc trong nhóm g
@@ -357,6 +364,12 @@ def build_curriculum_matrices(groups_data, courses_data, course_to_id, group_to_
 
         total_group_credits = sum(c_credits.get(cid, 0) for cid in g_cids)
         is_strict_mandatory = (total_group_credits <= REQ[g]) or ("_bb" in gid.lower() and total_group_credits == REQ[g])
+        dropped = (dropped_due_to_no_offering or {}).get(gid) or []
+        if is_strict_mandatory and dropped and warnings is not None:
+            warnings.append(
+                f"Group {gid} became fully mandatory because {len(dropped)} course(s) were dropped "
+                f"for having no scheduled offering: {dropped}"
+            )
 
         for cid in g_cids:
             if cid in course_to_id:
@@ -950,7 +963,33 @@ def prepare_academic_data(
         cohort=cohort,
         allow_fast_track=allow_fast_track
     )
-    M_must, E_opt, REQ = build_curriculum_matrices(groups, courses, course_to_id, group_to_id)
+    dropped_due_to_no_offering: Dict[str, List[str]] = {
+        str(k): list(v)
+        for k, v in (extra_data.get("dropped_due_to_no_offering") or {}).items()
+        if v
+    }
+    for g_item in groups:
+        gid = getattr(g_item, "id", None) or (
+            g_item.get("id") or g_item.get("ma_nhom") or g_item.get("group_id")
+            if isinstance(g_item, dict) else None
+        )
+        dropped_list = (
+            getattr(g_item, "dropped_due_to_no_offering", None)
+            if not isinstance(g_item, dict)
+            else g_item.get("dropped_due_to_no_offering")
+        )
+        if gid and dropped_list and gid not in dropped_due_to_no_offering:
+            dropped_due_to_no_offering[gid] = list(dropped_list)
+
+    curriculum_warnings: List[str] = []
+    M_must, E_opt, REQ = build_curriculum_matrices(
+        groups,
+        courses,
+        course_to_id,
+        group_to_id,
+        dropped_due_to_no_offering=dropped_due_to_no_offering,
+        warnings=curriculum_warnings,
+    )
 
     cohort = extra_data.get("cohort", getattr(config, "cohort", 2025))
     raw_completed = extra_data.get("completed_courses") or getattr(config, "completed_courses", [])
@@ -1087,6 +1126,10 @@ def prepare_academic_data(
         "excluded_courses": excluded_courses,
         "term_excluded_courses": term_excluded_courses,
         "included_courses": included_courses,
+        "dropped_due_to_no_offering": dropped_due_to_no_offering,
+        "warnings": curriculum_warnings,
     }
+    extra_warnings = list(extra_data.get("warnings") or [])
     bundle.update(extra_data)
+    bundle["warnings"] = curriculum_warnings + [w for w in extra_warnings if w not in curriculum_warnings]
     return bundle

@@ -17,7 +17,7 @@ def add_contiguous_study_constraints(
     model: cp_model.CpModel,
     *args,
     **kwargs
-):
+) -> bool:
     """
     Ràng buộc tính liên tục của lộ trình học.
     Hỗ trợ chữ ký chuẩn: (model, x, y, data) hoặc (model, is_active, Ns).
@@ -46,7 +46,7 @@ def add_contiguous_study_constraints(
         current_term = kwargs.get("current_term", 0)
 
     if not is_active or Ns <= 1:
-        return
+        return False
 
     allow_summer_gap = (
         data.get("allow_summer_gap", False) if data is not None else kwargs.get("allow_summer_gap", False)
@@ -96,3 +96,5 @@ def add_contiguous_study_constraints(
                 for offset in range(1, k):
                     if (t + offset) in is_active:
                         model.Add(is_active[t + offset] == 1).OnlyEnforceIf(is_start_t)
+
+    return True

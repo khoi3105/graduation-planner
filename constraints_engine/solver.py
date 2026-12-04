@@ -875,8 +875,8 @@ def diagnose_and_relax(
     # -------------------------------------------------------------------------
     # TẦNG 2: NỚI LỎNG MỐC TÍN CHỈ KHÓA LUẬN / THỰC TẬP (BIT 6: CREDIT_MILESTONES)
     # -------------------------------------------------------------------------
-    # Chỉ có ý nghĩa khi dữ liệu thực sự có mốc tín chỉ (milestones); JSON hiện tại không có.
-    if options.get("milestones"):
+    # Chỉ có ý nghĩa khi bundle thực sự có mốc tín chỉ (milestones, vd nhóm TN_TC >= 110 TC).
+    if bundle.get("milestones"):
         mask_no_milestone = ConstraintBit.ALL_STRICT & ~ConstraintBit.CREDIT_MILESTONES
         out_no_milestone = trial(config, num_terms, mask_no_milestone)
         step_milestone_ok = rescued(out_no_milestone)

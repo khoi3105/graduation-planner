@@ -1,12 +1,12 @@
 // Page controller: owns the single `phase` and every transition between phases.
 import { fetchPlan, peekLastPlan, peekPlan, prefetchPlan, typicalSolveMs } from "./api.js";
 import { createCard, renderCategoryView, renderTermView } from "./cards.js";
-import { Phase, PHASE_HINTS, REDUCED_MOTION } from "./config.js";
-import { $ } from "./dom.js";
+import { Phase, REDUCED_MOTION } from "./config.js";
+import { $, el } from "./dom.js";
 import { GraphView } from "./graph/view.js";
 import { installGestures } from "./gestures.js";
 import { diffTerms, guessPlan } from "./guess.js";
-import { createSolveStatus, factsFrom, showSkeleton } from "./solving.js";
+import { createSolveStatus, factsFrom } from "./solving.js";
 import {
   getEligibleCoursesForTerm,
   getValidPinTerms,
@@ -16,8 +16,7 @@ import {
 import { initParamPanel } from "./params.js";
 import { initImporter, parseStudiedData } from "./importer.js";
 import { buildSearchFromPlanParams, applySavedScheduleOverlay, meetsCurrentRules } from "./plan_export.js";
-import { Revealer } from "./reveal.js";
-import { THEMES, SIMPLE_URL, applyCssTheme, getTheme, saveTheme } from "./theme.js";
+import { SIMPLE_URL, applyCssTheme, getTheme, saveTheme } from "./theme.js";
 import { initSettings } from "./settings.js";
 import { initPrintView } from "./print_view.js";
 import {
@@ -32,17 +31,13 @@ const ui = {
   categories: $("#categoryGroups"),
   terms: $("#termGroups"),
   graph: $("#graphGroups"),
-  hint: $("#phaseHint"),
   count: $("#courseCount"),
   banner: $("#statusBanner"),
   pinTray: $("#pinTray"),
   excludeTray: $("#excludeTray"),
   viewBtn: $("#viewBtn"),
   graphBtn: $("#graphBtn"),
-  importBtn: $("#importBtn"),
   importModal: $("#importModal"),
-  hideUnselected: $("#hideUnselected"),
-  showReasons: $("#showReasons"),
   paramPanel: $("#paramPanel"),
   solveStrip: $("#solveStrip"),
 };
@@ -54,10 +49,8 @@ const state = {
   refreshing: false, // a pin change is re-solving
   transition: 0, // id of the latest transition, so a stale one cannot unlock a newer one
   dirty: { categories: true, terms: true },
-  termsHaveUnselected: false,
 };
 
-const revealer = new Revealer();
 const solveStatus = createSolveStatus(ui.solveStrip);
 // The graph's action bar passes itself as the "card": it carries data-id / data-term, which is all
 // togglePin and toggleExclude read, so graph and card views share one code path.
@@ -140,7 +133,7 @@ async function applyPlanImport(plan) {
       ],
     } : overlaid;
     document.body.classList.remove("draft");
-    renderAll({ animate: false });
+    renderAll();
 
     if (!stale && hasSavedSchedule) {
       finishNote = diffCount > 0
@@ -172,11 +165,6 @@ const importer = initImporter(ui.importModal, {
   onImportPlan: applyPlanImport,
   onClear: clearCompletedImport,
   hasImported: hasImportedCourses,
-  settings: {
-    getOptions: () => paramPanel.getSelectOptions(),
-    getValues: () => paramPanel.getSelection(),
-    onChange: (partial) => paramPanel.setSelection(partial),
-  },
 });
 
 // Bauhaus and Regular are one app in two stylesheets, so they swap live. The graph reads its theme
@@ -192,7 +180,7 @@ async function switchTheme(name) {
   await applyCssTheme(name);
 }
 
-initSettings({ themes: THEMES, getTheme, onTheme: switchTheme });
+initSettings({ getTheme, onTheme: switchTheme });
 initPrintView(confirmedPlan);
 
 function isFirstVisit() {
@@ -221,8 +209,6 @@ function goTo(next, { force = false, fromScroll = false } = {}) {
   if (state.phase === Phase.GRAPH) graphView.close();
   state.phase = next;
   document.body.dataset.phase = next;
-  if (ui.hint) ui.hint.textContent = PHASE_HINTS[next];
-  ui.viewBtn.textContent = next === Phase.TERMS ? "By category" : "By term";
 
   switch (next) {
     case Phase.GRAPH:
@@ -230,10 +216,7 @@ function goTo(next, { force = false, fromScroll = false } = {}) {
       graphView.open(state.data).then(unlock);
       break;
     case Phase.TERMS:
-      if (state.dirty.terms && state.data) {
-        renderPhaseView(Phase.TERMS, { animate: false });
-      }
-      revealer.replay(ui.terms);
+      if (state.dirty.terms && state.data) renderPhaseView(Phase.TERMS);
       // Scrolling up out of the categories continues from the bottom of the timeline; the button
       // starts at the top.
       window.scrollTo({
@@ -243,9 +226,7 @@ function goTo(next, { force = false, fromScroll = false } = {}) {
       requestAnimationFrame(unlock);
       break;
     default:
-      if (state.dirty.categories && state.data) {
-        renderPhaseView(Phase.CATEGORIES, { animate: true });
-      }
+      if (state.dirty.categories && state.data) renderPhaseView(Phase.CATEGORIES);
       window.scrollTo({ top: 0, behavior: "instant" });
       requestAnimationFrame(unlock);
   }
@@ -253,7 +234,6 @@ function goTo(next, { force = false, fromScroll = false } = {}) {
 
 function bindControls() {
   ui.graphBtn.addEventListener("click", () => goTo(Phase.GRAPH));
-  ui.importBtn?.addEventListener("click", () => importer.open());
   ui.viewBtn.addEventListener("click", () =>
     goTo(state.phase === Phase.TERMS ? Phase.CATEGORIES : Phase.TERMS),
   );
@@ -289,19 +269,8 @@ function bindControls() {
       }
     }
   });
-  // The checkbox is the single source of truth: body classes are always derived from it.
-  const bindToggle = (input, className) => {
-    const sync = () => document.body.classList.toggle(className, input.checked);
-    input.addEventListener("change", sync);
-    sync(); // apply the initial state, whatever the browser restored
-  };
-  bindToggle(ui.hideUnselected, "hide-unselected");
-  ui.hideUnselected.addEventListener("change", () => {
-    if (!ui.hideUnselected.checked && !state.termsHaveUnselected && state.data) {
-      renderPhaseView(Phase.TERMS, { animate: false });
-    }
-  });
-  bindToggle(ui.showReasons, "show-reasons");
+  // "Hide not selected" and "Show reasoning" are plain checkboxes; CSS (:has) does the rest.
+  bindAddCourse();
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && state.phase === Phase.GRAPH)
       goTo(Phase.CATEGORIES, { force: true });
@@ -336,7 +305,7 @@ async function importPortalRows(rows, { cohort, major }) {
   const catalog = await fetchPlan(url.search);
   if (!catalog.courses?.length) throw new Error(catalog.error || "Could not load the course catalog. Try again.");
   const result = parseStudiedData(rows, catalog.courses);
-  if (!result.hasCatalogMatch) {
+  if (!result.matchedCount && !result.failedCount) {
     throw new Error("No portal courses matched. Check your cohort and specialization, then try again.");
   }
   setCourseHistory(url, result);
@@ -424,9 +393,7 @@ async function init() {
     state.data = saved;
     document.body.classList.add("draft");
     renderAll();
-  } else {
-    showSkeleton(ui.categories);
-  }
+  } // otherwise the skeleton cards already in index.html stay until the first plan arrives
   solveStatus.start({ expectedMs: typicalSolveMs(), facts: factsFrom(saved), label: "Solving" });
 
   try {
@@ -448,33 +415,26 @@ async function init() {
   }
   solveStatus.finish();
   document.body.classList.remove("draft");
-  renderAll({ animate: !saved });
+  renderAll();
   if (firstVisit) importer.open();
 }
 
-function renderPhaseView(phase, { animate = true } = {}) {
+function renderPhaseView(phase) {
   const { courses, limits } = state.data;
   const pins = limits?.pinned_courses ?? {};
   const excludes = currentExcludes();
-  const visible = !animate;
 
   if (phase === Phase.CATEGORIES) {
-    renderCategoryView(ui.categories, courses, pins, excludes, { visible });
+    renderCategoryView(ui.categories, courses, pins, excludes);
     state.dirty.categories = false;
-    if (animate) revealer.watch(ui.categories.querySelectorAll(".course-card"));
   } else if (phase === Phase.TERMS) {
-    const includeUnselected = !ui.hideUnselected.checked;
-    renderTermView(ui.terms, courses, pins, excludes, {
-      includeUnselected,
-      visible,
-    });
-    state.termsHaveUnselected = includeUnselected;
+    // Unselected cards are always drawn; CSS hides them while "Hide not selected" is checked.
+    renderTermView(ui.terms, courses, pins, excludes);
     state.dirty.terms = false;
-    if (animate) revealer.watch(ui.terms.querySelectorAll(".course-card"));
   }
 }
 
-function renderAll({ animate = true } = {}) {
+function renderAll() {
   const { limits } = state.data;
   ui.count.textContent = summaryText(state.data);
   paramPanel.sync({
@@ -489,8 +449,9 @@ function renderAll({ animate = true } = {}) {
   state.dirty.terms = true;
   if (state.phase === Phase.GRAPH) graphView.update(state.data); // keep the open map in step
   else if (state.phase === Phase.CATEGORIES || state.phase === Phase.TERMS) {
-    renderPhaseView(state.phase, { animate });
+    renderPhaseView(state.phase);
   }
+  importer.refresh();
 }
 
 // ---- status: banner, pin tray, and exclude tray --------------------------------------------
@@ -605,103 +566,72 @@ const pinParam = (pins) =>
     .map(([id, term]) => `${id}:${term}`)
     .join(",");
 
-function openAddCourseModal(term) {
-  document
-    .querySelectorAll(".add-course-modal-backdrop")
-    .forEach((el) => el.remove());
-  const eligible = getEligibleCoursesForTerm(term, state.data);
-  const eligibleById = new Map(eligible.map((c) => [c.id, c]));
+// ---- add-course dialog ----------------------------------------------------------------------
+// Markup lives in index.html: <dialog id="addCourseDialog"> (Escape, backdrop click, focus and the
+// close button are native) and <template id="courseRowTemplate">. Rows are filled with textContent,
+// so course names are never parsed as HTML.
 
-  const backdrop = document.createElement("div");
-  backdrop.className = "add-course-modal-backdrop";
+const addDialog = $("#addCourseDialog");
+const addList = $("#addCourseList");
+const addSearch = $("#addCourseSearch");
+const courseRowTemplate = $("#courseRowTemplate");
+let addContext = null; // { term, eligible, byId } while the dialog is open
 
-  const modal = document.createElement("div");
-  modal.className = "add-course-modal";
-
-  const header = document.createElement("div");
-  header.className = "modal-header";
-  header.innerHTML = `
-    <div class="modal-title-group">
-      <h3>Thêm môn</h3>
-      <span class="modal-subtitle">${eligible.length} môn hợp lệ thỏa môn tiên quyết và lịch mở lớp</span>
-    </div>
-    <button type="button" class="modal-close-btn" aria-label="Đóng">&times;</button>
-  `;
-
-  const searchWrap = document.createElement("div");
-  searchWrap.className = "modal-search-wrapper";
-  searchWrap.innerHTML = `
-    <input type="text" class="modal-search-input" placeholder="Tìm kiếm theo mã môn hoặc tên môn..." autocomplete="off">
-  `;
-
-  const listContainer = document.createElement("div");
-  listContainer.className = "modal-course-list";
-
-  const keyHandler = (e) => {
-    if (e.key === "Escape") close();
-  };
-  const close = () => {
-    backdrop.remove();
-    document.removeEventListener("keydown", keyHandler);
-  };
-
-  function renderList(filter = "") {
-    const q = filter.trim().toLowerCase();
-    const matched = eligible.filter(
-      (c) =>
-        !q ||
-        c.id.toLowerCase().includes(q) ||
-        c.name.toLowerCase().includes(q),
-    );
-
-    if (matched.length === 0) {
-      listContainer.innerHTML = `
-        <div class="modal-empty-hint">
-          ${eligible.length === 0 ? "Không có môn học nào có thể thêm vào kỳ này." : "Không tìm thấy môn học phù hợp với từ khóa."}
-        </div>
-      `;
-      return;
-    }
-
-    const fragment = document.createDocumentFragment();
-    for (const course of matched) {
-      const item = document.createElement("div");
-      item.className = "modal-course-item";
-      item.dataset.id = course.id;
-      item.innerHTML = `
-        <div class="item-left">
-          <span class="item-code">${course.id}</span>
-          <span class="item-name">${course.name}</span>
-          <span class="item-group">${shortCategory(course.group_id)}</span>
-        </div>
-        <div class="item-right">
-          <span class="item-credits">${course.credits} TC</span>
-          <button type="button" class="item-add-btn">＋ Thêm</button>
-        </div>
-      `;
-      fragment.appendChild(item);
-    }
-    listContainer.replaceChildren(fragment);
+function renderAddList() {
+  const { eligible } = addContext;
+  const q = addSearch.value.trim().toLowerCase();
+  const matched = eligible.filter(
+    (c) => !q || c.id.toLowerCase().includes(q) || c.name.toLowerCase().includes(q),
+  );
+  if (matched.length === 0) {
+    addList.replaceChildren(el("div", {
+      class: "modal-empty-hint",
+      text: eligible.length === 0
+        ? "Không có môn học nào có thể thêm vào kỳ này."
+        : "Không tìm thấy môn học phù hợp với từ khóa.",
+    }));
+    return;
   }
+  addList.replaceChildren(...matched.map((course) => {
+    const row = courseRowTemplate.content.firstElementChild.cloneNode(true);
+    row.dataset.id = course.id;
+    row.querySelector(".item-code").textContent = course.id;
+    row.querySelector(".item-name").textContent = course.name;
+    row.querySelector(".item-group").textContent = shortCategory(course.group_id);
+    row.querySelector(".item-credits").textContent = `${course.credits} TC`;
+    return row;
+  }));
+}
 
-  listContainer.addEventListener("click", (e) => {
+function openAddCourseModal(term) {
+  const eligible = getEligibleCoursesForTerm(term, state.data);
+  addContext = { term, eligible, byId: new Map(eligible.map((c) => [c.id, c])) };
+  $("#addCourseSubtitle").textContent = `${eligible.length} môn hợp lệ thỏa môn tiên quyết và lịch mở lớp`;
+  addSearch.value = "";
+  renderAddList();
+  if (!addDialog.open) addDialog.showModal();
+  // Desktop: ready to type. Touch: leave the keyboard closed so the course list stays visible.
+  if (window.matchMedia("(pointer: fine)").matches) addSearch.focus();
+}
+
+function bindAddCourse() {
+  addSearch.addEventListener("input", renderAddList);
+  addList.addEventListener("click", (e) => {
     const item = e.target.closest(".modal-course-item");
-    if (!item) return;
-    const course = eligibleById.get(item.dataset.id);
+    const course = item && addContext?.byId.get(item.dataset.id);
     if (!course) return;
+    const { term } = addContext;
+    addDialog.close();
 
-    close();
     const pins = currentPins();
     pins[course.id] = term;
 
     let optimisticCard = null;
-    const grid = ui.terms.querySelector(
-      `.term-band[data-term="${term}"] .category-course-grid`,
-    );
+    const grid = ui.terms.querySelector(`.term-band[data-term="${term}"] .category-course-grid`);
     if (grid) {
       optimisticCard = createCard(
         { ...course, term, status: "scheduled" },
-        { term, pinned: true, showPin: true, visible: true },
+        { term, pinned: true, showPin: true },
       );
       optimisticCard.classList.add("pending");
       const addCard = grid.querySelector(".add-course-card");
@@ -718,25 +648,6 @@ function openAddCourseModal(term) {
       optimistic: true,
       subject: `${course.id} in term ${term}`,
     });
-  });
-
-  renderList();
-
-  const searchInput = searchWrap.querySelector(".modal-search-input");
-  searchInput.addEventListener("input", (e) => renderList(e.target.value));
-
-  modal.appendChild(header);
-  modal.appendChild(searchWrap);
-  modal.appendChild(listContainer);
-  backdrop.appendChild(modal);
-  document.body.appendChild(backdrop);
-
-  requestAnimationFrame(() => searchInput.focus());
-
-  document.addEventListener("keydown", keyHandler);
-  header.querySelector(".modal-close-btn").addEventListener("click", close);
-  backdrop.addEventListener("click", (e) => {
-    if (e.target === backdrop) close();
   });
 }
 
@@ -886,7 +797,7 @@ async function applyPreferences({
       if (draft) {
         state.data = draft;
         document.body.classList.add("draft");
-        renderAll({ animate: false });
+        renderAll();
       }
     }, DRAFT_AFTER_MS);
     solveStatus.start({ expectedMs: typicalSolveMs(), facts: factsFrom(prev), label: "Re-solving" });
@@ -914,7 +825,7 @@ async function applyPreferences({
           };
       state.data = prev;
       document.body.classList.remove("draft");
-      if (draft) renderAll({ animate: false });
+      if (draft) renderAll();
       showBanner(ui.banner, {
         title: `Couldn't apply ${subject}: the solver could not keep it`,
         headline: info.headline,
@@ -940,13 +851,13 @@ async function applyPreferences({
     state.data = data;
     document.body.classList.remove("draft");
     history.replaceState(null, "", url);
-    renderAll({ animate: false });
+    renderAll();
     applied = true;
   } catch (error) {
     clearTimeout(draftTimer);
     state.data = prev;
     document.body.classList.remove("draft");
-    if (draft) renderAll({ animate: false });
+    if (draft) renderAll();
     solveStatus.finish();
     showBanner(ui.banner, {
       title: "Could not update the plan",

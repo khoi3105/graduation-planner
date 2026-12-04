@@ -1,10 +1,16 @@
-/* Gear button and its panel; shape and colours follow the active theme. */
-#settingsBtn { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; }
+/* Gear button and its panel; shape and colours follow the active theme.
+   The panel is a native [popover]: the browser handles open, close, Escape and click-outside. */
+#settingsBtn { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; anchor-name: --settings-btn; }
 #settingsBtn svg { display: block; }
-.settings-panel { position: fixed; z-index: 200; display: flex; flex-direction: column; gap: 12px; width: 240px; padding: 16px; background: #fff; color: #111; border: 1px solid #d5dbe8; border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); font-size: 14px; }
-.settings-panel[hidden] { display: none; }
+.settings-panel { position: fixed; inset: 60px 8px auto auto; margin: 0; z-index: 200; display: flex; flex-direction: column; gap: 12px; width: min(240px, calc(100vw - 16px)); max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); padding: 16px; background: #fff; color: #111; border: 1px solid #d5dbe8; border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); font-size: 14px; overflow-y: auto; overscroll-behavior: contain; }
+.settings-panel:not(:popover-open) { display: none; }
+@supports (position-anchor: --a) {
+  .settings-panel { position-anchor: --settings-btn; inset: auto; top: calc(anchor(bottom) + 8px); right: anchor(right); position-try-fallbacks: flip-block, flip-inline; }
+}
 .settings-panel label { display: flex; flex-direction: column; gap: 6px; }
 .settings-panel select { font: inherit; padding: 8px; border: 1px solid #c3cbdc; border-radius: 8px; background: #fff; color: inherit; }
+/* Two-language labels: the page's lang attribute picks one, so no script rewrites the text. */
+:root[lang="vi"] .settings-panel [lang="en"], :root[lang="en"] .settings-panel [lang="vi"] { display: none; }
 :root[data-theme="bauhaus"] .settings-panel { border: 2px solid #111; border-radius: 0; box-shadow: 6px 6px 0 #111; }
 :root[data-theme="bauhaus"] .settings-panel select { border: 2px solid #111; border-radius: 0; }
 .param-advanced > summary { padding: 4px 0; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; cursor: pointer; }
@@ -14,6 +20,30 @@
 .import-section .portal-confirm { align-self: flex-start; margin-top: 10px; background: var(--blue, #3157d5); color: #fff; }
 .portal-confirm:disabled { opacity: .6; cursor: progress; }
 .portal-confirm[hidden], .portal-prompt[hidden] { display: none !important; }
+
+/* Native <dialog>s: author display rules must not override the closed state; the dim layer is ::backdrop. */
+dialog.import-dialog, dialog.add-course-modal { margin: auto; color: inherit; }
+dialog.import-dialog { max-width: calc(100vw - 16px); }
+dialog.add-course-modal { max-width: min(580px, calc(100vw - 16px)); }
+dialog.import-dialog:not([open]), dialog.add-course-modal:not([open]) { display: none; }
+dialog.import-dialog { max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+
+/* "By term" / "By category": both labels are in the markup, the phase picks one. */
+body[data-phase="terms"] .when-categories, body:not([data-phase="terms"]) .when-terms { display: none; }
+
+/* Empty containers are hidden by CSS instead of toggling [hidden] from script. */
+.status-banner:empty, .trays-wrapper .pin-tray:empty, .import-status:empty { display: none; }
+
+/* Parameters panel: a hidden checkbox holds open/closed; the label is its button. */
+label.param-toggle-btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; user-select: none; }
+label.param-toggle-btn::before { content: "+"; }
+.param-panel:has(:where(#paramToggle):checked) label.param-toggle-btn::before { content: "\2212"; }
+.param-panel:has(:where(#paramToggle):focus-visible) label.param-toggle-btn { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Overscroll pull (see gestures.js): script only sets --pull (0..1) and --pull-dir (+1/-1).
+   Keep 140px and .04 in step with GESTURE.maxOffsetPx / maxShrink in config.js. */
+.course-canvas { transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+.course-canvas.pulling { transition: none; transform: translateY(calc(var(--pull, 0) * 140px * var(--pull-dir, 1))) scale(calc(1 - var(--pull, 0) * .04)); }
 .print-plan { display: none; }
 @media print {
   html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
@@ -29,3 +59,77 @@
   .print-plan th:nth-child(3) { width: 60px; }
   .print-plan th:nth-child(4) { width: 80px; }
 }
+
+/* "Hide not open": category view only. Bands left with no visible card disappear too. */
+body:not([data-phase="categories"]) .categories-only { display: none; }
+body[data-phase="categories"]:has(:where(#hideUnavailable):checked) .course-card.unavailable { display: none; }
+body[data-phase="categories"]:has(:where(#hideUnavailable):checked) .category-band:not(:has(.course-card:not(.unavailable))) { display: none; }
+
+/* Heading, one pattern at every width: the count on its own line, then the "Hide not open" switch on the
+   left and the buttons on the right, wrapping when they do not fit. From 1280px up (room for all three) the
+   category view puts the switch left, the count centred and the buttons right on a single row. */
+body[data-phase="categories"] .canvas-heading #courseCount { flex: 1 0 100%; text-align: center; }
+@media (min-width: 1280px) {
+  body[data-phase="categories"] .canvas-heading { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  body[data-phase="categories"] .canvas-heading .categories-only { grid-area: 1 / 1; justify-self: start; }
+  body[data-phase="categories"] .canvas-heading #courseCount { grid-area: 1 / 2; min-width: 0; }
+  body[data-phase="categories"] .canvas-heading .heading-right { grid-area: 1 / 3; justify-self: end; margin-left: 0; }
+}
+
+/* Term view switches: a sticky bar in the page flow at every width (they used to float over the heading,
+   which needed a hidden placeholder for the count and collided with the buttons when the window narrowed). */
+.toggle-bar { position: sticky; top: 0; left: auto; right: auto; z-index: 30; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left)); background: var(--page); border-bottom: 2px solid var(--line); }
+:root[data-theme="regular"] .toggle-bar { border-bottom-width: 1px; }
+body[data-phase="terms"] #courseCount, body[data-phase="terms"] .canvas-heading #courseCount { visibility: visible; margin-left: 0; flex: 1 0 100%; text-align: center; }
+/* The solver note is a full-width bar at the top at every width, pushing the page down while it shows. */
+.solve-strip { top: 0; left: 0; right: 0; width: auto; border-width: 0 0 2px 0; border-radius: 0; padding-top: calc(9px + env(safe-area-inset-top)); }
+:root[data-theme="regular"] .solve-strip { border-width: 0 0 1px 0; }
+body.solving main { padding-top: calc(84px + env(safe-area-inset-top)); }
+body[data-phase="terms"].solving main { padding-top: 14px; }
+body.solving .toggle-bar { top: calc(84px + env(safe-area-inset-top)); margin-top: calc(84px + env(safe-area-inset-top)); }
+@media (max-width: 700px) {
+  .toggle-bar { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+}
+
+/* ---- bottom dock: the status legend and the parameters panel share one fixed strip ---------------
+   They used to be two independent position:fixed boxes (left / right), which collided on tablets and
+   phones. Now one flex container owns the corner: side by side when they fit, parameters stacked
+   above the legend when they do not (wrap-reverse puts the first line, the legend, at the bottom).
+   The container ignores pointer events so the gaps between its children never block the page. */
+.bottom-dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: flex; flex-wrap: wrap-reverse; align-items: flex-start; justify-content: space-between; gap: 8px 12px;
+  padding: 0 max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.bottom-dock > * { pointer-events: auto; position: static; margin: 0; max-width: 100%; min-width: 0; }
+.bottom-dock > .param-panel { margin-left: auto; flex: 0 1 auto; }
+@media (max-width: 700px) {
+  .bottom-dock { gap: 6px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .bottom-dock > *, .bottom-dock > .param-panel { flex: 1 1 100%; margin-left: 0; width: auto; }
+}
+/* Graph view on tablets/phones: the legend sits under the graph instead of floating over it, so it can
+   never cover the zoom buttons or the course action bar. */
+@media (max-width: 960px) {
+  body[data-phase="graph"] .bottom-dock { position: static; padding: 6px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  body[data-phase="graph"] #graphActions { bottom: 16px; }
+}
+/* Back button + 2D/3D switch share the top edge: the (long, Vietnamese) back label wraps instead of running under the switch. */
+#graphBack { max-width: calc(100% - 150px); text-align: left; }
+/* Landscape phones: a fixed dock would eat a third of the screen, so it joins the page flow instead
+   (the end of the list in the category/term views, under the graph in the graph view). */
+@media (max-height: 480px) {
+  .bottom-dock { position: static; padding: 12px 0 0; }
+  .course-canvas { padding-bottom: 12px; }
+  body[data-phase="graph"] .bottom-dock { padding: 6px 0 0; }
+  body[data-phase="graph"] #graphActions { bottom: 16px; }
+  .param-body { max-height: 60vh; max-height: 60dvh; }
+}
+
+/* ---- touch devices: 44px targets, 16px form text (iOS zooms the page into smaller fields) ---------- */
+@media (pointer: coarse) {
+  #settingsBtn { min-width: 44px; }
+  .settings-panel select { min-height: 44px; font-size: 16px; }
+}
+
+.toggle { white-space: nowrap; }
