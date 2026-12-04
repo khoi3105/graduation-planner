@@ -280,12 +280,14 @@ function render() {
   const { data } = state;
   const d = data.diagnostics;
   const stale = data.stale;
+  const hasCycleWarning = (data.warnings || []).some((w) => w?.code === "prerequisite_cycle");
   if (stale) {
     show("warn", t("plan_stale"), ...(typeof stale === "string" ? [t("plan_stale_list", { list: stale })] : []));
   } else if (d) {
     const lines = [d.headline, ...(d.items || []), ...(d.suggestions || [])].filter(Boolean);
     show(data.status === "OPTIMAL" || data.status === "FEASIBLE" ? "warn" : "error", ...lines);
-  } else if (data.warnings?.length) {
+  } else if (hasCycleWarning) {
+    // Only surface prerequisite cycles; group_mandatory_due_to_no_offering is expected with current offerings data.
     show("warn", t("cycle"));
   } else {
     show("ok");
