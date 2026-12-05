@@ -68,6 +68,7 @@ export function applyCssTheme(name) {
     link.href = cssHref(next);
     link.addEventListener("load", () => { current?.remove(); link.id = "themeCss"; resolve(); }, { once: true });
     link.addEventListener("error", () => resolve(), { once: true });
-    document.head.append(link);
+    if (current) current.after(link);
+    else document.head.append(link);
   });
 }

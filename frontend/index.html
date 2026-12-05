@@ -43,7 +43,16 @@
     </div>
     <div class="toggle-bar">
       <label
-        class="toggle"
+        class="toggle categories-only"
+        for="hideUnavailable"
+        title="Hide courses with no open offering in the plan, or only in terms already over"
+      >
+        <input type="checkbox" id="hideUnavailable" autocomplete="off" checked />
+        <span class="switch" aria-hidden="true"></span>
+        <span>Hide not open</span>
+      </label>
+      <label
+        class="toggle terms-only"
         for="hideUnselected"
         title="Hide courses the solver left out of the plan (they can still be pinned into a term)"
       >
@@ -52,7 +61,7 @@
         <span>Hide not selected</span>
       </label>
       <label
-        class="toggle"
+        class="toggle terms-only"
         for="showReasons"
         title="Replace the credits box with why each course is placed where it is"
       >
@@ -60,61 +69,52 @@
         <span class="switch" aria-hidden="true"></span>
         <span>Show reasoning</span>
       </label>
+      <span class="heading-right">
+        <button type="button" id="importBtn" class="pill-btn" command="show-modal" commandfor="importModal">Menu</button>
+        <button type="button" id="viewBtn" class="pill-btn"><span class="when-categories">By term</span><span class="when-terms">By category</span></button>
+        <button type="button" id="graphBtn" class="pill-btn">
+          <svg
+            viewBox="0 0 16 16"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path d="M4.2 4.6 11.3 7.4M4.2 11.4l7.1-2.8" />
+            <circle
+              cx="3.2"
+              cy="4"
+              r="1.9"
+              fill="currentColor"
+              stroke="none"
+            />
+            <circle
+              cx="3.2"
+              cy="12"
+              r="1.9"
+              fill="currentColor"
+              stroke="none"
+            />
+            <circle
+              cx="12.8"
+              cy="8"
+              r="1.9"
+              fill="currentColor"
+              stroke="none"
+            />
+          </svg>
+          Prerequisite graph
+        </button>
+        <button type="button" id="settingsBtn" class="pill-btn" popovertarget="settingsPanel" aria-haspopup="dialog" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.97z"/></svg>
+        </button>
+      </span>
     </div>
     <main>
       <div class="canvas-heading">
         <span id="courseCount">0 courses</span>
-        <label
-          class="toggle categories-only"
-          for="hideUnavailable"
-          title="Hide courses with no open offering in the plan, or only in terms already over"
-        >
-          <input type="checkbox" id="hideUnavailable" autocomplete="off" checked />
-          <span class="switch" aria-hidden="true"></span>
-          <span>Hide not open</span>
-        </label>
-        <span class="heading-right">
-          <button type="button" id="importBtn" class="pill-btn" command="show-modal" commandfor="importModal">Menu</button>
-          <button type="button" id="viewBtn" class="pill-btn"><span class="when-categories">By term</span><span class="when-terms">By category</span></button>
-          <button type="button" id="graphBtn" class="pill-btn">
-            <svg
-              viewBox="0 0 16 16"
-              width="15"
-              height="15"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              aria-hidden="true"
-            >
-              <path d="M4.2 4.6 11.3 7.4M4.2 11.4l7.1-2.8" />
-              <circle
-                cx="3.2"
-                cy="4"
-                r="1.9"
-                fill="currentColor"
-                stroke="none"
-              />
-              <circle
-                cx="3.2"
-                cy="12"
-                r="1.9"
-                fill="currentColor"
-                stroke="none"
-              />
-              <circle
-                cx="12.8"
-                cy="8"
-                r="1.9"
-                fill="currentColor"
-                stroke="none"
-              />
-            </svg>
-            Prerequisite graph
-          </button>
-          <button type="button" id="settingsBtn" class="pill-btn" popovertarget="settingsPanel" aria-haspopup="dialog" title="Settings" aria-label="Settings">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.97z"/></svg>
-          </button>
-        </span>
       </div>
       <div id="statusBanner" class="status-banner" role="alert"></div>
       <div class="trays-wrapper">
