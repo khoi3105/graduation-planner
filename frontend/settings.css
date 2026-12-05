@@ -69,7 +69,6 @@ body[data-phase="categories"]:has(:where(#hideUnavailable):checked) .category-ba
 :root[data-theme="regular"] .toggle-bar { top: 8px; align-items: stretch; margin: 8px max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-sm); }
 :root[data-theme="regular"] .toggle-bar .heading-right { align-items: stretch; gap: 8px; }
 :root[data-theme="regular"] .toggle-bar .toggle { box-shadow: none; }
-:root[data-theme="regular"] body.solving .toggle-bar { top: calc(92px + env(safe-area-inset-top)); margin-top: calc(92px + env(safe-area-inset-top)); }
 @media (max-width: 700px) {
   :root[data-theme="regular"] .toggle-bar { margin-left: max(8px, env(safe-area-inset-left)); margin-right: max(8px, env(safe-area-inset-right)); }
   :root[data-theme="regular"] .toggle-bar .heading-right { flex: 1 0 100%; flex-wrap: nowrap; gap: 6px; }
@@ -78,12 +77,16 @@ body[data-phase="categories"]:has(:where(#hideUnavailable):checked) .category-ba
 }
 body[data-phase="graph"] .toggle-bar { display: none; }
 body #courseCount, body[data-phase="terms"] .canvas-heading #courseCount { visibility: visible; margin-left: 0; flex: 1 0 100%; text-align: center; }
-/* The solver note is a full-width bar at the top at every width, pushing the page down while it shows. */
-.solve-strip { top: 0; left: 0; right: 0; width: auto; border-width: 0 0 2px 0; border-radius: 0; padding-top: calc(9px + env(safe-area-inset-top)); }
-:root[data-theme="regular"] .solve-strip { border-width: 0 0 1px 0; }
-body.solving main { padding-top: calc(84px + env(safe-area-inset-top)); }
-body:not([data-phase="graph"]).solving main { padding-top: 14px; }
-body.solving .toggle-bar { top: calc(84px + env(safe-area-inset-top)); margin-top: calc(84px + env(safe-area-inset-top)); }
+/* On desktop the solver note floats tucked under the top-right controls (themed in bauhaus/regular.css).
+   Below 960px it becomes a full-width top bar, pushing the sticky controls and page down while it shows. */
+@media (max-width: 960px) {
+  .solve-strip { top: 0; left: 0; right: 0; width: auto; border-width: 0 0 2px 0; border-radius: 0; padding-top: calc(9px + env(safe-area-inset-top)); }
+  :root[data-theme="regular"] .solve-strip { border-width: 0 0 1px 0; }
+  body.solving main { padding-top: calc(84px + env(safe-area-inset-top)); }
+  body:not([data-phase="graph"]).solving main { padding-top: 14px; }
+  body.solving .toggle-bar { top: calc(84px + env(safe-area-inset-top)); margin-top: calc(84px + env(safe-area-inset-top)); }
+  :root[data-theme="regular"] body.solving .toggle-bar { top: calc(92px + env(safe-area-inset-top)); margin-top: calc(92px + env(safe-area-inset-top)); }
+}
 @media (max-width: 700px) {
   .toggle-bar { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
 }
