@@ -1602,6 +1602,10 @@ body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
     line-height: 1.45;
     color: var(--muted);
 }
+.import-help a {
+    color: var(--blue);
+    text-decoration: underline;
+}
 
 .import-actions {
     display: flex;
