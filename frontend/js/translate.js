@@ -17,7 +17,7 @@ const PHRASES = [
   ["No offering in the plan, or only in terms already over", "Không có lịch mở, hoặc chỉ mở ở các kỳ đã qua"],
   ["Parameters", "Thông số"], ["Default", "Mặc định"], ["Custom", "Tùy chỉnh"], ["Balanced", "Cân bằng"], ["Light Load", "Tải nhẹ"],
   ["Toggle parameters panel", "Mở hoặc đóng bảng thông số"], ["Preset", "Mẫu"], ["TC", "TC"], ["Ideal", "Lý tưởng"],
-  ["Min TC", "TC tối thiểu"], ["Max TC", "TC tối đa"], ["Ideal TC", "TC lý tưởng"], ["Early (M1)", "Học sớm (M1)"],
+  ["Terms", "Số kỳ"], ["Min TC", "TC tối thiểu"], ["Max TC", "TC tối đa"], ["Ideal TC", "TC lý tưởng"], ["Early (M1)", "Học sớm (M1)"],
   ["Balance (M2)", "Cân bằng (M2)"], ["Depth (w1)", "Độ sâu (w1)"], ["Rarity (w2)", "Độ hiếm (w2)"],
   ["Test Case", "Sinh viên mẫu"], ["Scenario", "Sinh viên mẫu"], ["Cohort", "Khóa"], ["Specialization", "Chuyên ngành"],
   ["Cohort & specialization", "Khóa và chuyên ngành"], ["Advanced", "Nâng cao"], ["Imported courses", "Môn đã nhập"],

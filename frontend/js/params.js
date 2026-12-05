@@ -6,6 +6,7 @@
 //   input[data-key]        sliders; the value label is the next element
 
 const PARAM_KEYS = ["min", "max", "c_ideal", "m1", "m2", "w1", "w2"];
+const SLIDER_KEYS = ["terms", ...PARAM_KEYS];
 
 const CASE_OPTIONS = [
   { value: "1", label: "Test Case 1 (Hoàn thành Năm 1: 10 môn - 39 TC)", cohort: 2025 },
@@ -48,6 +49,7 @@ function readValuesFromUrlAndLimits(base, limits = {}) {
     case: caseId,
     cohort,
     major,
+    terms: num("terms", limits.terms ?? 12),
     min: num("min", limits.min_credits ?? base.min),
     max: num("max", limits.max_credits ?? base.max),
     c_ideal: num("c_ideal", limits.max_credits ?? base.c_ideal),
@@ -113,8 +115,15 @@ export function initParamPanel(container, { onApply }) {
   function syncInputs() {
     for (const select of selects) select.value = values[select.dataset.setting];
     for (const [key, { input, valueEl }] of sliders) {
-      input.value = String(values[key]);
-      valueEl.textContent = String(values[key]);
+      const val = values[key];
+      if (key === "terms" && Number.isFinite(val)) {
+        const baseMin = Number(input.dataset.baseMin ?? (input.dataset.baseMin = input.min));
+        const baseMax = Number(input.dataset.baseMax ?? (input.dataset.baseMax = input.max));
+        input.min = String(Math.min(baseMin, val));
+        input.max = String(Math.max(baseMax, val));
+      }
+      input.value = String(val);
+      valueEl.textContent = String(val);
     }
     const activeId = matchingPresetId();
     badge.textContent = presets.find((p) => p.id === activeId)?.label ?? "Custom";
@@ -127,7 +136,7 @@ export function initParamPanel(container, { onApply }) {
     url.searchParams.set("cohort", values.cohort);
     url.searchParams.set("major", values.major);
     url.searchParams.delete("cn");
-    for (const key of PARAM_KEYS) url.searchParams.set(key, String(values[key]));
+    for (const key of SLIDER_KEYS) url.searchParams.set(key, String(values[key]));
     history.replaceState(null, "", url);
     onApply();
   }
