@@ -88,6 +88,7 @@ td.errcell .inline-error { margin:8px 18px; }
 @keyframes spin { to { transform:rotate(360deg); } }
 #importDialog h3 { margin:18px 0 6px; font-size:17px; }
 .steps { margin:0 0 12px; padding-left:22px; }
+.steps a { color:var(--blue); }
 .dlg-actions { display:flex; flex-wrap:wrap; gap:10px; }
 a.btn { text-decoration:none; display:inline-block; }
 .retake { color:#b02a37; }
