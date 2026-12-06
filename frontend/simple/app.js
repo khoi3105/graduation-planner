@@ -6,6 +6,7 @@ import { THEMES, MAIN_URL, saveTheme } from "../js/theme.js";
 import { parseExportedPlan, buildSearchFromPlanParams, applySavedScheduleOverlay, meetsCurrentRules, savePlanFile } from "../js/plan_export.js";
 import { initPrintView } from "../js/print_view.js";
 import { initSettings } from "../js/settings.js";
+import { reportParamTiming } from "../js/timing.js";
 
 const $ = (id) => document.getElementById(id);
 const PROGRAM = "clc"; // the only curriculum the team supports
@@ -197,14 +198,40 @@ function change(edit, at) {
   return load(before, "toast_updated");
 }
 
-async function load(rollback, toastKey, save = true) {
+async function load(rollback, toastKey, save = true, timingTrigger = null) {
   if (state.busy) return;
   state.busy = true;
   showLoading();
+  const timingStart = timingTrigger ? performance.now() : 0;
+  let query = "";
   try {
-    const query = String(params());
+    query = String(params());
     const res = await fetch(`/api/run?${query}`);
     const data = await res.json();
+    if (timingTrigger) {
+      const clientElapsedMs = Number((performance.now() - timingStart).toFixed(2));
+      const serverCacheHit = Boolean(data?.cache_hit);
+      reportParamTiming({
+        source: "frontend-simple",
+        trigger: timingTrigger,
+        case: hasPersonal() ? "imported" : $("case").value || state.savedCase || "2",
+        major: $("major").value,
+        cohort: Number($("cohort").value) || null,
+        params: {
+          terms: $("terms").value ? Number($("terms").value) : null,
+          min: $("min").value ? Number($("min").value) : null,
+          max: $("max").value ? Number($("max").value) : null,
+        },
+        status: res.ok ? (data?.status ?? "UNKNOWN") : "ERROR",
+        client_elapsed_ms: clientElapsedMs,
+        solver_elapsed_ms: typeof data?.elapsed_ms === "number" ? data.elapsed_ms : null,
+        client_cache_hit: false,
+        server_cache_hit: serverCacheHit,
+        cache_hit: serverCacheHit,
+        query,
+        error: res.ok ? null : (data?.error || `HTTP ${res.status}`),
+      });
+    }
     if (!res.ok) throw new Error(data.error || t("http_err", { n: res.status }));
     if (!["OPTIMAL", "FEASIBLE"].includes(data.status) && rollback && state.data) {
       const d = data.diagnostics;
@@ -226,6 +253,29 @@ async function load(rollback, toastKey, save = true) {
       toast(t(ok ? toastKey : "toast_failed"), ok ? "ok" : "error");
     }
   } catch (e) {
+    if (timingTrigger) {
+      const clientElapsedMs = Number((performance.now() - timingStart).toFixed(2));
+      reportParamTiming({
+        source: "frontend-simple",
+        trigger: timingTrigger,
+        case: hasPersonal() ? "imported" : $("case").value || state.savedCase || "2",
+        major: $("major").value,
+        cohort: Number($("cohort").value) || null,
+        params: {
+          terms: $("terms").value ? Number($("terms").value) : null,
+          min: $("min").value ? Number($("min").value) : null,
+          max: $("max").value ? Number($("max").value) : null,
+        },
+        status: "ERROR",
+        client_elapsed_ms: clientElapsedMs,
+        solver_elapsed_ms: null,
+        client_cache_hit: false,
+        server_cache_hit: false,
+        cache_hit: false,
+        query,
+        error: e.message,
+      });
+    }
     toast(t("toast_failed"), "error");
     if (rollback && state.data) return fail(rollback, [t("cant_build", { e: e.message })]);
     show("error", t("cant_build", { e: e.message }));
@@ -481,7 +531,7 @@ initSettings({
   },
   onLanguage: applyLanguage, // also draws the page's text the first time
 });
-$("form").addEventListener("submit", (e) => { e.preventDefault(); state.saved = null; state.pins = {}; state.excluded.clear(); load(undefined, "toast_built"); });
+$("form").addEventListener("submit", (e) => { e.preventDefault(); state.saved = null; state.pins = {}; state.excluded.clear(); load(undefined, "toast_built", true, "simple:form"); });
 $("case").addEventListener("change", () => {
   if ($("case").value !== "imported") {
     resetPersonal();

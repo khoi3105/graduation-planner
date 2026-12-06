@@ -140,7 +140,7 @@ def solve_plan(request: PlanRequest, *, background: bool = False) -> dict:
 
     cached = _results.get(key)
     if cached is not None:
-        return cached
+        return {**cached, "cache_hit": True}
 
     # Single flight: if the same request is already being solved (possibly by the warmer), wait
     # for that result instead of solving it again.
@@ -157,7 +157,7 @@ def solve_plan(request: PlanRequest, *, background: bool = False) -> dict:
             if not background:
                 _end_foreground()
         cached = _results.get(key)
-        return cached if cached is not None else solve_plan(request, background=background)
+        return {**cached, "cache_hit": True} if cached is not None else solve_plan(request, background=background)
 
     try:
         with _solve_slots:
@@ -436,6 +436,7 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
     return {
         "status": output.status,
         "elapsed_ms": round(elapsed * 1000, 2),
+        "cache_hit": False,
         "case_id": request.case,
         "case_name": inputs.case_name,
         "cases": list_test_cases(),
