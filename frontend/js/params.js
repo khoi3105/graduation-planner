@@ -130,7 +130,8 @@ export function initParamPanel(container, { onApply }) {
     for (const { id, row } of presets) row.classList.toggle("active", id === activeId);
   }
 
-  function commit() {
+  function commit(trigger = "param:change") {
+    const startedAt = performance.now();
     const url = new URL(window.location.href);
     url.searchParams.set("case", values.case);
     url.searchParams.set("cohort", values.cohort);
@@ -138,10 +139,12 @@ export function initParamPanel(container, { onApply }) {
     url.searchParams.delete("cn");
     for (const key of SLIDER_KEYS) url.searchParams.set(key, String(values[key]));
     history.replaceState(null, "", url);
-    onApply();
+    onApply({ trigger, startedAt, params: { ...values } });
   }
 
   function setSelection(partial = {}) {
+    const keys = Object.keys(partial).filter((k) => partial[k] != null);
+    const trigger = keys.length === 1 ? `select:${keys[0]}` : "select:multi";
     if (partial.case != null && partial.case !== values.case) {
       values.case = partial.case;
       const cohort = cohortOfCase(partial.case);
@@ -151,7 +154,7 @@ export function initParamPanel(container, { onApply }) {
     if (partial.cohort != null) values.cohort = String(partial.cohort);
     if (partial.major != null) values.major = partial.major;
     syncInputs();
-    commit();
+    commit(trigger);
   }
 
   for (const select of selects) {
@@ -162,7 +165,7 @@ export function initParamPanel(container, { onApply }) {
     const activate = () => {
       values = { ...values, ...Object.fromEntries(PARAM_KEYS.map((k) => [k, preset[k]])) };
       syncInputs();
-      commit();
+      commit(`preset:${preset.id}`);
     };
     preset.row.addEventListener("click", activate);
     preset.row.addEventListener("keydown", (event) => {
@@ -180,7 +183,7 @@ export function initParamPanel(container, { onApply }) {
       else if (key === "max" && values.max < values.min) values.min = values.max;
       syncInputs();
     });
-    input.addEventListener("change", commit);
+    input.addEventListener("change", () => commit(`slider:${key}`));
   }
 
   syncInputs();

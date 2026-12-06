@@ -14,6 +14,7 @@ import {
   summaryText,
 } from "./model.js";
 import { initParamPanel } from "./params.js";
+import { reportParamTiming } from "./timing.js";
 import { initImporter, parseStudiedData } from "./importer.js";
 import { buildSearchFromPlanParams, applySavedScheduleOverlay, meetsCurrentRules } from "./plan_export.js";
 import { SIMPLE_URL, applyCssTheme, getTheme, saveTheme } from "./theme.js";
@@ -61,7 +62,7 @@ const graphView = new GraphView(ui.graph, {
   onExclude: (anchor) => toggleExclude(anchor),
 });
 const paramPanel = initParamPanel(ui.paramPanel, {
-  onApply: () => applyPreferences({ subject: "parameter change" }),
+  onApply: (meta) => applyPreferences({ subject: "parameter change", timingMeta: meta }),
 });
 
 function hasImportedCourses() {
@@ -778,10 +779,13 @@ async function applyPreferences({
   card = null,
   optimistic = false,
   subject = "preference change",
+  timingMeta = null,
 } = {}) {
   if (state.refreshing) return;
   const isElement = card instanceof Element;
   const url = preferenceUrl(pins, excludes);
+  const timingStart = timingMeta?.startedAt ?? performance.now();
+  const clientCacheHit = Boolean(peekPlan(url.search));
   const prev = state.data;
   const before = currentPins();
 
@@ -791,7 +795,7 @@ async function applyPreferences({
   // Already prefetched? Then there is nothing to wait for. Otherwise show a draft and the strip.
   let draft = null;
   let draftTimer = 0;
-  if (!peekPlan(url.search)) {
+  if (!clientCacheHit) {
     draftTimer = setTimeout(() => {
       draft = guessPlan(prev, { pins, excludes });
       if (draft) {
@@ -807,6 +811,25 @@ async function applyPreferences({
   try {
     const data = await fetchPlan(url.search);
     clearTimeout(draftTimer);
+    if (timingMeta) {
+      const clientElapsedMs = Number((performance.now() - timingStart).toFixed(2));
+      const serverCacheHit = !clientCacheHit && Boolean(data?.cache_hit);
+      reportParamTiming({
+        source: "frontend",
+        trigger: timingMeta.trigger,
+        case: String(timingMeta.params?.case ?? data?.case_id ?? ""),
+        major: String(timingMeta.params?.major ?? data?.limits?.major ?? ""),
+        cohort: timingMeta.params?.cohort ?? data?.cohort ?? null,
+        params: timingMeta.params ?? {},
+        status: data?.status ?? "UNKNOWN",
+        client_elapsed_ms: clientElapsedMs,
+        solver_elapsed_ms: typeof data?.elapsed_ms === "number" ? data.elapsed_ms : null,
+        client_cache_hit: clientCacheHit,
+        server_cache_hit: serverCacheHit,
+        cache_hit: clientCacheHit || serverCacheHit,
+        query: url.search.replace(/^\?/, ""),
+      });
+    }
     if (data?.summary_text) {
       console.log(data.summary_text);
     }
@@ -855,6 +878,25 @@ async function applyPreferences({
     applied = true;
   } catch (error) {
     clearTimeout(draftTimer);
+    if (timingMeta) {
+      const clientElapsedMs = Number((performance.now() - timingStart).toFixed(2));
+      reportParamTiming({
+        source: "frontend",
+        trigger: timingMeta.trigger,
+        case: String(timingMeta.params?.case ?? ""),
+        major: String(timingMeta.params?.major ?? ""),
+        cohort: timingMeta.params?.cohort ?? null,
+        params: timingMeta.params ?? {},
+        status: "ERROR",
+        client_elapsed_ms: clientElapsedMs,
+        solver_elapsed_ms: null,
+        client_cache_hit: clientCacheHit,
+        server_cache_hit: false,
+        cache_hit: clientCacheHit,
+        query: url.search.replace(/^\?/, ""),
+        error: error.message,
+      });
+    }
     state.data = prev;
     document.body.classList.remove("draft");
     if (draft) renderAll();
