@@ -85,7 +85,5 @@ lo_trinh_tot_nghiep.json
 Resource-Constrained-Project-Scheduling-Problem-with-Selection-Modulo-Time-Windows---RCPSP-SMTW/
 
 
-# Tai lieu nang / nhi phan (chi giu tren may, khong dua len repo nhom)
-docs/*.pdf
-docs/*.docx
-docs/*.pptx
+# Ignore all files in docs/
+docs/

@@ -25,11 +25,14 @@ from planner.request import (
 )
 from planner.service import solve_plan
 from planner.sources import expand_offered_terms  # noqa: F401 - re-exported for existing imports
+from planner.timing_log import record_timing, summarize_log
 
 log = logging.getLogger("planner.web")
 
 FRONTEND_DIR = (Path(__file__).resolve().parent / "frontend").resolve()
 API_RUN_PATH = "/api/run"
+API_TIMING_LOG_PATH = "/api/log-timing"
+MAX_LOG_BODY_BYTES = 65536
 # Raw exception text can leak paths and internals, so it is only sent when explicitly enabled.
 EXPOSE_ERRORS = os.environ.get("PLANNER_DEBUG") == "1"
 
@@ -98,8 +101,49 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path == API_RUN_PATH or url.path.startswith("/api/run"):
             self._handle_run(url.query)
+        elif url.path == API_TIMING_LOG_PATH:
+            self.send_json(summarize_log())
         else:
             self._serve_static(url.path)
+
+    def do_POST(self) -> None:
+        url = urlparse(self.path)
+        if url.path != API_TIMING_LOG_PATH:
+            self.send_json({"status": "ERROR", "error": "Not found"}, 404)
+            return
+        self._handle_log_timing()
+
+    def _handle_log_timing(self) -> None:
+        raw_len = self.headers.get("Content-Length")
+        try:
+            length = int(raw_len) if raw_len is not None else -1
+        except ValueError:
+            self.send_json({"status": "ERROR", "error": "Invalid Content-Length header."}, 400)
+            return
+        if length < 0:
+            self.send_json({"status": "ERROR", "error": "Missing or negative Content-Length header."}, 400)
+            return
+        if length > MAX_LOG_BODY_BYTES:
+            self.send_json({"status": "ERROR", "error": "Payload too large."}, 413)
+            return
+
+        raw_body = self.rfile.read(length)
+        try:
+            payload = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self.send_json({"status": "ERROR", "error": "Invalid UTF-8 JSON body."}, 400)
+            return
+
+        try:
+            result = record_timing(payload)
+        except ValueError as error:
+            self.send_json({"status": "ERROR", "error": str(error)}, 400)
+        except Exception as error:  # noqa: BLE001
+            log.exception("Timing log request failed: %s", self.path)
+            message = str(error) if EXPOSE_ERRORS else "Internal error while recording timing log."
+            self.send_json({"status": "ERROR", "error": message}, 500)
+        else:
+            self.send_json(result, 200)
 
     def _handle_run(self, query_string: str) -> None:
         try:

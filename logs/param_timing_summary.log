@@ -1,0 +1,104 @@
+====================================================================================================================
+  BÁO CÁO ĐO THỜI GIAN THAY ĐỔI PARAMETER -> SOLVER TRẢ KẾT QUẢ
+====================================================================================================================
+  Cập nhật lúc      : 2026-12-06T12:43:35+07:00
+  Thư mục log       : C:\Users\Nhan\Desktop\Computational Thinking\ComputationalThinking_Group3\logs
+  File log chi tiết : C:\Users\Nhan\Desktop\Computational Thinking\ComputationalThinking_Group3\logs\param_timing.jsonl
+  Đơn vị đo chính   : milliseconds (ms) | Quy đổi phụ: seconds (s), với 1 s = 1000 ms
+  Giải thích chỉ số :
+    - Client End-to-End (ms): Thời gian từ lúc chỉnh parameter ở frontend (performance.now()) tới khi nhận xong kết quả từ /api/run.
+    - CP-SAT Solver (ms)    : Thời gian xử lý thuần của bộ giải CP-SAT ở backend (elapsed_ms).
+
+1. TỔNG HỢP CHUNG (COLD SOLVES - KHÔNG CACHE)
+--------------------------------------------------------------------------------------------------------------------
+  Metric                         Count     Avg (ms)     Min (ms)     Max (ms)   Median (ms)    Avg (s)    Min (s)    Max (s)
+--------------------------------------------------------------------------------------------------------------------
+  Client End-to-End                 40       887.64       158.20      8468.78        396.26     0.8876     0.1582     8.4688
+  CP-SAT Solver                     40       870.06       138.06      8455.06        382.44     0.8701     0.1381     8.4551
+
+2. TỔNG HỢP TOÀN BỘ LƯỢT ĐO (BAO GỒM CACHE HIT)
+--------------------------------------------------------------------------------------------------------------------
+  Metric                         Count     Avg (ms)     Min (ms)     Max (ms)   Median (ms)    Avg (s)    Min (s)    Max (s)
+--------------------------------------------------------------------------------------------------------------------
+  Client End-to-End (All)           40       887.64       158.20      8468.78        396.26     0.8876     0.1582     8.4688
+  CP-SAT Solver (All)               40       870.06       138.06      8455.06        382.44     0.8701     0.1381     8.4551
+
+3. THỐNG KÊ THEO TỪNG TEST CASE (COLD SOLVES)
+--------------------------------------------------------------------------------------------------------------------
+  Case        Count  Client Avg(ms)  Client Min(ms)  Client Max(ms)  Client Avg(s)  Solver Avg(ms)  Solver Min(ms)  Solver Max(ms)
+--------------------------------------------------------------------------------------------------------------------
+  1               6         1270.16          239.68         5789.54         1.2702         1253.17          219.04         5780.49
+  2              16          295.55          158.20          750.77         0.2956          280.06          138.06          740.31
+  3               6         1789.06          392.50         8468.78         1.7891         1771.68          371.30         8455.06
+  4               6          900.02          389.58         3042.49         0.9000          876.61          368.01         3028.25
+  5               6         1170.23          433.58         4372.72         1.1702         1152.11          417.03         4355.34
+
+4. THỐNG KÊ THEO CHUYÊN NGÀNH / MAJOR (COLD SOLVES)
+--------------------------------------------------------------------------------------------------------------------
+  Major         Count  Client Avg(ms)  Client Min(ms)  Client Max(ms)  Solver Avg(ms)  Solver Min(ms)  Solver Max(ms)
+--------------------------------------------------------------------------------------------------------------------
+  attt              2          176.28          158.20          194.37          154.69          138.06          171.32
+  cntt             30         1119.19          239.68         8468.78         1100.83          219.04         8455.06
+  httt              2          184.30          180.21          188.39          171.25          170.90          171.60
+  khdl              2          182.36          173.04          191.68          170.11          158.79          181.43
+  khmt              2          223.38          177.71          269.04          207.87          155.20          260.54
+  ktpm              2          198.61          174.19          223.02          184.76          156.52          213.00
+
+5. THỐNG KÊ THEO LOẠI THAY ĐỔI PARAMETER / TRIGGER (COLD SOLVES)
+--------------------------------------------------------------------------------------------------------------------
+  Trigger                 Count  Client Avg(ms)  Client Min(ms)  Client Max(ms)  Solver Avg(ms)  Solver Min(ms)  Solver Max(ms)
+--------------------------------------------------------------------------------------------------------------------
+  preset:balanced             5         3447.80          604.24         8468.78         3434.18          591.94         8455.06
+  preset:default              5          382.98          288.72          458.21          356.72          249.90          437.47
+  preset:light                5          411.23          365.56          459.17          391.74          353.85          435.72
+  select:major/preset:balanced      5          211.66          180.21          269.04          199.44          170.90          260.54
+  select:major/preset:default      5          174.31          158.20          188.39          156.03          138.06          171.60
+  slider:max                  5          384.07          239.68          456.13          365.24          219.04          444.12
+  slider:terms                5          580.86          333.21          712.83          562.65          323.80          674.54
+  slider:weights              5         1508.21          348.63         5789.54         1494.47          332.53         5780.49
+
+6. CHI TIẾT TỪNG LƯỢT ĐO
+----------------------------------------------------------------------------------------------------------------------------------------
+    # Timestamp                 Source          Case  Major   Trigger            Params                           Status     Cache   Client(ms)  Solver(ms)
+----------------------------------------------------------------------------------------------------------------------------------------
+    1 2026-12-06T12:43:00+07:00 benchmark-http  1     cntt    preset:default     T=12 [10-20] id=20 M=10000/100   OPTIMAL    COLD        288.72      249.90
+    2 2026-12-06T12:43:00+07:00 benchmark-http  1     cntt    preset:balanced    T=12 [10-18] id=14 M=1/2000      OPTIMAL    COLD        604.24      591.94
+    3 2026-12-06T12:43:00+07:00 benchmark-http  1     cntt    preset:light       T=12 [10-14] id=10 M=0/2000      OPTIMAL    COLD        365.56      353.85
+    4 2026-12-06T12:43:01+07:00 benchmark-http  1     cntt    slider:max         T=12 [10-22] id=20 M=10000/100   OPTIMAL    COLD        239.68      219.04
+    5 2026-12-06T12:43:01+07:00 benchmark-http  1     cntt    slider:terms       T=15 [10-18] id=16 M=10000/100   OPTIMAL    COLD        333.21      323.80
+    6 2026-12-06T12:43:07+07:00 benchmark-http  1     cntt    slider:weights     T=12 [12-20] id=18 M=5000/500    INFEASIBLE COLD       5789.54     5780.49
+    7 2026-12-06T12:43:07+07:00 benchmark-http  2     cntt    preset:default     T=12 [10-20] id=20 M=10000/100   OPTIMAL    COLD        385.91      356.92
+    8 2026-12-06T12:43:08+07:00 benchmark-http  2     cntt    preset:balanced    T=12 [10-18] id=14 M=1/2000      OPTIMAL    COLD        750.77      740.31
+    9 2026-12-06T12:43:08+07:00 benchmark-http  2     cntt    preset:light       T=12 [10-14] id=10 M=0/2000      OPTIMAL    COLD        398.77      384.34
+   10 2026-12-06T12:43:09+07:00 benchmark-http  2     cntt    slider:max         T=12 [10-22] id=20 M=10000/100   OPTIMAL    COLD        344.99      331.57
+   11 2026-12-06T12:43:09+07:00 benchmark-http  2     cntt    slider:terms       T=15 [10-18] id=16 M=10000/100   OPTIMAL    COLD        569.92      557.93
+   12 2026-12-06T12:43:10+07:00 benchmark-http  2     cntt    slider:weights     T=12 [12-20] id=18 M=5000/500    OPTIMAL    COLD        348.63      332.53
+   13 2026-12-06T12:43:10+07:00 benchmark-http  3     cntt    preset:default     T=12 [10-20] id=20 M=10000/100   OPTIMAL    COLD        392.50      371.30
+   14 2026-12-06T12:43:19+07:00 benchmark-http  3     cntt    preset:balanced    T=12 [10-18] id=14 M=1/2000      OPTIMAL    COLD       8468.78     8455.06
+   15 2026-12-06T12:43:19+07:00 benchmark-http  3     cntt    preset:light       T=12 [10-14] id=10 M=0/2000      OPTIMAL    COLD        425.55      394.22
+   16 2026-12-06T12:43:20+07:00 benchmark-http  3     cntt    slider:max         T=12 [10-22] id=20 M=10000/100   OPTIMAL    COLD        456.13      444.12
+   17 2026-12-06T12:43:20+07:00 benchmark-http  3     cntt    slider:terms       T=15 [10-18] id=16 M=10000/100   OPTIMAL    COLD        597.66      584.84
+   18 2026-12-06T12:43:21+07:00 benchmark-http  3     cntt    slider:weights     T=12 [12-20] id=18 M=5000/500    OPTIMAL    COLD        393.75      380.55
+   19 2026-12-06T12:43:21+07:00 benchmark-http  4     cntt    preset:default     T=12 [10-20] id=20 M=10000/100   OPTIMAL    COLD        389.58      368.01
+   20 2026-12-06T12:43:24+07:00 benchmark-http  4     cntt    preset:balanced    T=12 [10-18] id=14 M=1/2000      OPTIMAL    COLD       3042.49     3028.25
+   21 2026-12-06T12:43:24+07:00 benchmark-http  4     cntt    preset:light       T=12 [10-14] id=10 M=0/2000      OPTIMAL    COLD        407.12      390.57
+   22 2026-12-06T12:43:25+07:00 benchmark-http  4     cntt    slider:max         T=12 [10-22] id=20 M=10000/100   OPTIMAL    COLD        445.99      414.46
+   23 2026-12-06T12:43:26+07:00 benchmark-http  4     cntt    slider:terms       T=15 [10-18] id=16 M=10000/100   OPTIMAL    COLD        712.83      672.16
+   24 2026-12-06T12:43:26+07:00 benchmark-http  4     cntt    slider:weights     T=12 [12-20] id=18 M=5000/500    OPTIMAL    COLD        402.09      386.23
+   25 2026-12-06T12:43:26+07:00 benchmark-http  5     cntt    preset:default     T=12 [10-20] id=20 M=10000/100   OPTIMAL    COLD        458.21      437.47
+   26 2026-12-06T12:43:31+07:00 benchmark-http  5     cntt    preset:balanced    T=12 [10-18] id=14 M=1/2000      OPTIMAL    COLD       4372.72     4355.34
+   27 2026-12-06T12:43:31+07:00 benchmark-http  5     cntt    preset:light       T=12 [10-14] id=10 M=0/2000      OPTIMAL    COLD        459.17      435.72
+   28 2026-12-06T12:43:32+07:00 benchmark-http  5     cntt    slider:max         T=12 [10-22] id=20 M=10000/100   OPTIMAL    COLD        433.58      417.03
+   29 2026-12-06T12:43:32+07:00 benchmark-http  5     cntt    slider:terms       T=15 [10-18] id=16 M=10000/100   OPTIMAL    COLD        690.67      674.54
+   30 2026-12-06T12:43:33+07:00 benchmark-http  5     cntt    slider:weights     T=12 [12-20] id=18 M=5000/500    OPTIMAL    COLD        607.03      592.54
+   31 2026-12-06T12:43:33+07:00 benchmark-http  2     ktpm    select:major/preset:default T=12 [10-20] id=20 M=10000/100   OPTIMAL    COLD        174.19      156.52
+   32 2026-12-06T12:43:33+07:00 benchmark-http  2     ktpm    select:major/preset:balanced T=12 [10-18] id=14 M=1/2000      OPTIMAL    COLD        223.02      213.00
+   33 2026-12-06T12:43:34+07:00 benchmark-http  2     khmt    select:major/preset:default T=12 [10-20] id=20 M=10000/100   OPTIMAL    COLD        177.71      155.20
+   34 2026-12-06T12:43:34+07:00 benchmark-http  2     khmt    select:major/preset:balanced T=12 [10-18] id=14 M=1/2000      OPTIMAL    COLD        269.04      260.54
+   35 2026-12-06T12:43:34+07:00 benchmark-http  2     httt    select:major/preset:default T=12 [10-20] id=20 M=10000/100   OPTIMAL    COLD        188.39      171.60
+   36 2026-12-06T12:43:34+07:00 benchmark-http  2     httt    select:major/preset:balanced T=12 [10-18] id=14 M=1/2000      OPTIMAL    COLD        180.21      170.90
+   37 2026-12-06T12:43:34+07:00 benchmark-http  2     attt    select:major/preset:default T=12 [10-20] id=20 M=10000/100   OPTIMAL    COLD        158.20      138.06
+   38 2026-12-06T12:43:35+07:00 benchmark-http  2     attt    select:major/preset:balanced T=12 [10-18] id=14 M=1/2000      OPTIMAL    COLD        194.37      171.32
+   39 2026-12-06T12:43:35+07:00 benchmark-http  2     khdl    select:major/preset:default T=12 [10-20] id=20 M=10000/100   OPTIMAL    COLD        173.04      158.79
+   40 2026-12-06T12:43:35+07:00 benchmark-http  2     khdl    select:major/preset:balanced T=12 [10-18] id=14 M=1/2000      OPTIMAL    COLD        191.68      181.43
+========================================================================================================================================
