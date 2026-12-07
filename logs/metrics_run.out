@@ -1,0 +1,750 @@
+127.0.0.1 - - [07/Dec/2026 10:53:44] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:44] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:44] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:44] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=1&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=ktpm&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:45] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:46] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:46] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10001&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:46] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:47] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10001&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:47] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10002&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:47] "GET /api/run?case=5&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10003&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:47] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:48] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10002&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:48] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10001&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:48] "GET /api/run?case=5&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10003&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:48] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10004&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:48] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10005&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:49] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10006&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:49] "GET /api/run?case=5&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10007&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:49] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10000&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:49] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10001&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:50] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10002&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:50] "GET /api/run?case=5&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10003&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:50] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10004&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:50] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10005&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:50] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10006&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:50] "GET /api/run?case=5&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10007&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:51] "GET /api/run?case=5&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10011&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:51] "GET /api/run?case=3&program=clc&cohort=2026&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10009&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:51] "GET /api/run?case=4&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10010&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+127.0.0.1 - - [07/Dec/2026 10:53:51] "GET /api/run?case=2&program=clc&cohort=2025&major=cntt&terms=12&min=10&max=20&c_ideal=20&m1=10008&m2=100&w1=10&w2=5 HTTP/1.1" 200 -
+[1/6] Collecting machine specs & P95/P99 cold latency...
+[2/6] Measuring warm-cache HTTP latency (100 hits)...
+
+[+] LỘ TRÌNH HỌC TẬP - Test Case 1 (Hoàn thành Năm 1: 10 môn - 39 TC)
+[+] Số học kỳ cần học: 12 kỳ
+[+] Tổng số tín chỉ tích lũy: 138 TC
+
+--- HỌC KỲ 1 (Tổng: 16 TC) ---
+   [MTH00009  ] Toán rời rạc                             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC00004  ] Nhập môn Công nghệ thông tin             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10012  ] Cơ sở lập trình                          (4 TC) [Nhóm: CSN_BB]
+   [CSC10014  ] Tư duy tính toán                         (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 2 (Tổng: 11 TC) ---
+   [BAA00101  ] Triết học Mác – Lênin                    (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00058  ] Toán học tổ hợp                          (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10004  ] Cấu trúc dữ liệu và giải thuật           (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 3 (Tổng: 12 TC) ---
+   [MTH00005  ] Vi tích phân 1                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10003  ] Phương pháp lập trình hướng đối tượng    (4 TC) [Nhóm: CSN_BB]
+   [CSC10008  ] Mạng máy tính                            (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 4 (Tổng: 11 TC) ---
+   [BAA00005  ] Kinh tế đại cương                        (2 TC) [Nhóm: DC_KHXH_TC]
+   [MTH00006  ] Vi tích phân 2                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10009  ] Hệ thống máy tính                        (2 TC) [Nhóm: CSN_BB]
+   [CSC10121  ] Kỹ năng mềm                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 5 (Tổng: 19 TC) ---
+   [BAA00004  ] Pháp luật đại cương                      (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00007  ] Xác suất thống kê                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [PHY00005  ] Vật lý đại cương 1                       (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC10006  ] Cơ sở dữ liệu                            (4 TC) [Nhóm: CSN_BB]
+   [CSC14003  ] Cơ sở trí tuệ nhân tạo                   (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 6 (Tổng: 18 TC) ---
+   [BAA00102  ] Kinh tế chính trị Mác – Lênin            (2 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00008  ] Đại số tuyến tính                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [MTH00057  ] Toán ứng dụng và thống kê cho Công nghệ thông tin (4 TC) [Nhóm: DC_TC_TOAN]
+   [PHY00007  ] Vật lý cho Công nghệ thông tin           (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC13002  ] Nhập môn công nghệ phần mềm              (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 7 (Tổng: 18 TC) ---
+   [BAA00103  ] Chủ nghĩa xã hội khoa học                (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC11004  ] Mạng máy tính nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12002  ] Cơ sở dữ liệu nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12109  ] Hệ thống thông tin doanh nghiệp          (4 TC) [Nhóm: CN_TC]
+   [CSC12003  ] Hệ quản trị cơ sở dữ liệu                (4 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 8 (Tổng: 16 TC) ---
+   [CSC10007  ] Hệ điều hành                             (4 TC) [Nhóm: CSN_BB]
+   [CSC14004  ] Khai thác dữ liệu và ứng dụng            (4 TC) [Nhóm: CN_BB]
+   [CSC14005  ] Nhập môn học máy                         (4 TC) [Nhóm: CN_BB]
+   [CSC14118  ] Nhập môn dữ liệu lớn                     (4 TC) [Nhóm: CN_TC]
+
+--- HỌC KỲ 9 (Tổng: 3 TC) ---
+   [CSC10103  ] Khởi nghiệp                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 10 (Tổng: 12 TC) ---
+   [BAA00104  ] Lịch sử Đảng Cộng sản Việt Nam           (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC10251  ] Khóa luận tốt nghiệp                     (10 TC) [Nhóm: TN_TC]
+
+--- HỌC KỲ 11 (Tổng: 2 TC) ---
+   [BAA00003  ] Tư tưởng Hồ Chí Minh                     (2 TC) [Nhóm: DC_LLCT_BB]
+
+--- HỌC KỲ 12 (Tổng: 0 TC) ---
+   (Không có môn học)
+
+
+=================================================================================================================================================================
+  BẢNG TỔNG HỢP TIẾN ĐỘ TÍCH LŨY TÍN CHỈ THEO TỪNG NHÓM HỌC PHẦN (CTĐT)
+=================================================================================================================================================================
+STT  Mã nhóm          Tên nhóm học phần                                                         Chỉ tiêu   Đã học  Kế hoạch  Tổng tích lũy  Đánh giá
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+01   DC_LLCT_BB       Lý luận chính trị · bắt buộc                                                 14 TC     3 TC     11 TC          14 TC  ✓ Đạt chuẩn (100%)
+02   DC_KHXH_TC       Khoa học xã hội – Kinh tế – Kỹ năng · tự chọn                                 2 TC     0 TC      2 TC           2 TC  ✓ Đạt chuẩn (100%)
+03   DC_TOANTIN_BB    Toán – Tin học – Khoa học tự nhiên – Công nghệ – Môi trường · bắt buộc       28 TC    16 TC     12 TC          28 TC  ✓ Đạt chuẩn (100%)
+04   DC_TC_TOAN       Toán – Tin học – KHTN · tự chọn toán học                                      4 TC     0 TC      4 TC           4 TC  ✓ Đạt chuẩn (100%)
+05   DC_TC_KHTN       Toán – Tin học – KHTN · tự chọn khoa học tự nhiên, môi trường                 8 TC     0 TC      8 TC           8 TC  ✓ Đạt chuẩn (100%)
+06   CSN_BB           Kiến thức cơ sở ngành · bắt buộc                                             38 TC    20 TC     18 TC          38 TC  ✓ Đạt chuẩn (100%)
+07   CN_BB            Chuyên ngành · bắt buộc                                                      16 TC     0 TC     16 TC          16 TC  ✓ Đạt chuẩn (100%)
+08   CN_TC            Chuyên ngành · tự chọn                                                        8 TC     0 TC      8 TC           8 TC  ✓ Đạt chuẩn (100%)
+09   CN_TD            Chuyên ngành tự do · tự chọn                                                 10 TC     0 TC     10 TC          10 TC  ✓ Đạt chuẩn (100%)
+10   TN_TC            Khối kiến thức tốt nghiệp · chọn 1 trong 3 phương án                         10 TC     0 TC     10 TC          10 TC  ✓ Đạt chuẩn (100%)
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+     TỔNG CỘNG TOÀN KHÓA                                                                         138 TC    39 TC     99 TC         138 TC  ✓ ĐỦ ĐIỀU KIỆN TỐT NGHIỆP
+=================================================================================================================================================================
+
+
+
+[+] LỘ TRÌNH HỌC TẬP - Test Case 2 (Hoàn thành 4 Kỳ: 16 môn - 58 TC)
+[+] Số học kỳ cần học: 12 kỳ
+[+] Tổng số tín chỉ tích lũy: 138 TC
+
+--- HỌC KỲ 1 (Tổng: 15 TC) ---
+   [MTH00009  ] Toán rời rạc                             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC00004  ] Nhập môn Công nghệ thông tin             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10012  ] Cơ sở lập trình                          (4 TC) [Nhóm: CSN_BB]
+   [CSC10121  ] Kỹ năng mềm                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 2 (Tổng: 15 TC) ---
+   [BAA00004  ] Pháp luật đại cương                      (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00058  ] Toán học tổ hợp                          (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [PHY00005  ] Vật lý đại cương 1                       (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC10004  ] Cấu trúc dữ liệu và giải thuật           (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 3 (Tổng: 14 TC) ---
+   [MTH00005  ] Vi tích phân 1                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [MTH00008  ] Đại số tuyến tính                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10003  ] Phương pháp lập trình hướng đối tượng    (4 TC) [Nhóm: CSN_BB]
+   [CSC10009  ] Hệ thống máy tính                        (2 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 4 (Tổng: 14 TC) ---
+   [BAA00005  ] Kinh tế đại cương                        (2 TC) [Nhóm: DC_KHXH_TC]
+   [MTH00006  ] Vi tích phân 2                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10008  ] Mạng máy tính                            (4 TC) [Nhóm: CSN_BB]
+   [CSC10014  ] Tư duy tính toán                         (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 5 (Tổng: 19 TC) ---
+   [BAA00101  ] Triết học Mác – Lênin                    (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00007  ] Xác suất thống kê                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10006  ] Cơ sở dữ liệu                            (4 TC) [Nhóm: CSN_BB]
+   [CSC10007  ] Hệ điều hành                             (4 TC) [Nhóm: CSN_BB]
+   [CSC14003  ] Cơ sở trí tuệ nhân tạo                   (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 6 (Tổng: 14 TC) ---
+   [BAA00102  ] Kinh tế chính trị Mác – Lênin            (2 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00057  ] Toán ứng dụng và thống kê cho Công nghệ thông tin (4 TC) [Nhóm: DC_TC_TOAN]
+   [PHY00007  ] Vật lý cho Công nghệ thông tin           (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC13002  ] Nhập môn công nghệ phần mềm              (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 7 (Tổng: 18 TC) ---
+   [BAA00103  ] Chủ nghĩa xã hội khoa học                (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC11004  ] Mạng máy tính nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12002  ] Cơ sở dữ liệu nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12109  ] Hệ thống thông tin doanh nghiệp          (4 TC) [Nhóm: CN_TC]
+   [CSC12003  ] Hệ quản trị cơ sở dữ liệu                (4 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 8 (Tổng: 12 TC) ---
+   [CSC14004  ] Khai thác dữ liệu và ứng dụng            (4 TC) [Nhóm: CN_BB]
+   [CSC14005  ] Nhập môn học máy                         (4 TC) [Nhóm: CN_BB]
+   [CSC14118  ] Nhập môn dữ liệu lớn                     (4 TC) [Nhóm: CN_TC]
+
+--- HỌC KỲ 9 (Tổng: 3 TC) ---
+   [CSC10103  ] Khởi nghiệp                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 10 (Tổng: 12 TC) ---
+   [BAA00104  ] Lịch sử Đảng Cộng sản Việt Nam           (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC10251  ] Khóa luận tốt nghiệp                     (10 TC) [Nhóm: TN_TC]
+
+--- HỌC KỲ 11 (Tổng: 2 TC) ---
+   [BAA00003  ] Tư tưởng Hồ Chí Minh                     (2 TC) [Nhóm: DC_LLCT_BB]
+
+--- HỌC KỲ 12 (Tổng: 0 TC) ---
+   (Không có môn học)
+
+
+=================================================================================================================================================================
+  BẢNG TỔNG HỢP TIẾN ĐỘ TÍCH LŨY TÍN CHỈ THEO TỪNG NHÓM HỌC PHẦN (CTĐT)
+=================================================================================================================================================================
+STT  Mã nhóm          Tên nhóm học phần                                                         Chỉ tiêu   Đã học  Kế hoạch  Tổng tích lũy  Đánh giá
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+01   DC_LLCT_BB       Lý luận chính trị · bắt buộc                                                 14 TC     3 TC     11 TC          14 TC  ✓ Đạt chuẩn (100%)
+02   DC_KHXH_TC       Khoa học xã hội – Kinh tế – Kỹ năng · tự chọn                                 2 TC     2 TC      0 TC           2 TC  ✓ Đạt chuẩn (100%)
+03   DC_TOANTIN_BB    Toán – Tin học – Khoa học tự nhiên – Công nghệ – Môi trường · bắt buộc       28 TC    24 TC      4 TC          28 TC  ✓ Đạt chuẩn (100%)
+04   DC_TC_TOAN       Toán – Tin học – KHTN · tự chọn toán học                                      4 TC     0 TC      4 TC           4 TC  ✓ Đạt chuẩn (100%)
+05   DC_TC_KHTN       Toán – Tin học – KHTN · tự chọn khoa học tự nhiên, môi trường                 8 TC     4 TC      4 TC           8 TC  ✓ Đạt chuẩn (100%)
+06   CSN_BB           Kiến thức cơ sở ngành · bắt buộc                                             38 TC    22 TC     16 TC          38 TC  ✓ Đạt chuẩn (100%)
+07   CN_BB            Chuyên ngành · bắt buộc                                                      16 TC     0 TC     16 TC          16 TC  ✓ Đạt chuẩn (100%)
+08   CN_TC            Chuyên ngành · tự chọn                                                        8 TC     0 TC      8 TC           8 TC  ✓ Đạt chuẩn (100%)
+09   CN_TD            Chuyên ngành tự do · tự chọn                                                 10 TC     3 TC      7 TC          10 TC  ✓ Đạt chuẩn (100%)
+10   TN_TC            Khối kiến thức tốt nghiệp · chọn 1 trong 3 phương án                         10 TC     0 TC     10 TC          10 TC  ✓ Đạt chuẩn (100%)
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+     TỔNG CỘNG TOÀN KHÓA                                                                         138 TC    58 TC     80 TC         138 TC  ✓ ĐỦ ĐIỀU KIỆN TỐT NGHIỆP
+=================================================================================================================================================================
+
+
+
+[+] LỘ TRÌNH HỌC TẬP - Test Case 2 (Hoàn thành 4 Kỳ: 16 môn - 58 TC)
+[+] Số học kỳ cần học: 12 kỳ
+[+] Tổng số tín chỉ tích lũy: 138 TC
+
+--- HỌC KỲ 1 (Tổng: 15 TC) ---
+   [MTH00009  ] Toán rời rạc                             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC00004  ] Nhập môn Công nghệ thông tin             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10012  ] Cơ sở lập trình                          (4 TC) [Nhóm: CSN_BB]
+   [CSC10121  ] Kỹ năng mềm                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 2 (Tổng: 15 TC) ---
+   [BAA00004  ] Pháp luật đại cương                      (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00058  ] Toán học tổ hợp                          (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [PHY00005  ] Vật lý đại cương 1                       (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC10004  ] Cấu trúc dữ liệu và giải thuật           (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 3 (Tổng: 14 TC) ---
+   [MTH00005  ] Vi tích phân 1                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [MTH00008  ] Đại số tuyến tính                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10003  ] Phương pháp lập trình hướng đối tượng    (4 TC) [Nhóm: CSN_BB]
+   [CSC10009  ] Hệ thống máy tính                        (2 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 4 (Tổng: 14 TC) ---
+   [BAA00005  ] Kinh tế đại cương                        (2 TC) [Nhóm: DC_KHXH_TC]
+   [MTH00006  ] Vi tích phân 2                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10008  ] Mạng máy tính                            (4 TC) [Nhóm: CSN_BB]
+   [CSC10014  ] Tư duy tính toán                         (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 5 (Tổng: 19 TC) ---
+   [BAA00101  ] Triết học Mác – Lênin                    (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00007  ] Xác suất thống kê                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10006  ] Cơ sở dữ liệu                            (4 TC) [Nhóm: CSN_BB]
+   [CSC10007  ] Hệ điều hành                             (4 TC) [Nhóm: CSN_BB]
+   [CSC14003  ] Cơ sở trí tuệ nhân tạo                   (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 6 (Tổng: 14 TC) ---
+   [BAA00102  ] Kinh tế chính trị Mác – Lênin            (2 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00057  ] Toán ứng dụng và thống kê cho Công nghệ thông tin (4 TC) [Nhóm: DC_TC_TOAN]
+   [PHY00007  ] Vật lý cho Công nghệ thông tin           (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC13002  ] Nhập môn công nghệ phần mềm              (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 7 (Tổng: 14 TC) ---
+   [BAA00103  ] Chủ nghĩa xã hội khoa học                (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC13008  ] Phát triển ứng dụng web                  (4 TC) [Nhóm: CN_BB]
+   [CSC13102  ] Lập trình ứng dụng Java                  (4 TC) [Nhóm: CN_TC]
+   [CSC14005  ] Nhập môn học máy                         (4 TC) [Nhóm: CN_TC]
+
+--- HỌC KỲ 8 (Tổng: 16 TC) ---
+   [CSC13005  ] Phân tích và quản lý yêu cầu phần mềm    (4 TC) [Nhóm: CN_BB]
+   [CSC13009  ] Phát triển phần mềm cho thiết bị di động (4 TC) [Nhóm: CN_BB]
+   [CSC13010  ] Thiết kế phần mềm                        (4 TC) [Nhóm: CN_BB]
+   [CSC11007  ] Nhập môn DevOps                          (4 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 9 (Tổng: 3 TC) ---
+   [CSC10103  ] Khởi nghiệp                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 10 (Tổng: 12 TC) ---
+   [BAA00104  ] Lịch sử Đảng Cộng sản Việt Nam           (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC10251  ] Khóa luận tốt nghiệp                     (10 TC) [Nhóm: TN_TC]
+
+--- HỌC KỲ 11 (Tổng: 2 TC) ---
+   [BAA00003  ] Tư tưởng Hồ Chí Minh                     (2 TC) [Nhóm: DC_LLCT_BB]
+
+--- HỌC KỲ 12 (Tổng: 0 TC) ---
+   (Không có môn học)
+
+
+=================================================================================================================================================================
+  BẢNG TỔNG HỢP TIẾN ĐỘ TÍCH LŨY TÍN CHỈ THEO TỪNG NHÓM HỌC PHẦN (CTĐT)
+=================================================================================================================================================================
+STT  Mã nhóm          Tên nhóm học phần                                                         Chỉ tiêu   Đã học  Kế hoạch  Tổng tích lũy  Đánh giá
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+01   DC_LLCT_BB       Lý luận chính trị · bắt buộc                                                 14 TC     3 TC     11 TC          14 TC  ✓ Đạt chuẩn (100%)
+02   DC_KHXH_TC       Khoa học xã hội – Kinh tế – Kỹ năng · tự chọn                                 2 TC     2 TC      0 TC           2 TC  ✓ Đạt chuẩn (100%)
+03   DC_TOANTIN_BB    Toán – Tin học – Khoa học tự nhiên – Công nghệ – Môi trường · bắt buộc       28 TC    24 TC      4 TC          28 TC  ✓ Đạt chuẩn (100%)
+04   DC_TC_TOAN       Toán – Tin học – KHTN · tự chọn toán học                                      4 TC     0 TC      4 TC           4 TC  ✓ Đạt chuẩn (100%)
+05   DC_TC_KHTN       Toán – Tin học – KHTN · tự chọn khoa học tự nhiên, môi trường                 8 TC     4 TC      4 TC           8 TC  ✓ Đạt chuẩn (100%)
+06   CSN_BB           Kiến thức cơ sở ngành · bắt buộc                                             38 TC    22 TC     16 TC          38 TC  ✓ Đạt chuẩn (100%)
+07   CN_BB            Chuyên ngành · bắt buộc                                                      16 TC     0 TC     16 TC          16 TC  ✓ Đạt chuẩn (100%)
+08   CN_TC            Chuyên ngành · tự chọn                                                        8 TC     0 TC      8 TC           8 TC  ✓ Đạt chuẩn (100%)
+09   CN_TD            Chuyên ngành tự do · tự chọn                                                 10 TC     3 TC      7 TC          10 TC  ✓ Đạt chuẩn (100%)
+10   TN_TC            Khối kiến thức tốt nghiệp · chọn 1 trong 3 phương án                         10 TC     0 TC     10 TC          10 TC  ✓ Đạt chuẩn (100%)
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+     TỔNG CỘNG TOÀN KHÓA                                                                         138 TC    58 TC     80 TC         138 TC  ✓ ĐỦ ĐIỀU KIỆN TỐT NGHIỆP
+=================================================================================================================================================================
+
+
+
+[+] LỘ TRÌNH HỌC TẬP - Test Case 3 (Sinh viên mới: 0 môn)
+[+] Số học kỳ cần học: 12 kỳ
+[+] Tổng số tín chỉ tích lũy: 138 TC
+
+--- HỌC KỲ 1 (Tổng: 15 TC) ---
+   [MTH00009  ] Toán rời rạc                             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC00004  ] Nhập môn Công nghệ thông tin             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10012  ] Cơ sở lập trình                          (4 TC) [Nhóm: CSN_BB]
+   [CSC10121  ] Kỹ năng mềm                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 2 (Tổng: 15 TC) ---
+   [BAA00004  ] Pháp luật đại cương                      (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00058  ] Toán học tổ hợp                          (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [PHY00005  ] Vật lý đại cương 1                       (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC10004  ] Cấu trúc dữ liệu và giải thuật           (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 3 (Tổng: 18 TC) ---
+   [MTH00005  ] Vi tích phân 1                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [MTH00008  ] Đại số tuyến tính                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10003  ] Phương pháp lập trình hướng đối tượng    (4 TC) [Nhóm: CSN_BB]
+   [CSC10009  ] Hệ thống máy tính                        (2 TC) [Nhóm: CSN_BB]
+   [CSC10008  ] Mạng máy tính                            (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 4 (Tổng: 10 TC) ---
+   [BAA00005  ] Kinh tế đại cương                        (2 TC) [Nhóm: DC_KHXH_TC]
+   [MTH00006  ] Vi tích phân 2                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10014  ] Tư duy tính toán                         (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 5 (Tổng: 19 TC) ---
+   [BAA00101  ] Triết học Mác – Lênin                    (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00007  ] Xác suất thống kê                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10006  ] Cơ sở dữ liệu                            (4 TC) [Nhóm: CSN_BB]
+   [CSC10007  ] Hệ điều hành                             (4 TC) [Nhóm: CSN_BB]
+   [CSC14003  ] Cơ sở trí tuệ nhân tạo                   (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 6 (Tổng: 14 TC) ---
+   [BAA00102  ] Kinh tế chính trị Mác – Lênin            (2 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00057  ] Toán ứng dụng và thống kê cho Công nghệ thông tin (4 TC) [Nhóm: DC_TC_TOAN]
+   [PHY00007  ] Vật lý cho Công nghệ thông tin           (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC13002  ] Nhập môn công nghệ phần mềm              (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 7 (Tổng: 18 TC) ---
+   [BAA00103  ] Chủ nghĩa xã hội khoa học                (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC11004  ] Mạng máy tính nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12002  ] Cơ sở dữ liệu nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12109  ] Hệ thống thông tin doanh nghiệp          (4 TC) [Nhóm: CN_TC]
+   [CSC12003  ] Hệ quản trị cơ sở dữ liệu                (4 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 8 (Tổng: 12 TC) ---
+   [CSC14004  ] Khai thác dữ liệu và ứng dụng            (4 TC) [Nhóm: CN_BB]
+   [CSC14005  ] Nhập môn học máy                         (4 TC) [Nhóm: CN_BB]
+   [CSC14118  ] Nhập môn dữ liệu lớn                     (4 TC) [Nhóm: CN_TC]
+
+--- HỌC KỲ 9 (Tổng: 3 TC) ---
+   [CSC10103  ] Khởi nghiệp                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 10 (Tổng: 12 TC) ---
+   [BAA00104  ] Lịch sử Đảng Cộng sản Việt Nam           (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC10251  ] Khóa luận tốt nghiệp                     (10 TC) [Nhóm: TN_TC]
+
+--- HỌC KỲ 11 (Tổng: 2 TC) ---
+   [BAA00003  ] Tư tưởng Hồ Chí Minh                     (2 TC) [Nhóm: DC_LLCT_BB]
+
+--- HỌC KỲ 12 (Tổng: 0 TC) ---
+   (Không có môn học)
+
+
+=================================================================================================================================================================
+  BẢNG TỔNG HỢP TIẾN ĐỘ TÍCH LŨY TÍN CHỈ THEO TỪNG NHÓM HỌC PHẦN (CTĐT)
+=================================================================================================================================================================
+STT  Mã nhóm          Tên nhóm học phần                                                         Chỉ tiêu   Đã học  Kế hoạch  Tổng tích lũy  Đánh giá
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+01   DC_LLCT_BB       Lý luận chính trị · bắt buộc                                                 14 TC     0 TC     14 TC          14 TC  ✓ Đạt chuẩn (100%)
+02   DC_KHXH_TC       Khoa học xã hội – Kinh tế – Kỹ năng · tự chọn                                 2 TC     0 TC      2 TC           2 TC  ✓ Đạt chuẩn (100%)
+03   DC_TOANTIN_BB    Toán – Tin học – Khoa học tự nhiên – Công nghệ – Môi trường · bắt buộc       28 TC     0 TC     28 TC          28 TC  ✓ Đạt chuẩn (100%)
+04   DC_TC_TOAN       Toán – Tin học – KHTN · tự chọn toán học                                      4 TC     0 TC      4 TC           4 TC  ✓ Đạt chuẩn (100%)
+05   DC_TC_KHTN       Toán – Tin học – KHTN · tự chọn khoa học tự nhiên, môi trường                 8 TC     0 TC      8 TC           8 TC  ✓ Đạt chuẩn (100%)
+06   CSN_BB           Kiến thức cơ sở ngành · bắt buộc                                             38 TC     0 TC     38 TC          38 TC  ✓ Đạt chuẩn (100%)
+07   CN_BB            Chuyên ngành · bắt buộc                                                      16 TC     0 TC     16 TC          16 TC  ✓ Đạt chuẩn (100%)
+08   CN_TC            Chuyên ngành · tự chọn                                                        8 TC     0 TC      8 TC           8 TC  ✓ Đạt chuẩn (100%)
+09   CN_TD            Chuyên ngành tự do · tự chọn                                                 10 TC     0 TC     10 TC          10 TC  ✓ Đạt chuẩn (100%)
+10   TN_TC            Khối kiến thức tốt nghiệp · chọn 1 trong 3 phương án                         10 TC     0 TC     10 TC          10 TC  ✓ Đạt chuẩn (100%)
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+     TỔNG CỘNG TOÀN KHÓA                                                                         138 TC     0 TC    138 TC         138 TC  ✓ ĐỦ ĐIỀU KIỆN TỐT NGHIỆP
+=================================================================================================================================================================
+
+
+
+[+] LỘ TRÌNH HỌC TẬP - Test Case 4 (Rớt CSC10012 Kỳ 1 & CSC10004 Kỳ 2)
+[+] Số học kỳ cần học: 12 kỳ
+[+] Tổng số tín chỉ tích lũy: 138 TC
+
+--- HỌC KỲ 1 (Tổng: 12 TC) ---
+   [MTH00009  ] Toán rời rạc                             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC00004  ] Nhập môn Công nghệ thông tin             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10014  ] Tư duy tính toán                         (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 2 (Tổng: 7 TC) ---
+   [BAA00101  ] Triết học Mác – Lênin                    (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00058  ] Toán học tổ hợp                          (4 TC) [Nhóm: DC_TOANTIN_BB]
+
+--- HỌC KỲ 3 (Tổng: 12 TC) ---
+   [MTH00005  ] Vi tích phân 1                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10003  ] Phương pháp lập trình hướng đối tượng    (4 TC) [Nhóm: CSN_BB]
+   [CSC10008  ] Mạng máy tính                            (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 4 (Tổng: 15 TC) ---
+   [BAA00005  ] Kinh tế đại cương                        (2 TC) [Nhóm: DC_KHXH_TC]
+   [MTH00006  ] Vi tích phân 2                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10012  ] Cơ sở lập trình                          (4 TC) [Nhóm: CSN_BB]
+   [CSC10009  ] Hệ thống máy tính                        (2 TC) [Nhóm: CSN_BB]
+   [CSC10121  ] Kỹ năng mềm                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 5 (Tổng: 19 TC) ---
+   [BAA00004  ] Pháp luật đại cương                      (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00007  ] Xác suất thống kê                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [PHY00005  ] Vật lý đại cương 1                       (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC10004  ] Cấu trúc dữ liệu và giải thuật           (4 TC) [Nhóm: CSN_BB]
+   [CSC10006  ] Cơ sở dữ liệu                            (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 6 (Tổng: 18 TC) ---
+   [BAA00102  ] Kinh tế chính trị Mác – Lênin            (2 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00008  ] Đại số tuyến tính                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [MTH00057  ] Toán ứng dụng và thống kê cho Công nghệ thông tin (4 TC) [Nhóm: DC_TC_TOAN]
+   [CSC13002  ] Nhập môn công nghệ phần mềm              (4 TC) [Nhóm: CSN_BB]
+   [CSC14003  ] Cơ sở trí tuệ nhân tạo                   (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 7 (Tổng: 18 TC) ---
+   [BAA00103  ] Chủ nghĩa xã hội khoa học                (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC11004  ] Mạng máy tính nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12002  ] Cơ sở dữ liệu nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12109  ] Hệ thống thông tin doanh nghiệp          (4 TC) [Nhóm: CN_TC]
+   [CSC12003  ] Hệ quản trị cơ sở dữ liệu                (4 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 8 (Tổng: 16 TC) ---
+   [CSC10007  ] Hệ điều hành                             (4 TC) [Nhóm: CSN_BB]
+   [CSC14004  ] Khai thác dữ liệu và ứng dụng            (4 TC) [Nhóm: CN_BB]
+   [CSC14005  ] Nhập môn học máy                         (4 TC) [Nhóm: CN_BB]
+   [CSC14118  ] Nhập môn dữ liệu lớn                     (4 TC) [Nhóm: CN_TC]
+
+--- HỌC KỲ 9 (Tổng: 7 TC) ---
+   [PHY00007  ] Vật lý cho Công nghệ thông tin           (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC10103  ] Khởi nghiệp                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 10 (Tổng: 12 TC) ---
+   [BAA00104  ] Lịch sử Đảng Cộng sản Việt Nam           (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC10251  ] Khóa luận tốt nghiệp                     (10 TC) [Nhóm: TN_TC]
+
+--- HỌC KỲ 11 (Tổng: 2 TC) ---
+   [BAA00003  ] Tư tưởng Hồ Chí Minh                     (2 TC) [Nhóm: DC_LLCT_BB]
+
+--- HỌC KỲ 12 (Tổng: 0 TC) ---
+   (Không có môn học)
+
+
+=================================================================================================================================================================
+  BẢNG TỔNG HỢP TIẾN ĐỘ TÍCH LŨY TÍN CHỈ THEO TỪNG NHÓM HỌC PHẦN (CTĐT)
+=================================================================================================================================================================
+STT  Mã nhóm          Tên nhóm học phần                                                         Chỉ tiêu   Đã học  Kế hoạch  Tổng tích lũy  Đánh giá
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+01   DC_LLCT_BB       Lý luận chính trị · bắt buộc                                                 14 TC     3 TC     11 TC          14 TC  ✓ Đạt chuẩn (100%)
+02   DC_KHXH_TC       Khoa học xã hội – Kinh tế – Kỹ năng · tự chọn                                 2 TC     0 TC      2 TC           2 TC  ✓ Đạt chuẩn (100%)
+03   DC_TOANTIN_BB    Toán – Tin học – Khoa học tự nhiên – Công nghệ – Môi trường · bắt buộc       28 TC    16 TC     12 TC          28 TC  ✓ Đạt chuẩn (100%)
+04   DC_TC_TOAN       Toán – Tin học – KHTN · tự chọn toán học                                      4 TC     0 TC      4 TC           4 TC  ✓ Đạt chuẩn (100%)
+05   DC_TC_KHTN       Toán – Tin học – KHTN · tự chọn khoa học tự nhiên, môi trường                 8 TC     0 TC      8 TC           8 TC  ✓ Đạt chuẩn (100%)
+06   CSN_BB           Kiến thức cơ sở ngành · bắt buộc                                             38 TC    12 TC     26 TC          38 TC  ✓ Đạt chuẩn (100%)
+07   CN_BB            Chuyên ngành · bắt buộc                                                      16 TC     0 TC     16 TC          16 TC  ✓ Đạt chuẩn (100%)
+08   CN_TC            Chuyên ngành · tự chọn                                                        8 TC     0 TC      8 TC           8 TC  ✓ Đạt chuẩn (100%)
+09   CN_TD            Chuyên ngành tự do · tự chọn                                                 10 TC     0 TC     10 TC          10 TC  ✓ Đạt chuẩn (100%)
+10   TN_TC            Khối kiến thức tốt nghiệp · chọn 1 trong 3 phương án                         10 TC     0 TC     10 TC          10 TC  ✓ Đạt chuẩn (100%)
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+     TỔNG CỘNG TOÀN KHÓA                                                                         138 TC    31 TC    107 TC         138 TC  ✓ ĐỦ ĐIỀU KIỆN TỐT NGHIỆP
+=================================================================================================================================================================
+
+
+[3/6] Measuring concurrent load saturation & timeout rate (c=1,2,4,8,12)...
+
+[+] LỘ TRÌNH HỌC TẬP - Test Case 2 (Hoàn thành 4 Kỳ: 16 môn - 58 TC)
+[+] Số học kỳ cần học: 12 kỳ
+[+] Tổng số tín chỉ tích lũy: 138 TC
+
+--- HỌC KỲ 1 (Tổng: 15 TC) ---
+   [MTH00009  ] Toán rời rạc                             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC00004  ] Nhập môn Công nghệ thông tin             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10012  ] Cơ sở lập trình                          (4 TC) [Nhóm: CSN_BB]
+   [CSC10121  ] Kỹ năng mềm                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 2 (Tổng: 15 TC) ---
+   [BAA00004  ] Pháp luật đại cương                      (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00058  ] Toán học tổ hợp                          (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [PHY00005  ] Vật lý đại cương 1                       (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC10004  ] Cấu trúc dữ liệu và giải thuật           (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 3 (Tổng: 14 TC) ---
+   [MTH00005  ] Vi tích phân 1                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [MTH00008  ] Đại số tuyến tính                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10003  ] Phương pháp lập trình hướng đối tượng    (4 TC) [Nhóm: CSN_BB]
+   [CSC10009  ] Hệ thống máy tính                        (2 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 4 (Tổng: 14 TC) ---
+   [BAA00005  ] Kinh tế đại cương                        (2 TC) [Nhóm: DC_KHXH_TC]
+   [MTH00006  ] Vi tích phân 2                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10008  ] Mạng máy tính                            (4 TC) [Nhóm: CSN_BB]
+   [CSC10014  ] Tư duy tính toán                         (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 5 (Tổng: 19 TC) ---
+   [BAA00101  ] Triết học Mác – Lênin                    (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00007  ] Xác suất thống kê                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10006  ] Cơ sở dữ liệu                            (4 TC) [Nhóm: CSN_BB]
+   [CSC10007  ] Hệ điều hành                             (4 TC) [Nhóm: CSN_BB]
+   [CSC14003  ] Cơ sở trí tuệ nhân tạo                   (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 6 (Tổng: 14 TC) ---
+   [BAA00102  ] Kinh tế chính trị Mác – Lênin            (2 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00057  ] Toán ứng dụng và thống kê cho Công nghệ thông tin (4 TC) [Nhóm: DC_TC_TOAN]
+   [PHY00007  ] Vật lý cho Công nghệ thông tin           (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC13002  ] Nhập môn công nghệ phần mềm              (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 7 (Tổng: 18 TC) ---
+   [BAA00103  ] Chủ nghĩa xã hội khoa học                (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC11004  ] Mạng máy tính nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12002  ] Cơ sở dữ liệu nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12109  ] Hệ thống thông tin doanh nghiệp          (4 TC) [Nhóm: CN_TC]
+   [CSC12003  ] Hệ quản trị cơ sở dữ liệu                (4 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 8 (Tổng: 12 TC) ---
+   [CSC14004  ] Khai thác dữ liệu và ứng dụng            (4 TC) [Nhóm: CN_BB]
+   [CSC14005  ] Nhập môn học máy                         (4 TC) [Nhóm: CN_BB]
+   [CSC14118  ] Nhập môn dữ liệu lớn                     (4 TC) [Nhóm: CN_TC]
+
+--- HỌC KỲ 9 (Tổng: 3 TC) ---
+   [CSC10103  ] Khởi nghiệp                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 10 (Tổng: 12 TC) ---
+   [BAA00104  ] Lịch sử Đảng Cộng sản Việt Nam           (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC10251  ] Khóa luận tốt nghiệp                     (10 TC) [Nhóm: TN_TC]
+
+--- HỌC KỲ 11 (Tổng: 2 TC) ---
+   [BAA00003  ] Tư tưởng Hồ Chí Minh                     (2 TC) [Nhóm: DC_LLCT_BB]
+
+--- HỌC KỲ 12 (Tổng: 0 TC) ---
+   (Không có môn học)
+
+
+=================================================================================================================================================================
+  BẢNG TỔNG HỢP TIẾN ĐỘ TÍCH LŨY TÍN CHỈ THEO TỪNG NHÓM HỌC PHẦN (CTĐT)
+=================================================================================================================================================================
+STT  Mã nhóm          Tên nhóm học phần                                                         Chỉ tiêu   Đã học  Kế hoạch  Tổng tích lũy  Đánh giá
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+01   DC_LLCT_BB       Lý luận chính trị · bắt buộc                                                 14 TC     3 TC     11 TC          14 TC  ✓ Đạt chuẩn (100%)
+02   DC_KHXH_TC       Khoa học xã hội – Kinh tế – Kỹ năng · tự chọn                                 2 TC     2 TC      0 TC           2 TC  ✓ Đạt chuẩn (100%)
+03   DC_TOANTIN_BB    Toán – Tin học – Khoa học tự nhiên – Công nghệ – Môi trường · bắt buộc       28 TC    24 TC      4 TC          28 TC  ✓ Đạt chuẩn (100%)
+04   DC_TC_TOAN       Toán – Tin học – KHTN · tự chọn toán học                                      4 TC     0 TC      4 TC           4 TC  ✓ Đạt chuẩn (100%)
+05   DC_TC_KHTN       Toán – Tin học – KHTN · tự chọn khoa học tự nhiên, môi trường                 8 TC     4 TC      4 TC           8 TC  ✓ Đạt chuẩn (100%)
+06   CSN_BB           Kiến thức cơ sở ngành · bắt buộc                                             38 TC    22 TC     16 TC          38 TC  ✓ Đạt chuẩn (100%)
+07   CN_BB            Chuyên ngành · bắt buộc                                                      16 TC     0 TC     16 TC          16 TC  ✓ Đạt chuẩn (100%)
+08   CN_TC            Chuyên ngành · tự chọn                                                        8 TC     0 TC      8 TC           8 TC  ✓ Đạt chuẩn (100%)
+09   CN_TD            Chuyên ngành tự do · tự chọn                                                 10 TC     3 TC      7 TC          10 TC  ✓ Đạt chuẩn (100%)
+10   TN_TC            Khối kiến thức tốt nghiệp · chọn 1 trong 3 phương án                         10 TC     0 TC     10 TC          10 TC  ✓ Đạt chuẩn (100%)
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+     TỔNG CỘNG TOÀN KHÓA                                                                         138 TC    58 TC     80 TC         138 TC  ✓ ĐỦ ĐIỀU KIỆN TỐT NGHIỆP
+=================================================================================================================================================================
+
+
+
+[+] LỘ TRÌNH HỌC TẬP - Test Case 3 (Sinh viên mới: 0 môn)
+[+] Số học kỳ cần học: 12 kỳ
+[+] Tổng số tín chỉ tích lũy: 138 TC
+
+--- HỌC KỲ 1 (Tổng: 15 TC) ---
+   [MTH00009  ] Toán rời rạc                             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC00004  ] Nhập môn Công nghệ thông tin             (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10012  ] Cơ sở lập trình                          (4 TC) [Nhóm: CSN_BB]
+   [CSC10121  ] Kỹ năng mềm                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 2 (Tổng: 15 TC) ---
+   [BAA00004  ] Pháp luật đại cương                      (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00058  ] Toán học tổ hợp                          (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [PHY00005  ] Vật lý đại cương 1                       (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC10004  ] Cấu trúc dữ liệu và giải thuật           (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 3 (Tổng: 18 TC) ---
+   [MTH00005  ] Vi tích phân 1                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [MTH00008  ] Đại số tuyến tính                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10003  ] Phương pháp lập trình hướng đối tượng    (4 TC) [Nhóm: CSN_BB]
+   [CSC10009  ] Hệ thống máy tính                        (2 TC) [Nhóm: CSN_BB]
+   [CSC10008  ] Mạng máy tính                            (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 4 (Tổng: 10 TC) ---
+   [BAA00005  ] Kinh tế đại cương                        (2 TC) [Nhóm: DC_KHXH_TC]
+   [MTH00006  ] Vi tích phân 2                           (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10014  ] Tư duy tính toán                         (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 5 (Tổng: 19 TC) ---
+   [BAA00101  ] Triết học Mác – Lênin                    (3 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00007  ] Xác suất thống kê                        (4 TC) [Nhóm: DC_TOANTIN_BB]
+   [CSC10006  ] Cơ sở dữ liệu                            (4 TC) [Nhóm: CSN_BB]
+   [CSC10007  ] Hệ điều hành                             (4 TC) [Nhóm: CSN_BB]
+   [CSC14003  ] Cơ sở trí tuệ nhân tạo                   (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 6 (Tổng: 14 TC) ---
+   [BAA00102  ] Kinh tế chính trị Mác – Lênin            (2 TC) [Nhóm: DC_LLCT_BB]
+   [MTH00057  ] Toán ứng dụng và thống kê cho Công nghệ thông tin (4 TC) [Nhóm: DC_TC_TOAN]
+   [PHY00007  ] Vật lý cho Công nghệ thông tin           (4 TC) [Nhóm: DC_TC_KHTN]
+   [CSC13002  ] Nhập môn công nghệ phần mềm              (4 TC) [Nhóm: CSN_BB]
+
+--- HỌC KỲ 7 (Tổng: 18 TC) ---
+   [BAA00103  ] Chủ nghĩa xã hội khoa học                (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC11004  ] Mạng máy tính nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12002  ] Cơ sở dữ liệu nâng cao                   (4 TC) [Nhóm: CN_BB]
+   [CSC12109  ] Hệ thống thông tin doanh nghiệp          (4 TC) [Nhóm: CN_TC]
+   [CSC12003  ] Hệ quản trị cơ sở dữ liệu                (4 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 8 (Tổng: 12 TC) ---
+   [CSC14004  ] Khai thác dữ liệu và ứng dụng            (4 TC) [Nhóm: CN_BB]
+   [CSC14005  ] Nhập môn học máy                         (4 TC) [Nhóm: CN_BB]
+   [CSC14118  ] Nhập môn dữ liệu lớn                     (4 TC) [Nhóm: CN_TC]
+
+--- HỌC KỲ 9 (Tổng: 3 TC) ---
+   [CSC10103  ] Khởi nghiệp                              (3 TC) [Nhóm: CN_TD]
+
+--- HỌC KỲ 10 (Tổng: 12 TC) ---
+   [BAA00104  ] Lịch sử Đảng Cộng sản Việt Nam           (2 TC) [Nhóm: DC_LLCT_BB]
+   [CSC10251  ] Khóa luận tốt nghiệp                     (10 TC) [Nhóm: TN_TC]
+
+--- HỌC KỲ 11 (Tổng: 2 TC) ---
+   [BAA00003  ] Tư tưởng Hồ Chí Minh                     (2 TC) [Nhóm: DC_LLCT_BB]
+
+--- HỌC KỲ 12 (Tổng: 0 TC) ---
+   (Không có môn học)
+
+
+=================================================================================================================================================================
+  BẢNG TỔNG HỢP TIẾN ĐỘ TÍCH LŨY TÍN CHỈ THEO TỪNG NHÓM HỌC PHẦN (CTĐT)
+=================================================================================================================================================================
+STT  Mã nhóm          Tên nhóm học phần                                                         Chỉ tiêu   Đã học  Kế hoạch  Tổng tích lũy  Đánh giá
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+01   DC_LLCT_BB       Lý luận chính trị · bắt buộc                                                 14 TC     0 TC     14 TC          14 TC  ✓ Đạt chuẩn (100%)
+02   DC_KHXH_TC       Khoa học xã hội – Kinh tế – Kỹ năng · tự chọn                                 2 TC     0 TC      2 TC           2 TC  ✓ Đạt chuẩn (100%)
+03   DC_TOANTIN_BB    Toán – Tin học – Khoa học tự nhiên – Công nghệ – Môi trường · bắt buộc       28 TC     0 TC     28 TC          28 TC  ✓ Đạt chuẩn (100%)
+04   DC_TC_TOAN       Toán – Tin học – KHTN · tự chọn toán học                                      4 TC     0 TC      4 TC           4 TC  ✓ Đạt chuẩn (100%)
+05   DC_TC_KHTN       Toán – Tin học – KHTN · tự chọn khoa học tự nhiên, môi trường                 8 TC     0 TC      8 TC           8 TC  ✓ Đạt chuẩn (100%)
+06   CSN_BB           Kiến thức cơ sở ngành · bắt buộc                                             38 TC     0 TC     38 TC          38 TC  ✓ Đạt chuẩn (100%)
+07   CN_BB            Chuyên ngành · bắt buộc                                                      16 TC     0 TC     16 TC          16 TC  ✓ Đạt chuẩn (100%)
+08   CN_TC            Chuyên ngành · tự chọn                                                        8 TC     0 TC      8 TC           8 TC  ✓ Đạt chuẩn (100%)
+09   CN_TD            Chuyên ngành tự do · tự chọn                                                 10 TC     0 TC     10 TC          10 TC  ✓ Đạt chuẩn (100%)
+10   TN_TC            Khối kiến thức tốt nghiệp · chọn 1 trong 3 phương án                         10 TC     0 TC     10 TC          10 TC  ✓ Đạt chuẩn (100%)
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+     TỔNG CỘNG TOÀN KHÓA                                                                         138 TC     0 TC    138 TC         138 TC  ✓ ĐỦ ĐIỀU KIỆN TỐT NGHIỆP
+=================================================================================================================================================================
+
