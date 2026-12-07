@@ -2,6 +2,7 @@
 """Benchmark parameter-change -> solver response timings across multiple test cases via HTTP."""
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import threading
@@ -53,7 +54,7 @@ PARAM_SCENARIOS = [
     ),
 ]
 
-EXTRA_MAJORS = ["ktpm", "khmt", "httt", "attt", "khdl"]
+ALL_MAJORS = ["cntt", "ktpm", "khmt", "httt", "attt", "khdl", "cngt", "mmt_vt", "tgmt"]
 
 
 def _get_json(url: str) -> dict:
@@ -70,6 +71,9 @@ def _post_json(url: str, payload: dict) -> dict:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--majors", default="all", help="comma-separated majors or 'all' (default)")
+    args = parser.parse_args()
     if sys.platform == "win32":
         try:
             sys.stdout.reconfigure(encoding="utf-8")
@@ -86,13 +90,18 @@ def main() -> int:
     thread.start()
     base = f"http://127.0.0.1:{port}"
 
+    majors = ALL_MAJORS if args.majors == "all" else [m.strip() for m in args.majors.split(",") if m.strip()]
+    unknown = [m for m in majors if m not in ALL_MAJORS]
+    if unknown:
+        print(f"Unknown major(s): {unknown}; valid: {ALL_MAJORS}")
+        return 2
+
+    # Full matrix: every major x every test case x every parameter trigger.
     runs: list[tuple[str, int, str, str, dict[str, int]]] = []
-    for case_id, cohort in CASE_CONFIGS:
-        for trigger, params in PARAM_SCENARIOS:
-            runs.append((case_id, cohort, "cntt", trigger, params))
-    for major in EXTRA_MAJORS:
-        for trigger, params in PARAM_SCENARIOS[:2]:
-            runs.append(("2", 2025, major, f"select:major/{trigger}", params))
+    for major in majors:
+        for case_id, cohort in CASE_CONFIGS:
+            for trigger, params in PARAM_SCENARIOS:
+                runs.append((case_id, cohort, major, trigger, params))
 
     total = len(runs)
     last_summary = None
