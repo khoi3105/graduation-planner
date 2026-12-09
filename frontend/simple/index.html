@@ -1,96 +1,137 @@
 <!doctype html>
 <html lang="vi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lộ trình học tập</title>
-<link rel="icon" type="image/jpeg" href="/assets/huy.jpg">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="/settings.css">
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <title>Lộ trình học tập</title>
+    <link href="../assets/huy.jpg" rel="icon" type="image/jpeg">
+    <link href="style.css" rel="stylesheet">
+    <link href="../settings.css" rel="stylesheet">
 </head>
 <body>
 <header class="top">
-  <h1 data-i18n="title"></h1>
-  <button type="button" id="settingsBtn" class="btn" popovertarget="settingsPanel" aria-haspopup="dialog" title="Settings" aria-label="Settings">
-    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.97z"/></svg>
-  </button>
+    <h1 data-i18n="title"></h1>
+    <button aria-haspopup="dialog" aria-label="Settings" class="btn" id="settingsBtn" popovertarget="settingsPanel"
+            title="Settings" type="button">
+        <svg aria-hidden="true" fill="none" height="17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+             stroke-width="2" viewBox="0 0 24 24" width="17">
+            <circle cx="12" cy="12" r="3.2"/>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.97z"/>
+        </svg>
+    </button>
 </header>
-    <div id="settingsPanel" class="settings-panel" popover role="dialog" aria-labelledby="settingsTitle" data-no-translate>
-      <strong id="settingsTitle"><span lang="vi">Cài đặt</span><span lang="en">Settings</span></strong>
-      <label><span><span lang="vi">Ngôn ngữ</span><span lang="en">Language</span></span>
-        <select id="languageSelect" autofocus><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
-      <label><span><span lang="vi">Giao diện</span><span lang="en">Interface</span></span>
-        <select id="themeSelect"><option value="bauhaus">Bauhaus</option><option value="regular">Regular</option><option value="simple">Simple</option></select></label>
-    </div>
+<div aria-labelledby="settingsTitle" class="settings-panel" data-no-translate id="settingsPanel" popover role="dialog">
+    <strong id="settingsTitle"><span lang="vi">Cài đặt</span><span lang="en">Settings</span></strong>
+    <label><span><span lang="vi">Ngôn ngữ</span><span lang="en">Language</span></span>
+        <select autofocus id="languageSelect">
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">English</option>
+        </select></label>
+    <label><span><span lang="vi">Giao diện</span><span lang="en">Interface</span></span>
+        <select id="themeSelect">
+            <option value="bauhaus">Bauhaus</option>
+            <option value="regular">Regular</option>
+            <option value="simple">Simple</option>
+        </select></label>
+</div>
 <main>
-  <form id="form" class="panel">
-    <label><span data-i18n="cohort"></span><select id="cohort"></select></label>
-    <label><span data-i18n="major"></span><select id="major"></select></label>
-    <div class="actions">
-      <button type="button" id="importBtn" class="btn" data-i18n="import"></button>
-      <input type="file" id="importFile" accept=".json,.csv,.txt" hidden>
-      <button type="submit" class="btn primary" data-i18n="build"></button>
-    </div>
-    <details class="more">
-      <summary data-i18n="more"></summary>
-      <label><span data-i18n="student"></span><select id="case"></select></label>
-      <label><span data-i18n="min_cr"></span><input type="number" id="min" min="1" max="30" data-i18n-ph="default"></label>
-      <label><span data-i18n="max_cr"></span><input type="number" id="max" min="1" max="40" data-i18n-ph="default"></label>
-      <label><span data-i18n="terms_n"></span><input type="number" id="terms" min="1" max="30" data-i18n-ph="default"></label>
-    </details>
-  </form>
+    <form class="panel" id="form">
+        <label><span data-i18n="cohort"></span><select id="cohort"></select></label>
+        <label><span data-i18n="major"></span><select id="major"></select></label>
+        <div class="actions">
+            <button class="btn" data-i18n="import" id="importBtn" type="button"></button>
+            <input accept=".json,.csv,.txt" hidden id="importFile" type="file">
+            <button class="btn primary" data-i18n="build" type="submit"></button>
+        </div>
+        <details class="more">
+            <summary data-i18n="more"></summary>
+            <label><span data-i18n="student"></span><select id="case"></select></label>
+            <label><span data-i18n="min_cr"></span><input data-i18n-ph="default" id="min" max="30" min="1"
+                                                          type="number"></label>
+            <label><span data-i18n="max_cr"></span><input data-i18n-ph="default" id="max" max="40" min="1"
+                                                          type="number"></label>
+            <label><span data-i18n="terms_n"></span><input data-i18n-ph="default" id="terms" max="30" min="1"
+                                                           type="number"></label>
+        </details>
+    </form>
 
-  <p id="sampleNote" class="muted" data-i18n="sample_note" hidden></p>
-  <div id="message" hidden></div>
-  <p id="summary"></p>
-  <div class="bar">
-    <div class="tabs" role="tablist">
-      <button type="button" role="tab" data-view="terms" data-i18n="tab_terms"></button>
-      <button type="button" role="tab" data-view="groups" data-i18n="tab_groups"></button>
+    <p class="muted" data-i18n="sample_note" hidden id="sampleNote"></p>
+    <div hidden id="message"></div>
+    <p id="summary"></p>
+    <div class="bar">
+        <div class="tabs" role="tablist">
+            <button data-i18n="tab_terms" data-view="terms" role="tab" type="button"></button>
+            <button data-i18n="tab_groups" data-view="groups" role="tab" type="button"></button>
+        </div>
+        <div class="tools">
+            <button class="btn" data-i18n="save" data-i18n-title="save_tip" id="saveBtn" type="button"></button>
+            <button class="btn" data-i18n="open" data-i18n-title="open_tip" id="openBtn" type="button"></button>
+            <button class="btn" data-i18n="print" data-i18n-title="print_tip" id="printBtn" type="button"></button>
+        </div>
     </div>
-    <div class="tools">
-      <button type="button" id="saveBtn" class="btn" data-i18n="save" data-i18n-title="save_tip"></button>
-      <button type="button" id="openBtn" class="btn" data-i18n="open" data-i18n-title="open_tip"></button>
-      <button type="button" id="printBtn" class="btn" data-i18n="print" data-i18n-title="print_tip"></button>
-    </div>
-  </div>
-  <div id="plan"></div>
-  <details id="removed" hidden><summary></summary><ul></ul></details>
+    <div id="plan"></div>
+    <details hidden id="removed">
+        <summary></summary>
+        <ul></ul>
+    </details>
 </main>
-<div id="toast" role="status" aria-live="polite" hidden></div>
-<div id="loading" role="status" aria-live="polite" hidden>
-  <div class="loading-card"><div class="spinner" aria-hidden="true"></div><strong id="loadingText"></strong><span id="loadingSub"></span></div>
+<div aria-live="polite" hidden id="toast" role="status"></div>
+<div aria-live="polite" hidden id="loading" role="status">
+    <div class="loading-card">
+        <div aria-hidden="true" class="spinner"></div>
+        <strong id="loadingText"></strong><span id="loadingSub"></span></div>
 </div>
 <dialog id="importDialog">
-  <div class="dlg-head"><h2 data-i18n="import"></h2><button type="button" id="importClose" class="icon always" data-i18n-title="close">✕</button></div>
-  <h3 data-i18n="bm_title"></h3>
-  <ol class="steps"><li data-i18n="bm_step1"></li><li><span data-i18n="bm_step2"></span> <a href="https://new-portal3.hcmus.edu.vn" target="_blank" rel="noopener noreferrer">new-portal3.hcmus.edu.vn</a>.</li><li data-i18n="bm_step3"></li></ol>
-  <div class="dlg-actions"><a id="bookmarklet" class="btn primary" draggable="true">HCMUS Import Courses</a><button type="button" id="copyBookmarklet" class="btn" data-i18n="bm_copy"></button></div>
-  <p id="importHint" class="muted" role="status"></p>
-  <h3 data-i18n="file_title"></h3>
-  <p class="muted" data-i18n="file_help"></p>
-  <div class="dlg-actions"><button type="button" id="chooseFile" class="btn" data-i18n="file_choose"></button><button type="button" id="clearImport" class="btn" data-i18n="import_clear" hidden></button></div>
-</dialog>
-<dialog id="portalDialog" aria-labelledby="portalTitle">
-  <form id="portalForm">
-    <div class="dlg-head"><h2 id="portalTitle" data-i18n="portal_confirm_title"></h2><button type="button" id="portalClose" class="icon always" data-i18n-title="close">✕</button></div>
-    <div class="dlg-filters">
-      <label><span data-i18n="cohort"></span><select id="portalCohort" autofocus></select></label>
-      <label><span data-i18n="major"></span><select id="portalMajor"></select></label>
+    <div class="dlg-head"><h2 data-i18n="import"></h2>
+        <button class="icon always" data-i18n-title="close" id="importClose" type="button">✕</button>
     </div>
-    <p id="portalStatus" role="status" aria-live="polite"></p>
-    <button type="submit" id="portalConfirm" class="btn primary" data-i18n="portal_confirm"></button>
-  </form>
+    <h3 data-i18n="bm_title"></h3>
+    <ol class="steps">
+        <li data-i18n="bm_step1"></li>
+        <li><span data-i18n="bm_step2"></span> <a href="https://new-portal3.hcmus.edu.vn" rel="noopener noreferrer"
+                                                  target="_blank">new-portal3.hcmus.edu.vn</a>.
+        </li>
+        <li data-i18n="bm_step3"></li>
+    </ol>
+    <div class="dlg-actions"><a class="btn primary" draggable="true" id="bookmarklet">HCMUS Import Courses</a>
+        <button class="btn" data-i18n="bm_copy" id="copyBookmarklet" type="button"></button>
+    </div>
+    <p class="muted" id="importHint" role="status"></p>
+    <h3 data-i18n="file_title"></h3>
+    <p class="muted" data-i18n="file_help"></p>
+    <div class="dlg-actions">
+        <button class="btn" data-i18n="file_choose" id="chooseFile" type="button"></button>
+        <button class="btn" data-i18n="import_clear" hidden id="clearImport" type="button"></button>
+    </div>
+</dialog>
+<dialog aria-labelledby="portalTitle" id="portalDialog">
+    <form id="portalForm">
+        <div class="dlg-head"><h2 data-i18n="portal_confirm_title" id="portalTitle"></h2>
+            <button class="icon always" data-i18n-title="close" id="portalClose" type="button">✕</button>
+        </div>
+        <div class="dlg-filters">
+            <label><span data-i18n="cohort"></span><select autofocus id="portalCohort"></select></label>
+            <label><span data-i18n="major"></span><select id="portalMajor"></select></label>
+        </div>
+        <p aria-live="polite" id="portalStatus" role="status"></p>
+        <button class="btn primary" data-i18n="portal_confirm" id="portalConfirm" type="submit"></button>
+    </form>
 </dialog>
 <dialog id="addDialog">
-  <div class="dlg-head"><h2 id="addTitle"></h2><button type="button" id="addClose" class="icon always" data-i18n-title="close">✕</button></div>
-  <div class="dlg-filters">
-    <input type="search" id="addSearch" data-i18n-ph="search">
-    <select id="addGroup" aria-label="Lọc theo nhóm"></select>
-  </div>
-  <p id="addCount" class="muted"></p>
-  <div class="dlg-list"><table><tbody id="addList"></tbody></table></div>
+    <div class="dlg-head"><h2 id="addTitle"></h2>
+        <button class="icon always" data-i18n-title="close" id="addClose" type="button">✕</button>
+    </div>
+    <div class="dlg-filters">
+        <input aria-label="Tìm kiếm" data-i18n-aria="search" data-i18n-ph="search" id="addSearch" type="search">
+        <select aria-label="Lọc theo nhóm" id="addGroup"></select>
+    </div>
+    <p class="muted" id="addCount"></p>
+    <div class="dlg-list">
+        <table>
+            <tbody id="addList"></tbody>
+        </table>
+    </div>
 </dialog>
-<script type="module" src="app.js"></script>
+<script src="app.js" type="module"></script>
 </body>
 </html>
