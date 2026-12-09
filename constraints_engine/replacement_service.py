@@ -7,13 +7,12 @@ Luồng: validate request -> baseline metrics -> mô hình sạch (strict, khôn
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from ortools.sat.python import cp_model
 
-from mvp.schema import Course, Group, SolverConfig
-
+from curriculum.schema import Course, Group, SolverConfig
 from .preprocessor import prepare_academic_data
 from .replacement_models import (
     CandidateList,
@@ -194,9 +193,9 @@ def run_stages(model, x, bundle, policy, started, preferred, baseline_map,
     make_solver = solver_factory or cp_model.CpSolver
     c2i = bundle["course_to_id"]
     legacy = _legacy_expr(model)
-    stages_spec: List[Tuple[str, Any, bool]] = []  # (tên, biểu thức, maximize?)
+    stages_spec: List[Tuple[str, Any, bool]]  # (tên, biểu thức, maximize?)
     if preferred:
-        pref = sum(int(w) * 1 * _y(model, c2i[c], x, bundle) for c, w in preferred.items())
+        pref = sum(int(w) * 1 * _y(c2i[c], x, bundle) for c, w in preferred.items())
         disrupt = _disruption_expr(x, bundle, baseline_map)
         stages_spec = [("preference", pref, True), ("disruption", disrupt, False), ("legacy", legacy, False)]
     else:
@@ -255,7 +254,7 @@ def run_stages(model, x, bundle, policy, started, preferred, baseline_map,
                      pref_opt if preferred else False, bool(preferred) and all_optimal and len(results) == len(stages_spec))
 
 
-def _y(model, i, x, bundle):
+def _y(i, x, bundle):
     return sum(x[i, t] for t in range(bundle["Ns"]))
 
 

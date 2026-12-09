@@ -3,7 +3,7 @@
 from constraints_engine.conflict_analyzer import ConflictAnalysisLayer
 from constraints_engine.flags import ConstraintBit
 from constraints_engine.solver import RootCauseType, solve_academic_plan
-from mvp.schema import Course, Group, SolverConfig
+from curriculum.schema import Course, Group, SolverConfig
 
 
 def _mid_program_fixture(

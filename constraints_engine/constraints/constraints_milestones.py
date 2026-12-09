@@ -6,8 +6,8 @@ RÀNG BUỘC 7 (BIT 6): MỐC TÍN CHỈ TÍCH LŨY TỐI THIỂU (CREDIT MILEST
   earned_before_t >= min_accumulated_credits (Chỉ kích hoạt nếu x_{v, t} == 1)
 """
 
-from typing import Dict, List, Tuple, Optional, Any
-import numpy as np
+from typing import Dict, Tuple
+
 from ortools.sat.python import cp_model
 
 
@@ -22,7 +22,6 @@ def add_milestone_credit_constraints(
     Ràng buộc mốc tín chỉ tích lũy trước khi học một môn cụ thể.
     Hỗ trợ chữ ký chuẩn: (model, x, y, data) hoặc (model, x, y, W, P, milestones, Nc, Ns).
     """
-    completed_term_map = {}
     if len(args) >= 1 and isinstance(args[0], dict):
         data = args[0]
         W = data["W"]

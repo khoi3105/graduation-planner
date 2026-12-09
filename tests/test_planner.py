@@ -5,7 +5,7 @@ import pytest
 
 from planner.explain import ExplainContext, explain_course
 from planner.graph import CourseGraph
-from planner.request import BadRequest, PlanRequest, parse_pins, resolve_horizon
+from planner.request import BadRequest, PlanRequest, resolve_horizon
 from planner.sources import cohort_year, expand_offered_terms
 
 

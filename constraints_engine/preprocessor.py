@@ -9,26 +9,25 @@ Hiện thực hóa toàn diện cấu trúc toán học theo MATHEMATICAL_FORMUL
     H = (V, E_{prereq}, W, O, K, P, d)
 """
 
-import os
-import sys
 import json
+import sys
 from pathlib import Path
-from collections import defaultdict, deque
 from typing import List, Dict, Tuple, Optional, Any, Union
-import numpy as np
-import networkx as nx
 
-# Path MVP
+import networkx as nx
+import numpy as np
+
+# Gốc dự án (để import gói `curriculum`) và thư mục dữ liệu CTĐT
 _engine_dir = Path(__file__).resolve().parent
 _group_root = _engine_dir.parent
-_mvp_dir = _group_root / "mvp"
+_data_dir = _group_root / "Data" / "curriculum"
 
-if str(_mvp_dir) not in sys.path:
-    sys.path.insert(0, str(_mvp_dir))
+if str(_group_root) not in sys.path:
+    sys.path.insert(0, str(_group_root))
 
 try:
-    from schema import Group, Course, SolverConfig, ScheduledCourse, TermSchedule, SolverOutput, EquivalentGroup
-    from convert_data import load_curriculum_and_offerings
+    from curriculum.schema import Group, Course, SolverConfig, EquivalentGroup
+    from curriculum.convert_data import load_curriculum_and_offerings
 except ImportError:
     Group = Any
     Course = Any
@@ -47,15 +46,15 @@ def load_raw_mvp_data(
     default_terms_offered: Optional[List[Tuple[int, int]]] = None,
 ) -> Tuple[List[Any], List[Any]]:
     """
-    Nạp dữ liệu thô từ mvp/ctdt_test_cn_cntt.json, mvp/ke_hoach_mo_hp.json, mvp/dependencies.json
+    Nạp dữ liệu thô từ Data/curriculum/ctdt_test_cn_cntt.json, Data/curriculum/ke_hoach_mo_hp.json, Data/curriculum/dependencies.json
     và chuyển đổi thành List[Group] và List[Course] theo đúng schema.py.
     """
     if ctdt_path is None:
-        ctdt_path = _mvp_dir / "ctdt_test_cn_cntt.json"
+        ctdt_path = _data_dir / "ctdt_test_cn_cntt.json"
     if mo_hp_path is None:
-        mo_hp_path = _mvp_dir / "ke_hoach_mo_hp.json"
+        mo_hp_path = _data_dir / "ke_hoach_mo_hp.json"
     if dependencies_path is None:
-        deps_file = _mvp_dir / "dependencies.json"
+        deps_file = _data_dir / "dependencies.json"
         dependencies_path = deps_file if deps_file.exists() else None
 
     # Mặc định không mở nếu môn không có trong kế hoạch mở
@@ -63,7 +62,7 @@ def load_raw_mvp_data(
         default_terms_offered = []
 
     if load_curriculum_and_offerings is None:
-        raise ImportError("Không tìm thấy load_curriculum_and_offerings trong mvp/convert_data.py")
+        raise ImportError("Không tìm thấy load_curriculum_and_offerings trong curriculum/convert_data.py")
 
     groups, courses = load_curriculum_and_offerings(
         ctdt_path=ctdt_path,
@@ -705,7 +704,7 @@ def extract_mutually_exclusive_groups(
 # =============================================================================
 def load_equivalent_courses(json_path: Optional[Union[str, Path]] = None) -> List[Any]:
     """
-    Nạp danh sách nhóm học phần tương đương từ file JSON (mặc định: mvp/equivalent_courses.json).
+    Nạp danh sách nhóm học phần tương đương từ file JSON (mặc định: Data/curriculum/equivalent_courses.json).
 
     Mỗi phần tử JSON có dạng:
       {"equivalent_id", "name", "target_group", "credits", "courses": [...], "description"}
@@ -713,7 +712,7 @@ def load_equivalent_courses(json_path: Optional[Union[str, Path]] = None) -> Lis
     Returns:
         List[EquivalentGroup] theo đúng thứ tự trong file.
     """
-    path = Path(json_path) if json_path else (_mvp_dir / "equivalent_courses.json")
+    path = Path(json_path) if json_path else (_data_dir / "equivalent_courses.json")
     if not path.exists():
         raise FileNotFoundError(f"Không tìm thấy file học phần tương đương: {path}")
 
@@ -919,7 +918,7 @@ def prepare_academic_data(
             c_name = f"Học phần {mcid}"
             c_credits = 3
             try:
-                mo_hp_file = _mvp_dir / "ke_hoach_mo_hp.json"
+                mo_hp_file = _data_dir / "ke_hoach_mo_hp.json"
                 if mo_hp_file.exists():
                     import json as _json
                     with open(mo_hp_file, "r", encoding="utf-8") as _f:

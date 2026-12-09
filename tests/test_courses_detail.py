@@ -1,4 +1,4 @@
-"""Validation tests for all curriculum JSON files in ``mvp/cn``."""
+"""Validation tests for all curriculum JSON files in ``Data/curriculum/cn``."""
 
 import json
 import re
@@ -9,12 +9,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-MVP_DIR = ROOT / "mvp"
-CURRICULUM_DIR = ROOT / "mvp" / "cn"
-MVP_CURRICULUM = ROOT / "mvp" / "ctdt_test_cn_cntt.json"  # the file the solver loads
+CURRICULUM_DATA_DIR = ROOT / "Data" / "curriculum"
+CURRICULUM_DIR = ROOT / "Data" / "curriculum" / "cn"
+MVP_CURRICULUM = ROOT / "Data" / "curriculum" / "ctdt_test_cn_cntt.json"  # the file the solver loads
 CN_FILES = sorted(CURRICULUM_DIR.glob("*.json"))
 CURRICULUM_FILES = sorted({*CN_FILES, MVP_CURRICULUM})
-MVP_JSON_FILES = sorted(MVP_DIR.rglob("*.json"))
+MVP_JSON_FILES = sorted(CURRICULUM_DATA_DIR.rglob("*.json"))
 
 ROOT_KEYS = {"nhom_hoc_phan"}
 GROUP_KEYS = {
@@ -108,7 +108,7 @@ def _find_inconsistent_details(rows, id_key, detail_keys):
 
 
 def test_expand_offered_terms_repeats_each_slot_across_years():
-    from web_app import expand_offered_terms
+    from planner.sources import expand_offered_terms
 
     assert expand_offered_terms([3], 12) == [3, 6, 9, 12]
     assert expand_offered_terms([1, 3], 12) == [1, 3, 4, 6, 7, 9, 10, 12]
@@ -117,11 +117,11 @@ def test_expand_offered_terms_repeats_each_slot_across_years():
 
 
 def test_academic_horizon_supports_any_number_of_years():
-    from web_app import resolve_academic_horizon
+    from planner.request import PlanRequest, resolve_horizon
 
-    assert resolve_academic_horizon(years=3)["terms"] == 9
-    assert resolve_academic_horizon(years=5)["terms"] == 15
-    assert resolve_academic_horizon(program="dai_tra", years=3)["terms"] == 6
+    assert resolve_horizon(PlanRequest(years=3)).terms == 9
+    assert resolve_horizon(PlanRequest(years=5)).terms == 15
+    assert resolve_horizon(PlanRequest(program="dai_tra", years=3)).terms == 6
 
 
 class TestAllMvpFiles:
@@ -150,7 +150,7 @@ class TestAllMvpFiles:
         )
 
     def test_mvp_contains_json_files(self):
-        assert MVP_JSON_FILES, f"No JSON files found in {MVP_DIR}"
+        assert MVP_JSON_FILES, f"No JSON files found in {CURRICULUM_DATA_DIR}"
 
 
 class TestFile:
@@ -215,7 +215,7 @@ class TestSchema:
 class TestDependencies:
     @pytest.fixture
     def dependencies(self):
-        return json.loads((MVP_DIR / "dependencies.json").read_text(encoding="utf-8"))
+        return json.loads((CURRICULUM_DATA_DIR / "dependencies.json").read_text(encoding="utf-8"))
 
     def test_schema_and_unique_edges(self, dependencies):
         expected = {"source", "target", "note"}
@@ -241,7 +241,7 @@ class TestDependencies:
             ):
                 bad.append(edge)
         if bad:
-            _fail(MVP_DIR / "dependencies.json", "invalid dependency values", bad)
+            _fail(CURRICULUM_DATA_DIR / "dependencies.json", "invalid dependency values", bad)
 
     def test_prerequisite_graph_is_acyclic(self, dependencies):
         graph = {}
@@ -272,7 +272,7 @@ class TestEquivalentCourses:
     @pytest.fixture
     def equivalent_courses(self):
         return json.loads(
-            (MVP_DIR / "equivalent_courses.json").read_text(encoding="utf-8")
+            (CURRICULUM_DATA_DIR / "equivalent_courses.json").read_text(encoding="utf-8")
         )
 
     def test_schema_and_unique_ids(self, equivalent_courses):
@@ -318,14 +318,14 @@ class TestEquivalentCourses:
             ):
                 bad.append(group)
         if bad:
-            _fail(MVP_DIR / "equivalent_courses.json", "invalid equivalent-course values", bad)
+            _fail(CURRICULUM_DATA_DIR / "equivalent_courses.json", "invalid equivalent-course values", bad)
 
 
 class TestOfferings:
     @pytest.fixture
     def offerings(self):
         return json.loads(
-            (MVP_DIR / "ke_hoach_mo_hp.json").read_text(encoding="utf-8")
+            (CURRICULUM_DATA_DIR / "ke_hoach_mo_hp.json").read_text(encoding="utf-8")
         )
 
     def test_schema_and_unique_schedule_rows(self, offerings):
@@ -376,7 +376,7 @@ class TestOfferings:
             ):
                 bad.append(row)
         if bad:
-            _fail(MVP_DIR / "ke_hoach_mo_hp.json", "invalid offering values", bad)
+            _fail(CURRICULUM_DATA_DIR / "ke_hoach_mo_hp.json", "invalid offering values", bad)
 
     def test_course_details_are_consistent(self, offerings):
         bad = _find_inconsistent_details(
@@ -385,7 +385,7 @@ class TestOfferings:
             ("course_name", "credits"),
         )
         if bad:
-            _fail(MVP_DIR / "ke_hoach_mo_hp.json", "inconsistent offering details", bad)
+            _fail(CURRICULUM_DATA_DIR / "ke_hoach_mo_hp.json", "inconsistent offering details", bad)
 
 
 class TestGroups:

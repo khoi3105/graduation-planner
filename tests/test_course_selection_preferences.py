@@ -7,14 +7,14 @@ Unit tests for course selection preferences:
 """
 
 from pathlib import Path
-import pytest
 
 from constraints_engine.preprocessor import load_raw_mvp_data
 from constraints_engine.solver import solve_academic_plan
-from mvp.schema import SolverConfig
-from web_app import parse_excluded_courses, parse_course_list, solve_academic_plan_for_frontend
+from curriculum.schema import SolverConfig
+from planner.request import PlanRequest, parse_excluded_courses
+from planner.service import solve_plan
 
-CTDT_KTPM = Path(__file__).resolve().parents[1] / "mvp" / "cn" / "ctdt_cn_ktpm.json"
+CTDT_KTPM = Path(__file__).resolve().parents[1] / "Data" / "curriculum" / "cn" / "ctdt_cn_ktpm.json"
 
 COMPLETED_CASE2 = {
     "CSC00004": 1, "CSC10012": 1, "MTH00009": 1, "CSC10121": 1,
@@ -131,14 +131,14 @@ def test_pin_takes_precedence_over_term_exclude():
     assert placed_terms == [7]
 
 
-def test_web_app_term_exclude_integration():
-    """Verify solve_academic_plan_for_frontend handles term_excluded_courses."""
-    res = solve_academic_plan_for_frontend(
+def test_plan_request_term_exclude_integration():
+    """Verify solve_plan handles term-excluded courses."""
+    res = solve_plan(PlanRequest(
         case="2",
         major="ktpm",
-        term_excluded_courses={"CSC13102": [7]},
-        included_courses=["CSC13102"],
-    )
+        term_excluded=(("CSC13102", 7),),
+        included=("CSC13102",),
+    ))
     assert res["status"] == "OPTIMAL"
     placed_term = None
     for term_data in res["timeline"]:

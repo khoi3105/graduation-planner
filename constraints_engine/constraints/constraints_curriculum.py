@@ -14,8 +14,8 @@ Theo Mục 6 trong MATHEMATICAL_FORMULATION.md và đề xuất cải tiến:
     được quy đổi sang nhóm đích g' và khấu trừ ở nhóm gốc để không tính trùng.
 """
 
-from typing import Dict, Optional, Any, List
-import numpy as np
+from typing import Dict
+
 from ortools.sat.python import cp_model
 
 
@@ -84,7 +84,6 @@ def add_curriculum_group_constraints(
     # Phân bổ độc quyền cho các môn thuộc nhiều nhóm tự chọn (ví dụ CN_BB, CN_TC, CN_TD)
     # đảm bảo mỗi môn chỉ được tính duy nhất vào 1 nhóm và ưu tiên BB -> TC -> TD
     group_to_id = data.get("group_to_id", {}) if data is not None and isinstance(data, dict) else {}
-    g_bb = group_to_id.get("CN_BB")
     g_tc = group_to_id.get("CN_TC")
     g_td = group_to_id.get("CN_TD")
 

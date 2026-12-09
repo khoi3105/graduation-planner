@@ -5,7 +5,7 @@ Script: test_all_cn.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 
 Mục đích:
-  Chạy kiểm thử tự động toàn bộ các file CTĐT JSON trong thư mục mvp/cn/
+  Chạy kiểm thử tự động toàn bộ các file CTĐT JSON trong thư mục Data/curriculum/cn/
   bằng cách thực thi script chính run_planner.py cho Test Case 2 và Test Case 3.
 
 Cách sử dụng:
@@ -20,19 +20,17 @@ Cách sử dụng:
 from __future__ import annotations
 
 import argparse
-import json
-import os
 import re
 import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
-# Thiết lập đường dẫn thư mục gốc và mvp/cn
+# Thiết lập đường dẫn thư mục gốc và Data/curriculum/cn
 ROOT_DIR = Path(__file__).resolve().parent
-MVP_DIR = ROOT_DIR / "mvp"
-CN_DIR = MVP_DIR / "cn"
+DATA_DIR = ROOT_DIR / "Data" / "curriculum"
+CN_DIR = DATA_DIR / "cn"
 PLANNER_SCRIPT = ROOT_DIR / "run_planner.py"
 
 # Đặt mã hóa UTF-8 cho Windows Terminal
@@ -44,7 +42,7 @@ if sys.platform == "win32":
 
 
 def get_all_cn_json_files() -> List[Path]:
-    """Lấy danh sách tất cả file JSON trong thư mục mvp/cn/."""
+    """Lấy danh sách tất cả file JSON trong thư mục Data/curriculum/cn/."""
     if not CN_DIR.exists():
         raise FileNotFoundError(f"Thư mục không tồn tại: {CN_DIR}")
 
@@ -90,7 +88,7 @@ def run_single_test(
     total_credits = None
     terms_count = None
 
-    status_match = re.search(r"\[\+\] Trạng thái Solver\s*:\s*([A-Za-z_]+)", output)
+    status_match = re.search(r"\[\+] Trạng thái Solver\s*:\s*([A-Za-z_]+)", output)
     if status_match:
         solver_status = status_match.group(1).strip()
 

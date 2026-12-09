@@ -181,13 +181,13 @@ def main():
 
     try:
         with open(
-            base_dir / "mvp" / "ctdt_test_cn_cntt.json",
+            base_dir / "Data" / "curriculum" / "ctdt_test_cn_cntt.json",
             encoding="utf-8",
         ) as file:
             curriculum = json.load(file)
 
         with open(
-            base_dir / "mvp" / "dependencies.json",
+            base_dir / "Data" / "curriculum" / "dependencies.json",
             encoding="utf-8",
         ) as file:
             dependencies = json.load(file)

@@ -5,24 +5,18 @@ Chuyển đổi dữ liệu CTĐT (ctdt_test_cn_cntt.json) và kế hoạch mở
 thành các list object theo schema trong schema.py (Group, Course).
 """
 
-import os
 import sys
 import json
 from pathlib import Path
 from collections import defaultdict
 from typing import List, Dict, Tuple, Optional
 
-# Đảm bảo import được schema.py trong cùng thư mục
-current_dir = Path(__file__).resolve().parent
-if str(current_dir) not in sys.path:
-    sys.path.insert(0, str(current_dir))
-
-from schema import Group, Course
-
+# Gốc dự án phải nằm trong sys.path để import gói `curriculum` và `prechecks`
 project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
+from curriculum.schema import Group, Course
 from prechecks import validate_input
 
 def load_curriculum_and_offerings(
@@ -163,7 +157,6 @@ def load_curriculum_and_offerings(
                     key=lambda p: (p[0], p[1]),
                 )
                 offering_type_code = rows[0].get("course_type", "BB")
-                offering_type_desc = rows[0].get("course_type_desc", "Bắt buộc")
             elif grp.id == "TN_TC":
                 # Khối tốt nghiệp (hard-code, không có trong ke_hoach_mo_hp.json): coi như mở ở mọi kỳ,
                 # việc "đủ 110 TC mới được đăng ký" do ràng buộc mốc tín chỉ (Bit 6) đảm nhiệm.
@@ -172,11 +165,9 @@ def load_curriculum_and_offerings(
                 _oldest = min(int(r["cohort"]) for r in _all) if _all else 0
                 terms_offered = sorted({(int(r["term"]), _oldest) for r in _all}) if _all else []
                 offering_type_code = "TC"
-                offering_type_desc = "Tự chọn"
             else:
                 terms_offered = list(default_offerings)
                 offering_type_code = "BB" if "_BB" in grp.id else "TC"
-                offering_type_desc = "Bắt buộc" if "_BB" in grp.id else "Tự chọn"
 
             # Xác định type_code ('Bắt buộc' / 'Tự chọn' hoặc 'BB' / 'TC')
             is_bb = ("_BB" in grp.id) if type_code_source in ("smart", "ctdt") else (offering_type_code == "BB")
@@ -217,7 +208,7 @@ if __name__ == "__main__":
         except Exception:
             pass
 
-    base_dir = Path(__file__).resolve().parent
+    base_dir = Path(__file__).resolve().parent.parent / "Data" / "curriculum"
     ctdt_path = base_dir / "ctdt_test_cn_cntt.json"
     mo_hp_path = base_dir / "ke_hoach_mo_hp.json"
     deps_path = base_dir / "dependencies.json"

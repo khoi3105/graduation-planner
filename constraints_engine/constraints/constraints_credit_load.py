@@ -10,8 +10,8 @@ Theo Mục 5 trong MATHEMATICAL_FORMULATION.md và đề xuất cải tiến:
   - Sử dụng helper constraints_senior_exemption để cấp phát biến lười (Lazy Variable Creation).
 """
 
-from typing import Dict, Tuple, Any, Optional
-import numpy as np
+from typing import Dict, Tuple
+
 from ortools.sat.python import cp_model
 
 from .constraints_senior_exemption import get_senior_exemption_variables
@@ -48,7 +48,6 @@ def add_credit_load_constraints(
         C_max = data.get("C_max", getattr(cfg, "max_credits_per_term", 20))
         term_credit_limits = data.get("term_credit_limits")
         allow_zero_load_after_grad = data.get("allow_zero_load_after_grad", True)
-        senior_threshold = data.get("senior_credit_threshold", 100)
         senior_min_credits = data.get("senior_min_credits", 1)
         soft_min_load = data.get("soft_min_load", False) or data.get("soft_credit_load", False)
         underload_penalty = data.get("soft_underload_penalty", 500)
@@ -62,7 +61,6 @@ def add_credit_load_constraints(
         C_max = args[4] if len(args) > 4 else kwargs.get("C_max", 20)
         term_credit_limits = args[5] if len(args) > 5 else kwargs.get("term_credit_limits")
         allow_zero_load_after_grad = args[6] if len(args) > 6 else kwargs.get("allow_zero_load_after_grad", True)
-        senior_threshold = kwargs.get("senior_credit_threshold", 100)
         senior_min_credits = kwargs.get("senior_min_credits", 1)
         soft_min_load = kwargs.get("soft_min_load", False) or kwargs.get("soft_credit_load", False)
         underload_penalty = kwargs.get("soft_underload_penalty", 500)

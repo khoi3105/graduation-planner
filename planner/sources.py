@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import atexit
+import functools
 import hashlib
 import json
 import os
@@ -12,40 +13,27 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MVP_DIR = ROOT / "mvp"
-OFFERINGS_FILE = MVP_DIR / "ke_hoach_mo_hp.json"
-DEPENDENCIES_FILE = MVP_DIR / "dependencies.json"
-DEFAULT_CURRICULUM = MVP_DIR / "ctdt_test_cn_cntt.json"
-
-MAJOR_MAP = {
-    "cntt": "ctdt_test_cn_cntt.json",
-    "ktpm": "cn/ctdt_cn_ktpm.json",
-    "khmt": "cn/ctdt_cn_khmt.json",
-    "attt": "cn/ctdt_cn_attt.json",
-    "httt": "cn/ctdt_cn_httt.json",
-    "khdl": "cn/ctdt_cn_khdl.json",
-    "cngt": "cn/ctdt_cn_cngt.json",
-    "mmt": "cn/ctdt_cn_mmt_vt.json",
-    "mmt_vt": "cn/ctdt_cn_mmt_vt.json",
-    "tgmt": "cn/ctdt_cn_tgmt.json",
-}
+CURRICULUM_DIR = ROOT / "Data" / "curriculum"
+OFFERINGS_FILE = CURRICULUM_DIR / "ke_hoach_mo_hp.json"
+DEPENDENCIES_FILE = CURRICULUM_DIR / "dependencies.json"
+DEFAULT_CURRICULUM = CURRICULUM_DIR / "ctdt_test_cn_cntt.json"
+DEFAULT_MAJOR = "cntt"  # its curriculum is DEFAULT_CURRICULUM; every other major is Data/curriculum/cn/ctdt_cn_<major>.json
+_MAJOR_FILE_ALIASES = {"mmt": "mmt_vt"}
 
 
 def resolve_curriculum_path(major: str | None = None, ctdt: str | None = None) -> tuple[Path, str]:
     """Resolve the curriculum JSON from an explicit path/name or a major alias."""
     if ctdt:
-        for candidate in (Path(ctdt), MVP_DIR / ctdt, MVP_DIR / "cn" / ctdt):
+        for candidate in (Path(ctdt), CURRICULUM_DIR / ctdt, CURRICULUM_DIR / "cn" / ctdt):
             if candidate.is_file():
                 return candidate, candidate.stem
     if major:
         key = str(major).lower().strip()
-        for candidate in (
-            MVP_DIR / MAJOR_MAP[key] if key in MAJOR_MAP else None,
-            MVP_DIR / "cn" / f"ctdt_cn_{key}.json",
-        ):
-            if candidate is not None and candidate.is_file():
-                return candidate, key
-    return DEFAULT_CURRICULUM, "cntt"
+        file_key = _MAJOR_FILE_ALIASES.get(key, key)
+        candidate = DEFAULT_CURRICULUM if key == DEFAULT_MAJOR else CURRICULUM_DIR / "cn" / f"ctdt_cn_{file_key}.json"
+        if candidate.is_file():
+            return candidate, key
+    return DEFAULT_CURRICULUM, DEFAULT_MAJOR
 
 
 def file_stamp(*paths: Path) -> tuple:
@@ -76,16 +64,14 @@ def cohort_year(cohort) -> int | None:
 
 _lock = threading.Lock()
 _cache: dict[tuple, Path] = {}
-_tmp_dir: Path | None = None
 
 
+@functools.cache
 def _scratch_dir() -> Path:
     """Private per-process directory, so concurrent servers never overwrite each other's files."""
-    global _tmp_dir
-    if _tmp_dir is None:
-        _tmp_dir = Path(tempfile.mkdtemp(prefix="planner-"))
-        atexit.register(shutil.rmtree, _tmp_dir, ignore_errors=True)
-    return _tmp_dir
+    path = Path(tempfile.mkdtemp(prefix="planner-"))
+    atexit.register(shutil.rmtree, path, ignore_errors=True)
+    return path
 
 
 def cohort_offerings_path(src: Path, cohort) -> Path:

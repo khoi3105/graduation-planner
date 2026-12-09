@@ -17,8 +17,7 @@ from constraints_engine.preprocessor import (
     prepare_academic_data,
 )
 from constraints_engine.solver import DiagnosticReport, RootCauseType, SolverOutput
-from mvp.schema import Course, EquivalentGroup, Group, SolverConfig
-
+from curriculum.schema import Course, EquivalentGroup, Group, SolverConfig
 from tests.constraint_engine.support import solve_sample
 
 SOLVED = {"OPTIMAL", "FEASIBLE"}

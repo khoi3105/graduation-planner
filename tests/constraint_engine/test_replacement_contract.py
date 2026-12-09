@@ -137,8 +137,7 @@ def test_unsupported_policy_never_silently_disabled(policy_kw, code):
     snap = make_snapshot(policy=Policy(**policy_kw))
     r = validate_request(snap, request_for(snap))
     assert not r.ok and code in r.reason_codes
-    if code != "MASK_MISSING_REQUIRED_RULES" or True:
-        assert r.status in (PlanStatus.UNSUPPORTED_POLICY, PlanStatus.INVALID_REQUEST)
+    assert r.status in (PlanStatus.UNSUPPORTED_POLICY, PlanStatus.INVALID_REQUEST)
 
 
 def test_history_must_precede_current_term():

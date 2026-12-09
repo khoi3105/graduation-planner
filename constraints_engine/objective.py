@@ -10,6 +10,7 @@ Hiện thực hóa toàn diện Mục "HÀM MỤC TIÊU ĐA TẦNG & GIẢI HÒA
 """
 
 from typing import Dict, Tuple, Optional, Any
+
 import numpy as np
 from ortools.sat.python import cp_model
 
@@ -85,24 +86,30 @@ def build_hierarchical_objective(
         exempt_senior = bool(is_senior) and int(C_ideal) >= int(c_max) and int(M1) >= int(M2)
         # Cận trên đúng: |load - C_ideal| <= max(C_ideal, tổng tín chỉ) (H10: bỏ trần cứng 50)
         dev_ub = max(int(C_ideal), int(sum(int(w) for w in W)))
+
+        def term_load(t):
+            # Biểu thức tải tín chỉ mới cho MỖI ràng buộc: phép toán số học trên một LinearExpr dùng chung
+            # có thể sửa trực tiếp toán hạng (quan sát được khi module được biên dịch Cython), làm sai các
+            # ràng buộc phía sau (vd. C_ideal bị cộng đôi thành 12).
+            return sum(int(W[i]) * x[i, t] for i in range(Nc))
+
         for t in range(Ns):
             dev_t = model.NewIntVar(0, dev_ub, f"dev_term_{t}")
-            sem_load = sum(int(W[i]) * x[i, t] for i in range(Nc))
 
             if is_active and t in is_active:
                 if is_senior and exempt_senior and t in is_senior:
                     # Kỳ active chưa đủ 100 TC: phạt độ lệch so với C_ideal (đẩy tải lên sát trần)
-                    model.Add(dev_t >= sem_load - int(C_ideal)).OnlyEnforceIf([is_active[t], is_senior[t].Not()])
-                    model.Add(dev_t >= int(C_ideal) - sem_load).OnlyEnforceIf([is_active[t], is_senior[t].Not()])
+                    model.Add(dev_t >= term_load(t) - int(C_ideal)).OnlyEnforceIf([is_active[t], is_senior[t].Not()])
+                    model.Add(dev_t >= int(C_ideal) - term_load(t)).OnlyEnforceIf([is_active[t], is_senior[t].Not()])
                     # Kỳ đã tích lũy >= 100 TC (senior): không phạt tải nhẹ (cho phép học < 6 TC)
                     model.Add(dev_t == 0).OnlyEnforceIf(is_senior[t])
                 else:
-                    model.Add(dev_t >= sem_load - int(C_ideal)).OnlyEnforceIf(is_active[t])
-                    model.Add(dev_t >= int(C_ideal) - sem_load).OnlyEnforceIf(is_active[t])
+                    model.Add(dev_t >= term_load(t) - int(C_ideal)).OnlyEnforceIf(is_active[t])
+                    model.Add(dev_t >= int(C_ideal) - term_load(t)).OnlyEnforceIf(is_active[t])
                 model.Add(dev_t == 0).OnlyEnforceIf(is_active[t].Not())
             else:
-                model.Add(dev_t >= sem_load - int(C_ideal))
-                model.Add(dev_t >= int(C_ideal) - sem_load)
+                model.Add(dev_t >= term_load(t) - int(C_ideal))
+                model.Add(dev_t >= int(C_ideal) - term_load(t))
             z_balance_terms.append(dev_t)
 
     # =========================================================================

@@ -9,8 +9,8 @@ Chạy:
   python -m pytest -s tests/test_mvp_basic_roadmap_ktpm.py
 """
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -18,14 +18,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from constraints_engine.preprocessor import load_raw_mvp_data
 from constraints_engine.solver import solve_academic_plan
-from mvp.schema import SolverConfig
+from curriculum.schema import SolverConfig
 
 
 # =============================================================================
 # Cấu hình: chuyên ngành
 # =============================================================================
 MAJOR = "Kỹ thuật phần mềm (KTPM)"
-CTDT_PATH = Path(__file__).resolve().parents[1] / "mvp" / "cn" / "ctdt_cn_ktpm.json"
+CTDT_PATH = Path(__file__).resolve().parents[1] / "Data" / "curriculum" / "cn" / "ctdt_cn_ktpm.json"
 
 
 # =============================================================================

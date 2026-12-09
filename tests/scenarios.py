@@ -11,10 +11,9 @@ Bao gồm 6 kịch bản kiểm chứng toàn diện năng lực của Hệ th�
   - Kịch bản 6: Fast Pre-Check chặn ngay lập tức (Giai đoạn 1)
 """
 
-import sys
 import time
 from pathlib import Path
-from typing import Optional, List, Dict, Any, Union
+from typing import Optional, Union
 
 from constraints_engine import (
     solve_academic_plan,
@@ -29,15 +28,13 @@ from constraints_engine.preprocessor import (
     detect_past_debt_courses,
     build_availability_matrix,
 )
-from mvp.schema import SolverConfig
-from mvp.convert_data import load_curriculum_and_offerings
-
-from tests.cases import get_test_case, TEST_CASE_1, TEST_CASE_2, TEST_CASE_3
+from curriculum.convert_data import load_curriculum_and_offerings
+from curriculum.schema import SolverConfig
+from tests.cases import get_test_case
 from tests.cases.display import (
     print_banner,
     print_schedule,
     print_group_credit_summary,
-    selected_courses,
     course_term_map,
     check,
 )
@@ -46,8 +43,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 
 
 def get_default_data():
-    """Nạp dữ liệu CTĐT và kế hoạch mở môn mặc định từ mvp/."""
-    base_dir = ROOT_DIR / "mvp"
+    """Nạp dữ liệu CTĐT và kế hoạch mở môn mặc định từ Data/curriculum/."""
+    base_dir = ROOT_DIR / "Data" / "curriculum"
     return load_curriculum_and_offerings(
         ctdt_path=base_dir / "ctdt_test_cn_cntt.json",
         mo_hp_path=base_dir / "ke_hoach_mo_hp.json",
@@ -355,7 +352,7 @@ def run_scenario_3(groups=None, courses=None):
     """KỊCH BẢN 3: HỌC PHẦN TƯƠNG ĐƯƠNG (SOS1 + QUY ĐỔI TÍN CHỈ VÀO NHÓM ĐÍCH)"""
     print_banner("KỊCH BẢN 3: HỌC PHẦN TƯƠNG ĐƯƠNG (SOS1 + QUY ĐỔI TÍN CHỈ VÀO NHÓM ĐÍCH)")
     equivalent_groups = load_equivalent_courses()
-    print(f"Đã nạp {len(equivalent_groups)} nhóm tương đương từ mvp/equivalent_courses.json")
+    print(f"Đã nạp {len(equivalent_groups)} nhóm tương đương từ Data/curriculum/equivalent_courses.json")
     print("Sinh viên đã đỗ 2 mã cũ ngoài danh mục: MTH00003 (Vi tích phân 1B) và CTT101 (Cấu trúc dữ liệu và giải thuật)")
 
     config_eq = SolverConfig(

@@ -1,13 +1,11 @@
 """MTD-03: helper + hook solver (feature-gated). Dữ liệu giả lập, đối chiếu bằng brute force độc lập."""
-import itertools
 
 import pytest
 from ortools.sat.python import cp_model
 
-from constraints_engine.flags import ConstraintBit
-from constraints_engine.solver import build_cpsat_academic_model, solve_academic_plan
 from constraints_engine.preprocessor import prepare_academic_data
-from mvp.schema import Course, Group, SolverConfig
+from constraints_engine.solver import build_cpsat_academic_model, solve_academic_plan
+from curriculum.schema import Course, Group, SolverConfig
 
 MASK = 0b11111  # bit 0..4
 
@@ -114,7 +112,6 @@ def test_boundary_and_deadline_are_separate_helpers():
     groups, courses, cfg = fixture()
     data = prepare_academic_data(groups, courses, cfg, num_terms=2, terms_per_year=2, cohort=2025,
                                  replacement=dict(BASE, current_term=1))
-    from ortools.sat.python import cp_model
     m = cp_model.CpModel()
     x = {(i, t): m.NewBoolVar(f"x{i}{t}") for i in range(data["Nc"]) for t in range(data["Ns"])}
     y = {i: m.NewBoolVar(f"y{i}") for i in range(data["Nc"])}

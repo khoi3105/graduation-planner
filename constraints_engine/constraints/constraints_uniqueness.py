@@ -11,7 +11,7 @@ Theo Mục 2 trong MATHEMATICAL_FORMULATION.md:
 """
 
 from typing import Dict, Tuple, Any, Optional
-import numpy as np
+
 from ortools.sat.python import cp_model
 
 

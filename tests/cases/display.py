@@ -3,8 +3,8 @@ CÁC HÀM TIỆN ÍCH TRÌNH BÀY & KIỂM CHỨNG KẾT QUẢ QUY HOẠCH
 Đường dẫn: tests/cases/display.py
 """
 
-from typing import List, Dict, Any, Set
 from collections import defaultdict
+from typing import Dict
 
 
 def print_banner(title: str):
@@ -29,12 +29,6 @@ def print_schedule(schedule, title: str = "LỘ TRÌNH HỌC TẬP"):
         else:
             print("   (Không có môn học)")
         print()
-
-
-def selected_courses(output, config) -> Set[str]:
-    """Tập môn đã học (đã đỗ trước đó + được xếp trong lộ trình) để kiểm chứng ràng buộc."""
-    scheduled = {c.course_id for term in output.schedule for c in term.courses}
-    return set(config.completed_courses) | scheduled
 
 
 def course_term_map(output) -> Dict[str, int]:

@@ -2,11 +2,11 @@
 # -*- coding: utf-8 -*-
 """
 Module: convert_curriculum.py
-Thư mục: mvp/convert_curriculum.py
+Thư mục: curriculum/convert_curriculum.py
 
 Công dụng:
-  Đọc file CTĐT dạng markdown (mvp/curriculum_full.md) và trích xuất từng chuyên ngành
-  thành file JSON chuẩn theo đúng định dạng/format của mvp/ctdt_test_cn_cntt.json.
+  Đọc file CTĐT dạng markdown (Data/curriculum/curriculum_full.md) và trích xuất từng chuyên ngành
+  thành file JSON chuẩn theo đúng định dạng/format của Data/curriculum/ctdt_test_cn_cntt.json.
 
 Các chuyên ngành hỗ trợ (9 chuyên ngành):
   1. Mạng máy tính và Viễn thông (mmt_vt)
@@ -38,13 +38,12 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-# Xác định thư mục mvp và thư mục con cn/
-MVP_DIR = Path(__file__).resolve().parent
-CN_DIR = MVP_DIR / "cn"
+# Thư mục dữ liệu CTĐT (Data/curriculum/) và thư mục con cn/
+DATA_DIR = Path(__file__).resolve().parent.parent / "Data" / "curriculum"
+CN_DIR = DATA_DIR / "cn"
 
 # Thông tin 9 chuyên ngành trong curriculum_full.md
 MAJORS_METADATA = [
@@ -438,10 +437,10 @@ def export_all_curricula(
     target_major: Optional[str] = None,
 ) -> Dict[str, Path]:
     """
-    Hàm thực thi chính: đọc md_path và ghi toàn bộ chuyên ngành thành các file JSON trong output_dir (mặc định: mvp/cn/).
+    Hàm thực thi chính: đọc md_path và ghi toàn bộ chuyên ngành thành các file JSON trong output_dir (mặc định: Data/curriculum/cn/).
     """
     if md_path is None:
-        md_path = MVP_DIR / "curriculum_full.md"
+        md_path = DATA_DIR / "curriculum_full.md"
     if output_dir is None:
         output_dir = CN_DIR
 
@@ -451,8 +450,8 @@ def export_all_curricula(
     output_dir.mkdir(parents=True, exist_ok=True)
     md_content = md_path.read_text(encoding="utf-8")
 
-    # Mẫu tham chiếu chuẩn (ưu tiên file có sẵn ở mvp/ hoặc output_dir/)
-    ref_json_path = MVP_DIR / "ctdt_test_cn_cntt.json"
+    # Mẫu tham chiếu chuẩn (ưu tiên file có sẵn ở Data/curriculum/ hoặc output_dir/)
+    ref_json_path = DATA_DIR / "ctdt_test_cn_cntt.json"
     if not ref_json_path.exists():
         ref_json_path = output_dir / "ctdt_test_cn_cntt.json"
     common_groups = load_common_groups(md_content, ref_json_path=ref_json_path)
@@ -543,15 +542,15 @@ def main():
         "--input",
         "-i",
         type=str,
-        default=str(MVP_DIR / "curriculum_full.md"),
-        help="Đường dẫn file markdown CTĐT (mặc định: mvp/curriculum_full.md)",
+        default=str(DATA_DIR / "curriculum_full.md"),
+        help="Đường dẫn file markdown CTĐT (mặc định: Data/curriculum/curriculum_full.md)",
     )
     parser.add_argument(
         "--output-dir",
         "-o",
         type=str,
         default=str(CN_DIR),
-        help="Thư mục xuất file JSON (mặc định: thư mục mvp/cn/)",
+        help="Thư mục xuất file JSON (mặc định: thư mục Data/curriculum/cn/)",
     )
     parser.add_argument(
         "--major",

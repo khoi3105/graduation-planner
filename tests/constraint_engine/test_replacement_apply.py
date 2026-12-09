@@ -4,7 +4,7 @@ import dataclasses
 import pytest
 
 from constraints_engine.replacement_apply import ConflictError, InMemoryPlanRepository, apply_preview
-from constraints_engine.replacement_models import PlanStatus, compute_data_hash
+from constraints_engine.replacement_models import PlanStatus
 from constraints_engine.replacement_service import preview_replacement
 from tests.constraint_engine.test_replacement_contract import make_snapshot, request_for
 

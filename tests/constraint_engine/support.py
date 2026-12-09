@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from constraints_engine.flags import ConstraintBit
 from constraints_engine.solver import solve_academic_plan
-from mvp.schema import Course, Group, SolverConfig
+from curriculum.schema import Course, Group, SolverConfig
 
 
 def sample_inputs():

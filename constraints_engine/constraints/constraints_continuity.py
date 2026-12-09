@@ -9,7 +9,6 @@ Theo Mục 8 và các đề xuất cải tiến:
   - Hỗ trợ quy tắc số học kỳ tối thiểu liên tục (min_consecutive_semesters).
 """
 
-from typing import Dict, Any, Optional
 from ortools.sat.python import cp_model
 
 
