@@ -9,10 +9,11 @@
 \usepackage{graphicx}
 \graphicspath{{./}{img/}}
 \usepackage{colortbl,caption,float,titlesec,tocloft}
-\usepackage[numbib,nottoc]{tocbibind}
+\usepackage[nottoc]{tocbibind}
 \usepackage{booktabs,tabularx,array,longtable}
 \usepackage{enumitem}
 \usepackage{xcolor}
+\usepackage{microtype}
 \usepackage{fancyhdr}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
@@ -36,6 +37,7 @@
 \newtheorem{remark}{Remark}
 
 \setlist{itemsep=2pt,topsep=4pt}
+\setlength{\emergencystretch}{3em}
 \setlength{\headheight}{18pt}
 \setlength{\headsep}{22pt}
 \pagestyle{fancy}
@@ -96,11 +98,11 @@
   {\Large \textbf{VIETNAM NATIONAL UNIVERSITY}\\ \textbf{HO CHI MINH CITY}}\\[0.15cm]
   {\Large \textbf{UNIVERSITY OF SCIENCE}}\\[0.15cm]
   {\large FACULTY OF INFORMATION TECHNOLOGY}\\
-  {\large COMPUTATIONAL THINKING}\\[0.6cm]
+  {\large COMPUTATIONAL THINKING (CSC10014)}\\[0.6cm]
 
   \IfFileExists{HCMUS.png}{\includegraphics[width=0.45\textwidth]{HCMUS.png}}{\vspace{3cm}}\\
 
-  {\LARGE \selectfont \textbf{GRADUATION PLANNER\\[6pt] SOLVED WITH CP-SAT SOLVER}}\\
+  {\LARGE \selectfont \textbf{GRADUATION PLANNER\\[6pt] BUILT ON GOOGLE OR-TOOLS CP-SAT}}\\
   {\large Technical Architecture, Complexity and System Review}\\[0.8cm]
 
   \renewcommand{\arraystretch}{1.35}
@@ -113,7 +115,8 @@
     & Nguyễn Đăng Huỳnh Nhân & -- \textbf{MSSV:} 25127221 \\
     & Đàm Anh Tuấn		 	 & -- \textbf{MSSV:} 25127542 \\
     
-    \textbf{Class:} & 25C04
+    \textbf{Class:} & 25C04 &\\
+    \textbf{Lecturer:} & Dr. Lê Trung Hoàng &
   \end{tabular}
 
   \vfill
@@ -138,7 +141,7 @@
 %=====================================================================
 
 \subsection{Purpose and Scope}
-The system computes, for a given student transcript, curriculum (9 IT specializations) and constraint set, a semester-by-semester course plan that satisfies the program rules. This report covers the exact constraint solver, the application service layer, the data ingestion layer, both web front ends, and the testing and telemetry tooling. Out of scope are actual class timetables (room and time-slot conflicts), course registration seat capacities, and multi-user accounts.
+The system computes, for a given student transcript, curriculum (9 IT specializations) and constraint set, a semester-by-semester course plan that satisfies the program rules. This report covers the exact constraint solver, the application service layer, the data ingestion layer, both web front ends, and the testing and telemetry tooling. Out of scope are actual class timetables (room and time-slot conflicts), course registration seat capacities, and user accounts: the service keeps no per-student data, so no database or password handling is needed.
 
 \subsection{Key Findings}
 \begin{itemize}
@@ -146,7 +149,7 @@ The system computes, for a given student transcript, curriculum (9 IT specializa
   \item \textbf{Hardness.} The decision problem is strongly NP-hard (Theorem~\ref{thm:nphard}); no polynomial-time exact algorithm exists unless $\mathrm{P}=\mathrm{NP}$, which justifies a complete CP/SAT-based solver rather than a custom greedy procedure.
   \item \textbf{Diagnostics.} When a request is infeasible, a two-stage analyzer (necessary-condition pre-check, then leave-one-out and tiered relaxation) returns a root cause and verified one-click fixes.
   \item \textbf{Measured speed.} Over 270 cold HTTP solves (all nine specializations, five test cases, six parameter triggers) the mean end-to-end time was \(448.85\) ms (median \(233.31\) ms, maximum \(4608.88\) ms).
-  \item \textbf{Verification.} 408 automated tests pass; all nine specializations pass the end-to-end runner for two student cases (18/18). % CHECK!!
+  \item \textbf{Verification.} 409 automated tests pass; all nine specializations pass the end-to-end runner for two student cases (18/18).
 \end{itemize}
 
 \subsection{Impact}
@@ -157,7 +160,7 @@ The tool replaces manual spreadsheet planning over $138$ credits, $62$ prerequis
 %=====================================================================
 
 \subsection{Problem Statement}
-A student must complete $138$ credits distributed over ten curriculum groups, respecting a prerequisite DAG, school offering calendars that repeat modulo the number of terms per year, per-term credit floors and ceilings, mutually exclusive alternatives, a $110$-credit gate before the graduation block, and a history of passed and failed courses. Legacy course codes may substitute for current ones. Table~\ref{tab:domain} summarizes the instance sizes taken from the repository data.
+A student must complete $138$ credits distributed over ten curriculum groups, respecting a prerequisite DAG, school offering calendars that repeat modulo the number of terms per year, per-term credit floors and ceilings, mutually exclusive alternatives, a $110$-credit gate before the graduation block, and a history of passed and failed courses. Legacy course codes may substitute for current ones. Table~\ref{tab:domain} summarizes the instance sizes taken from the repository data, which were converted from the Faculty's official curricula and course-offering plan~\cite{fitctdt}.
 
 \begin{table}[H]
 \centering
@@ -199,8 +202,29 @@ CLI & \code{run_planner.py} & no & via case files & JSON export \\ \bottomrule
 \section{Computational Thinking Methodology}\label{sec:ct}
 %=====================================================================
 
+Table~\ref{tab:ct-map} maps each Computational Thinking pillar to the part of the code that implements it; the subsections below explain each pillar in turn.
+
+\begin{table}[H]
+\centering\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.95cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash\footnotesize}p{4.7cm}@{}}
+\toprule
+\textbf{Pillar} & \textbf{What it does in this project} & \small\textbf{Where in the code} \\ \midrule
+\textbf{Decomposition} & Splits planning into parsing, data loading, matrix building, one module per school rule, optimization, diagnosis and presentation & \code{planner/request.py}\newline \code{planner/service.py}\newline \code{constraints/} (one file per rule) \\ \addlinespace
+\textbf{Pattern recognition} & Every rule is a linear inequality over binary placements; offerings repeat each year; prerequisites form a DAG; credit capacity is bin packing & \code{flags.py} (bit registry)\newline \code{planner/graph.py} (critical path) \\ \addlinespace
+\textbf{Abstraction} & Raw Excel and curriculum text become the matrices $W,O,M_{\mathrm{must}},M_{\mathrm{opt}},\mathrm{REQ},P,F$; names, rooms and grades are dropped & \code{parsing_excel_to_json.py}\newline \code{convert_curriculum.py}\newline \code{preprocessor.py} \\ \addlinespace
+\textbf{Algorithm design} & Pre-check, CP-SAT optimization of $Z$, then tiered relaxation when infeasible & \code{prechecks.py}\newline \code{objective.py}, \code{solver.py}\newline \code{conflict_analyzer.py} \\ \addlinespace
+\textbf{Testing and evaluation} & Unit, property-based, oracle and end-to-end tests; timing benchmark & \code{tests/}, \code{test_all_cn.py}\newline \code{benchmark_param_timing.py} \\
+\bottomrule
+\end{tabularx}
+
+\vspace{3pt}
+{\footnotesize\raggedright Files without a folder are in \code{constraints_engine/}; \code{parsing_excel_to_json.py} is in \code{Data/}, \code{convert_curriculum.py} in \code{curriculum/}, \code{benchmark_param_timing.py} in \code{scripts/}, and \code{prechecks.py}, \code{test_all_cn.py} at the repository root.\par}
+\caption{Computational Thinking pillars mapped to the implementation}\label{tab:ct-map}
+\end{table}
+
 \subsection{Problem Analysis}
-\textbf{Input:} the student's transcript (passed and failed courses with grades), the chosen specialization and cohort, the number of remaining terms, per-term credit floor and ceiling, optional pins (course forced into a term), exclusions and inclusions. \textbf{Output:} either a verified term-by-term plan covering all $138$ credits with an explanation per placement, or a message explaining the conflict. \textbf{Example:} a student with $40$ credits passed, targeting graduation in $8$ more terms with at most $25$ credits per term, receives a plan or the message that, e.g., a pinned course precedes its own prerequisite.
+\textbf{Input:} the student's transcript (passed and failed courses with grades), the chosen specialization and cohort, the number of remaining terms, per-term credit floor and ceiling, optional pins (course forced into a term), exclusions and inclusions. \textbf{Output:} either a verified term-by-term plan covering all $138$ credits with an explanation per placement, or a message explaining the conflict. \textbf{Example:} a student of the standard program (default ceiling $25$ credits per term) with $40$ credits passed, targeting graduation in $8$ more terms, receives a plan or the message that, e.g., a pinned course precedes its own prerequisite.
 
 \subsection{Decomposition and Pattern Recognition}
 \textbf{Decomposition.} The problem splits into independent sub-problems, each implemented as a separate module: (1) parse and validate the profile; (2) load curriculum, offerings and equivalences; (3) build matrices $W,O,M_{\mathrm{must}},P,F$ (preprocessor); (4) state each rule as a constraint (nine plugins, Section~\ref{sec:bits}); (5) optimize the objective with CP-SAT; (6) diagnose infeasibility; (7) render, save and print the plan.
@@ -213,14 +237,14 @@ Abstraction is performed in three levels: (A) raw data to mathematical objects, 
 \paragraph{Level A: from raw data to a mathematical instance.}
 A planning instance is abstracted to the tuple
 \[
-\Pi=\big(V,\,T,\,G,\,W,\,O,\,E,\,M,\,M_{\mathrm{opt}},\,\mathrm{REQ},\,P,\,F,\,C_{\min},\,C_{\max}\big),
+\Pi=\big(V,\,T,\,G,\,W,\,O,\,E,\,M_{\mathrm{must}},\,M_{\mathrm{opt}},\,\mathrm{REQ},\,P,\,F,\,C_{\min},\,C_{\max}\big),
 \]
 where $V=\{1,\dots,N_c\}$ are courses, $T=\{0,\dots,N_s-1\}$ terms, $G$ the curriculum groups, and
 \begin{align*}
 W&:V\to\mathbb{Z}_{>0} && \text{credits of a course},\\
 O&:V\times T\to\{0,1\} && O_{i,t}=1 \text{ if course } i \text{ is offered in term } t,\\
 E&\subseteq V\times V && (u,i)\in E \text{ if } u \text{ is a prerequisite of } i \ (\text{acyclic}),\\
-M&:G\times V\to\{0,1\} && M_{g,i}=1 \text{ if } i \text{ is mandatory for group } g,\\
+M_{\mathrm{must}}&:G\times V\to\{0,1\} && M_{\mathrm{must}}[g,i]=1 \text{ if } i \text{ is mandatory for group } g,\\
 M_{\mathrm{opt}}&:G\times V\to\{0,1\} && M_{\mathrm{opt}}[g,i]=1 \text{ if } i \text{ is an elective option for group } g,\\
 \mathrm{REQ}&:G\to\mathbb{Z}_{\ge 0} && \text{credits required from group } g,\\
 P,F&:V\to\{0,1\} && \text{passed / failed in the transcript}.
@@ -237,7 +261,7 @@ Excel offering calendar per cohort & Matrix $O$, period $p$ (terms per year) & R
 Prerequisite text (``A or B'') & Edge set $E$ and exclusion sets & Wording; only the precedence relation matters. \\
 Transcript with grades & $P_i,F_i\in\{0,1\}$ & Numeric grade, since only pass or fail changes the plan. \\
 Legacy codes (equivalences) & One class per equivalent set, at most one selected & Which code was historically used. \\
-Curriculum tree & Groups $G$, $\mathrm{REQ}_g$, $M$, $M_{\mathrm{opt}}$ & Presentation order of the curriculum \\ \bottomrule
+Curriculum tree & Groups $G$, $\mathrm{REQ}_g$, $M_{\mathrm{must}}$, $M_{\mathrm{opt}}$ & Presentation order of the curriculum \\ \bottomrule
 \end{tabularx}
 \caption{Abstraction of raw data}\label{tab:abs}
 \end{table}
@@ -246,10 +270,10 @@ Curriculum tree & Groups $G$, $\mathrm{REQ}_g$, $M$, $M_{\mathrm{opt}}$ & Presen
 A plan is a binary assignment $x:V\times T\to\{0,1\}$ together with selection $y:V\to\{0,1\}$. Each school rule becomes one formula $\Phi_b$ over $(x,y)$; the nine rules are $\Phi_0,\dots,\Phi_8$:
 \begin{align*}
 \Phi_0&:\ \textstyle\sum_{t}x_{i,t}=y_i\ \ (P_i=0),\quad y_i=1\ \ (P_i=1)\\
-\Phi_1&:\ x_{i,t}\le O_{i,t}\\
+\Phi_1&:\ x_{i,t}\le O_{i,t},\quad x_{i,t}\ge O^{\mathrm{must}}_{i,t}\\
 \Phi_2&:\ \mathrm{is\_active}_t\,C_{\min}\le \textstyle\sum_{i}W_i\,x_{i,t}\le C_{\max}\\
 \Phi_3&:\ y_i\le y_u,\quad x_{i,t}\le \textstyle\sum_{k<t}x_{u,k}\quad \forall (u,i)\in E,\ P_u=0\\
-\Phi_4&:\ y_i=1\ (M_{g,i}=1),\quad \textstyle\sum_{i}W_i\,\mathrm{alloc}_{i,g}\ge \mathrm{REQ}_g,\quad \textstyle\sum_g \mathrm{alloc}_{i,g}\le y_i\\
+\Phi_4&:\ y_i=1\ (M_{\mathrm{must}}[g,i]=1),\quad \textstyle\sum_{i}W_i\,\mathrm{alloc}_{i,g}\ge \mathrm{REQ}_g,\quad \textstyle\sum_g \mathrm{alloc}_{i,g}\le y_i\\
 \Phi_5&:\ \textstyle\sum_{i\in S}y_i\le 1\quad \forall S \text{ mutually exclusive}\\
 \Phi_6&:\ \text{credits scheduled before the graduation block}\ \ge 110\\
 \Phi_7&:\ \mathrm{is\_active}_{t+1}\le \mathrm{is\_active}_t\\
@@ -272,10 +296,11 @@ Restricting to $m=\{0,2,4\}$ with $O\equiv1$, $E=\emptyset$ and one group gives
 which is exactly Bin Packing with item sizes $W_i$, bin capacity $C_{\max}$ and $N_s$ bins. Therefore the large practical model abstracts to a small mathematical core whose complexity is known (Theorem~\ref{thm:nphard}). The objective is abstracted in the same way: the weighted sum $Z$ (Section~\ref{sec:obj}) is summarized by what its first tier rewards, namely finishing the heavy, prerequisite-critical courses early, which pulls the graduation term $T_{\mathrm{finish}}=\max\{t+1:\exists i,\ x_{i,t}=1\}$ forward.
 
 \subsection{Algorithm Design and Representation}\label{sec:ct-algo}
-Figure~\ref{fig:flow} shows the end-to-end flow and the pseudocode below the main routine.
+Figure~\ref{fig:flow} shows the end-to-end flow; the pseudocode below gives the main routine.
 
 \begin{figure}[H]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[node distance=6mm,
   st/.style={draw=ink,thick,rounded corners=1pt,minimum width=2.6cm,minimum height=8mm,align=center,font=\footnotesize},
   dc/.style={draw=ink,thick,diamond,aspect=2.2,inner sep=1pt,align=center,font=\footnotesize},
@@ -294,7 +319,8 @@ Figure~\ref{fig:flow} shows the end-to-end flow and the pseudocode below the mai
   \draw[arr] (ok)--node[above,font=\footnotesize]{no}(diag);
   \draw[arr] (diag)--(opt);
   \draw[arr] (pre.north) -- ++(0,6mm) -| node[pos=0.25,above,font=\footnotesize]{provably infeasible} (diag.north);
-\end{tikzpicture}
+\end{tikzpicture}%
+}
 \caption{Flowchart of one planning request.}\label{fig:flow}
 \end{figure}
 
@@ -304,12 +330,12 @@ Figure~\ref{fig:flow} shows the end-to-end flow and the pseudocode below the mai
   \item \textbf{PRE-CHECK}: if a necessary condition fails (pin invalid, mandatory course excluded, credit capacity $<$ credits owed, critical path $>N_s$), go to step~7.
   \item Create variables $x_{i,t},y_i,\mathrm{alloc}_{i,g}$; apply each enabled constraint bit in $\{0,\dots,8\}$.
   \item Minimize $Z$ (tier 1: early placement of critical and rare courses; tier 2: balanced load; tie-breaks, soft penalties; Section~\ref{sec:obj}) with a 15\,s limit and four workers.
-  \item If status is \code{OPTIMAL} or \code{FEASIBLE}: verify, attach critical-path data and explanations, return.
+  \item If status is \code{OPTIMAL} or \code{FEASIBLE}: attach critical-path data and explanations, return.
   \item \textbf{DIAGNOSE}: re-solve without pins (leave-one-out per pin); then for tier $\tau$ from least to most intrusive, relax tier $\tau$ and re-solve; keep the first tier that schedules new credits; return the root cause and verified options.
 \end{enumerate}
 
 \subsection{Implementation and Simulation}
-The prototype is a working web application rather than a Streamlit script: a Python service with OR-Tools CP-SAT as the reasoning core, a JSON API (Appendix~\ref{app:api}), and two browser UIs that display, save and print plans. The reasoning component is the CP-SAT optimizer together with the rule-based diagnostic analyzer; no language model is required at run time. Details are in Sections~\ref{sec:bits}--\ref{sec:perf}.
+The prototype is a complete web application: a Python service with OR-Tools CP-SAT as the reasoning core, a JSON API (Appendix~\ref{app:api}), and two browser UIs that display, save and print plans. The reasoning component is the CP-SAT optimizer together with the rule-based diagnostic analyzer; no language model is required at run time. Details are in Sections~\ref{sec:bits}--\ref{sec:perf}.
 
 \subsection{Testing, Reflection and Improvement}\label{sec:ct-test}
 \begin{table}[H]
@@ -328,7 +354,7 @@ Course with no offering & Dropped with a warning; group may become mandatory & u
 Random small replacement instances & Agrees with a brute-force oracle & oracle \\
 Timing endpoint, oversize body & Rejected above $64$\,KB (HTTP 413) & unit \\ \bottomrule
 \end{tabularx}
-\caption{Representative test scenarios. In total $408$ automated tests pass.}
+\caption{Representative test scenarios. In total $409$ automated tests pass.}
 \end{table}
 \textbf{Reflection.} Current limitations include: courses without offerings are filtered out with a warning rather than repaired, past-debt forcing is too broad, the worst-case diagnostic latency is bounded only by configuration, the plans are strictly semester-level without modelling actual class timetables or available registration slots, and there is no calendar integration or adaptive duration estimate. \textbf{Improvement.} Planned improvements prioritize bounded telemetry, repairing missing offerings, classifying timeouts separately, and later synchronizing with an external calendar.
 
@@ -337,7 +363,7 @@ Timing endpoint, oversize body & Rejected above $64$\,KB (HTTP 413) & unit \\ \b
 %=====================================================================
 
 \subsection{Architectural Pattern}
-The system is a layered monolith: static ES2022 clients, a standard-library \code{ThreadingHTTPServer}, a session-stateless orchestration layer (with in-memory caches), and a solver core assembled from a registry of bit-mapped constraint plugins (Figure~\ref{fig:arch}). % CHECK
+The system is a layered monolith: static ES2022 clients, a standard-library \code{ThreadingHTTPServer}, a session-stateless orchestration layer (with in-memory caches), and a solver core assembled from a registry of bit-mapped constraint plugins (Figure~\ref{fig:arch}).
 
 \begin{figure}[H]
 \centering
@@ -348,7 +374,7 @@ The system is a layered monolith: static ES2022 clients, a standard-library \cod
   \node[box,fill=bblue!15,right=12mm of ui] (http) {\code{web_app.py}\\HTTP transport};
   \node[box,fill=bblue!15,right=12mm of http] (svc) {\code{planner/}\\service, cache};
   \node[box,fill=bred!15,below=10mm of svc] (eng) {\code{constraints_engine/}\\preprocess, model, solve};
-  \node[box,fill=gray!15,below=10mm of http] (data) {\code{mvp/} JSON\\catalogs};
+  \node[box,fill=gray!15,below=10mm of http] (data) {\code{Data/curriculum/}\\JSON catalogs};
   \node[box,fill=gray!15,below=10mm of ui] (log) {\code{logs/}\\timing telemetry};
   \draw[arr] (ui) -- (http);
   \draw[arr] (http) -- (svc);
@@ -361,9 +387,10 @@ The system is a layered monolith: static ES2022 clients, a standard-library \cod
 
 \subsection{Mathematical Formulation and Complexity}\label{sec:math}
 Let $V=\{1,\dots,N_c\}$ be courses with credits $W_i\in\mathbb{Z}_{>0}$, $T=\{0,\dots,N_s-1\}$ the terms, and $E_{\mathrm{prereq}}\subseteq V\times V$ the acyclic prerequisite relation. Offerings are a $0/1$ matrix $O\in\{0,1\}^{N_c\times N_s}$. The model uses binary variables
-\[
-x_{i,t}\ (\text{course } i \text{ in term } t),\quad y_i\ (\text{course } i \text{ selected}),\quad \mathrm{alloc}_{i,g}\ (\text{credit of } i \text{ counted in group } g),\quad \mathrm{is\_active}_t .
-\]
+\begin{gather*}
+x_{i,t}\ (\text{course } i \text{ in term } t),\qquad y_i\ (\text{course } i \text{ selected}),\\
+\mathrm{alloc}_{i,g}\ (\text{credit of } i \text{ counted in group } g),\qquad \mathrm{is\_active}_t\ (\text{term } t \text{ is used}).
+\end{gather*}
 The three constraint families used by the hardness proof are
 \begin{align}
 y_i &= 1 && \forall i:\ M_{\mathrm{must}}[g,i]=1 && (\text{Bit 4}),\label{eq:b4}\\
@@ -372,7 +399,7 @@ y_i &= 1 && \forall i:\ M_{\mathrm{must}}[g,i]=1 && (\text{Bit 4}),\label{eq:b4}
 \end{align}
 The objective $Z$ is defined in Section~\ref{sec:obj}.
 
-\subsubsection{Objective Function $Z$}\label{sec:obj}
+\subsubsection{Objective Function \texorpdfstring{$Z$}{Z}}\label{sec:obj}
 The solver minimizes one linear function that combines four tiers, ordered by tuned weights so that a higher tier typically dominates lower ones (an empirical approximation rather than a proven strict lexicographic order; see below):
 \[
 \min\ Z \;=\; \lambda_1\,Z_{\mathrm{main}} \;+\; \lambda_2\,Z_{\mathrm{balance}} \;+\; \lambda_3\,Z_{\mathrm{tie}} \;+\; Z_{\mathrm{soft}},
@@ -455,7 +482,7 @@ Metaheuristics (GA, SA, tabu) & Non-deterministic; cannot certify infeasibility 
 \end{table}
 
 \paragraph{Conclusion.}
-The problem is strongly NP-hard $\Rightarrow$ there is no polynomial optimal algorithm $\Rightarrow$ an exact solver with strong pruning is required $\Rightarrow$ CP-SAT, complemented by a fast pre-check (obvious infeasibility filter), a fallback relaxation (when the model is infeasible) and an independent validator (certifying every returned plan).
+The problem is strongly NP-hard $\Rightarrow$ there is no polynomial optimal algorithm $\Rightarrow$ an exact solver with strong pruning is required $\Rightarrow$ CP-SAT, complemented by a fast pre-check (obvious infeasibility filter), a fallback relaxation (when the model is infeasible) and an independent validator (\code{solution_validator.py}, which re-checks plans produced by the elective replacement service).
 
 
 \subsection{Why CP-SAT Fits}\label{sec:cpsat}
@@ -463,7 +490,7 @@ The problem is strongly NP-hard $\Rightarrow$ there is no polynomial optimal alg
   \item \textbf{Hybrid architecture.} CP-SAT combines a CDCL SAT core with constraint propagation, linear relaxations with cuts, and large-neighborhood search in a parallel portfolio~\cite{perronor,perron2023}.
   \item \textbf{Lazy clause generation and scheduling.} Its conflict analysis descends from lazy clause generation, which was developed precisely to bring clause learning to finite-domain constraint programming~\cite{ohrimenko2009,feydy2009}. That technique was shown to be highly effective on scheduling, notably on the cumulative resource constraint and on RCPSP-type problems~\cite{schutt2011,schutt2013}, which are the closest relatives of our model, and CP-based scheduling is documented extensively in~\cite{baptiste2001,laborie2018}.
   \item \textbf{Foundations.} The learning-based SAT paradigm itself traces to~\cite{marques1999,een2003}, and the broader constraint programming framework is surveyed in~\cite{rossi2006}.
-  \item \textbf{Benchmarks and timetabling.} Competitive evidence for such solvers comes from the MiniZinc Challenge series~\cite{stuckey2014}; specifically for course timetabling, automated approaches are surveyed in~\cite{schaerf1999}. % CHECK
+  \item \textbf{Benchmarks and timetabling.} Competitive evidence for such solvers comes from the MiniZinc Challenge series~\cite{stuckey2014}; specifically for course timetabling, automated approaches are surveyed in~\cite{schaerf1999}.
 \end{itemize}
 These sources support, but do not by themselves prove, the suitability of CP-SAT for our instances; our own measurements are reported in Section~\ref{sec:perf}.
 
@@ -476,7 +503,7 @@ Each rule is an isolated plugin registered with a bit in \code{constraints_engin
 \toprule
 Bit & Name & Rule \\ \midrule
 0 & \code{PASS_AND_UNIQUENESS} & Passed courses fixed; each other course scheduled at most once \\
-1 & \code{OFFERING_SCHEDULE} & $x_{i,t}\le O_{i,t}$ \\
+1 & \code{OFFERING_SCHEDULE} & $x_{i,t}\le O_{i,t}$; a course the cohort plan fixes to a term is forced there ($x_{i,t}\ge O^{\mathrm{must}}_{i,t}$) \\
 2 & \code{CREDIT_LOAD_LIMITS} & Per-term credit floor and ceiling; senior exemption \\
 3 & \code{PREREQUISITE_DAG} & Prerequisite before dependent course \\
 4 & \code{CURRICULUM_REQUIREMENTS} & Mandatory courses and group credit targets \\
@@ -567,7 +594,7 @@ Trigger & $n$ & Mean (ms) & Min (ms) & Max (ms) \\ \midrule
 
 The worst case is bounded by configuration rather than measured: the base solve allows 15\,s and each diagnostic trial 6\,s, so an infeasible request that exhausts every trial can occupy a slot for up to $15+6k$\,s, where $k$ is the number of diagnostic trials (a design bound, not an observation; the observed diagnosed runs finished in $1.7$--$3.8$\,s). On the local testbed (AMD Ryzen~7 7435HS, 16\,GB RAM, Windows~11; \code{logs/report_metrics_summary.log}), linear-interpolated cold client tail latency is $\mathrm{P95}=2354.02$\,ms and $\mathrm{P99}=3976.41$\,ms (solver: $2345.26$\,ms / $3965.79$\,ms); over $100$ warm-cache HTTP requests (\code{cache_hit=true}), end-to-end latency drops to a mean of $5.20$\,ms (median $4.18$\,ms, P95 $14.40$\,ms). Across five isolated solves (including the heaviest balanced and infeasible-diagnostic cases), peak process RSS reaches $160.48$\,MB from a $112$\,MB baseline.
 
-Table~\ref{tab:theory-vs-obs} contrasts the worst-case theoretical complexity of each stage with its configured time bound and measured runtime. Although the search space is exponential in theory ($2^{N_c \cdot N_s}$ for binary placements $x_{i,t}$), typical cold solves finish in $213$--$233$\,ms because our practical curriculum instances are structured and effectively pruned by CP-SAT propagation and conflict learning; meanwhile, the polynomial guards serve cached results, filter trivially infeasible requests before invoking the solver, and validate returned plans. The heavier tail ($1.7$--$4.6$\,s on \code{preset:balanced} and diagnosed \code{INFEASIBLE} runs) reflects the instance-dependent hardness of an NP-hard problem.
+Table~\ref{tab:theory-vs-obs} contrasts the worst-case theoretical complexity of each stage with its configured time bound and measured runtime. Although the search space is exponential in theory ($2^{N_c \cdot N_s}$ for binary placements $x_{i,t}$), half of the cold solves finish within about $213$\,ms of solver time ($259$ \code{OPTIMAL} runs) or $233$\,ms end to end (all $270$ runs) because our practical curriculum instances are structured and effectively pruned by CP-SAT propagation and conflict learning; meanwhile, the polynomial guards serve cached results and filter trivially infeasible requests before invoking the solver. The heavier tail ($1.7$--$4.6$\,s on \code{preset:balanced} and diagnosed \code{INFEASIBLE} runs) reflects the instance-dependent hardness of an NP-hard problem.
 
 \begin{table}[H]
 \centering\small
@@ -578,19 +605,50 @@ Warm-cache lookup & $O(1)$ (LRU hash map) & --- & Mean $5.20$\,ms, median $4.18$
 Stage-1 pre-check & $O(N_c N_s + |E|)$ (poly.) & --- & Included in pre-solve overhead (not isolated separately) \\
 CP-SAT base solve & Exp., $O(2^{N_c \cdot N_s})$ & $15$\,s / solve & Median $213.27$\,ms, mean $343.70$\,ms, max $4597.78$\,ms ($259$ \code{OPTIMAL}) \\
 Stage-2 diagnosis & $\le k$ CP-SAT calls (one per pin plus tiers) & $6$\,s / trial ($15+6k$\,s total) & $1697.58$--$3785.63$\,ms, median $2508.36$\,ms ($11$ \code{INFEASIBLE}) \\
-Solution validator & $O(N_c N_s + N_c N_g + |E|)$ & --- & Part of mean $13.60$\,ms client--solver overhead (incl.\ HTTP/JSON) \\ \bottomrule
+Solution validator & $O(N_c N_s + N_c N_g + |E|)$ & --- & Used by the replacement service and tests, not on the \code{/api/run} path; client--solver overhead (HTTP/JSON) averages $13.60$\,ms \\ \bottomrule
 \end{tabularx}
 \caption{Theoretical worst-case complexity versus configured time bounds and observed local runtimes.}\label{tab:theory-vs-obs}
 \end{table}
+
+\subsection{Plan Quality}\label{sec:quality}
+Speed alone does not show that the plans are good, so all five student cases were solved for all nine specializations with the default settings of the high-quality program (12-term horizon, three terms per year, $10$--$20$ credits per term). All $45$ runs return \code{OPTIMAL}, and every plan reaches exactly $138$ credits. The plans do not depend on the specialization except for the number of critical courses, so Table~\ref{tab:quality} reports one row per case.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}c>{\raggedright\arraybackslash}Xrcccc@{}}
+\toprule
+Case & Student profile & Passed & Planned & Graduation & Critical & Max load \\
+ & & (credits) & (courses / credits) & term & courses & (credits) \\ \midrule
+1 & First year completed & 39 & 27 / 99 & 11 & 4 & 19--20 \\
+2 & Four terms completed & 58 & 21 / 80 & 11 & 5 & 19 \\
+3 & New student & 0 & 37 / 138 & 11 & 5--10 & 19 \\
+4 & Failed CSC10012 and CSC10004 & 31 & 29 / 107 & 11 & 4 & 19--20 \\
+5 & Failed all of term 1 & 0 & 37 / 138 & 11 & 5 & 20 \\ \bottomrule
+\end{tabularx}
+\caption[Plan quality over 9 specializations and 5 student cases]{Plan quality over 9 specializations $\times$ 5 cases ($45$ runs, all \code{OPTIMAL}, all $138$ credits). Critical courses are planned courses with zero slack; a range means the value differs between specializations.}\label{tab:quality}
+\end{table}
+
+\paragraph{Graduation term 11 is the earliest possible.} Every plan graduates in term~11, including case~5 where the student failed all of term~1. This is not a weakness of the solver but a lower bound imposed by the data: the political-theory courses form the prerequisite chain \code{BAA00101} $\to$ \code{BAA00102} $\to$ \code{BAA00103} $\to$ \code{BAA00104} $\to$ \code{BAA00003}, and \code{BAA00104} is offered only in term~10, so \code{BAA00003} cannot be taken before term~11. All planned courses also respect the $20$-credit ceiling; the final term holds only the 2-credit \code{BAA00003}, which is allowed because senior terms are exempt from the credit floor.
+
+\subsection{Worked Example: Diagnosing an Infeasible Request}\label{sec:diag-example}
+The following request shows the two-stage analyzer of Section~\ref{sec:ct-algo} on real data: a new student (case~3) in Software Engineering (\code{ktpm}) asks to graduate within $10$ terms (\code{GET /api/run?case=3&major=ktpm&terms=10}).
+
+\begin{enumerate}[label=\arabic*.]
+  \item \textbf{Strict solve.} CP-SAT proves the model \code{INFEASIBLE}.
+  \item \textbf{Relaxation ladder.} The analyzer re-solves with each relaxation in turn and records whether it schedules the missing credits: allow a gap term (no), start the thesis earlier (no), raise the ceiling to $22$, $24$, $26$ or $28$ credits (no), drop the credit floor (no), extend the horizon to $11$ terms (yes).
+  \item \textbf{Root cause.} The returned message names the binding constraint in the student's language: \emph{``Môn Tư tưởng Hồ Chí Minh sớm nhất chỉ học được ở Kỳ 11 vì phải học sau môn Lịch sử Đảng Cộng sản Việt Nam''}, i.e.\ the same prerequisite chain identified in Section~\ref{sec:quality}.
+  \item \textbf{Verified option.} The response carries a one-click option \code{terms=11}. Re-solving with it returns \code{OPTIMAL}: $138$ credits, graduation in term~11.
+\end{enumerate}
+The whole diagnosis, including the eight relaxation trials, took $286$\,ms on the measurement machine. The answer is more useful than a bare ``no solution'': it tells the student \emph{why} ten terms are impossible and \emph{what} the closest feasible request is, and it shows that raising the credit ceiling would not help.
 
 \subsection{Concurrency, Caching and Scalability}
 Identical concurrent requests are coalesced; at most two solves run at once (\code{BoundedSemaphore}); result caches are keyed by request and by file modification stamps. Because state is in process memory, scaling is vertical. Under local concurrency tests with distinct cold requests ($c\in\{1,2,4,8,12\}$), queueing saturates immediately above $2$ simultaneous uncached solves (matching \code{BoundedSemaphore(2)}): throughput stays between $3.5$ and $5.7$\,req/s while estimated queue wait grows from $36.8$\,ms ($c=2$) to $278.3$\,ms ($c=4$), $839.8$\,ms ($c=8$), and $1070.0$\,ms ($c=12$, mean client latency $1363.0$\,ms).
 
 \subsection{Verification}
-The repository contains unit, pipeline, property-based (Hypothesis), brute-force oracle, integration and timing-endpoint tests. At the time of writing \textbf{408 tests pass} in about $18$\,s, and the end-to-end runner solves all nine specializations for two student profiles (18/18, all \code{OPTIMAL}, $138$ credits); theoretical complexity versus observed runtime is summarized in Table~\ref{tab:theory-vs-obs}. Static typing is configured with \code{pyrefly} (not installed on the measurement machine, so no error count is reported). The CI workflow \code{.github/workflows/constraint-engine-checks.yml} runs only the constraint-engine and curriculum test subset, not the full suite or the type checker. Bytecode-line coverage across the 408 tests is \textbf{72.33\%} ($4{,}626/6{,}396$ executable lines: \code{planner/} $84.39\%$, \code{constraints_engine/} $74.99\%$, \code{web_app.py} $73.58\%$, \code{prechecks.py} $70.63\%$, \code{mvp/} $28.34\%$).
+The repository contains unit, pipeline, property-based (Hypothesis), brute-force oracle, integration and timing-endpoint tests. At the time of writing \textbf{409 tests pass} (about $17$\,s on the measurement machine), and the end-to-end runner solves all nine specializations for two student profiles (18/18, all \code{OPTIMAL}, $138$ credits); theoretical complexity versus observed runtime is summarized in Table~\ref{tab:theory-vs-obs}. Static typing is configured with \code{pyrefly} (not installed on the measurement machine, so no error count is reported). The CI workflow \code{.github/workflows/constraint-engine-checks.yml} runs only the constraint-engine and curriculum test subset, not the full suite or the type checker. Bytecode-line coverage, measured on the earlier 408-test suite, is \textbf{72.33\%} ($4{,}626/6{,}396$ executable lines: \code{planner/} $84.39\%$, \code{constraints_engine/} $74.99\%$, \code{web_app.py} $73.58\%$, \code{prechecks.py} $70.63\%$, data-conversion scripts (now \code{curriculum/}) $28.34\%$).
 
 \subsection{Security and Privacy}
-The service is public and stateless: there is no authentication, CORS configuration or rate limiting. Active controls are static path-traversal confinement, error redaction unless \code{PLANNER_DEBUG=1}, a horizon cap (120 terms), a 64\,KB body limit on the timing endpoint, DOM construction through \code{textContent}, and client-side-only portal scraping so credentials never reach the server.
+The service is public and stateless: there is no authentication, CORS configuration or rate limiting. Active controls are static path-traversal confinement, error redaction unless \code{PLANNER_DEBUG=1}, a horizon cap (120 terms), a 64\,KB body limit on the timing endpoint, DOM construction through \code{textContent}, and client-side-only portal scraping so credentials never reach the server. Student data (passed and failed courses, settings, saved plans) stays in each user's browser (URL and \code{localStorage}); the server stores no transcripts, so several students can use one deployment at the same time without seeing each other's data.
 
 \subsection{Reliability}
 A plan is shown only if the solver status is \code{OPTIMAL} or \code{FEASIBLE}; relaxed rescue plans are never displayed silently. A missing or corrupt equivalence file degrades to ``no equivalences'' with a logged warning. Timeouts (status \code{UNKNOWN}) are currently treated as unrescued, which can misattribute a root cause. Across all $27$ concurrent cold solves ($c=1$ to $12$) and the $270$-request benchmark, the observed timeout rate was $0\%$ ($0$ \code{UNKNOWN} responses and $0$ HTTP errors).
@@ -598,9 +656,10 @@ A plan is shown only if the solver status is \code{OPTIMAL} or \code{FEASIBLE}; 
 %=====================================================================
 \section{Conclusion and Future Work}\label{sec:conclusion}
 %=====================================================================
-This report presented an exact semester-by-semester graduation planner for nine IT specializations ($138$ credits across ten curriculum groups, $62$ prerequisite edges, periodic cohort offerings, course equivalences, and failed-course retake rules). Formulating the nine program regulations as bit-mapped linear constraints over binary variables enables OR-Tools CP-SAT to jointly optimize course selection and term placement, while a reduction from Bin Packing confirms that the underlying problem is strongly NP-hard and justifies an exact solver over custom heuristics. When a configuration is infeasible, a two-stage diagnostic pipeline combines fast necessary-condition pre-checks with tiered constraint relaxation to report structured root causes and verified alternatives. Across local evaluation, all $408$ automated tests pass ($72.33\%$ bytecode-line coverage), the end-to-end runner succeeds on all nine specializations for two student profiles ($18/18$, all \code{OPTIMAL}), $270$ cold HTTP solves average $448.85$\,ms (median $233.31$\,ms; warm-cache mean $5.20$\,ms), peak process memory reaches $160.48$\,MB, and the observed timeout rate under concurrency ($c=1$--$12$) is $0\%$.
+This report presented an exact semester-by-semester graduation planner for nine IT specializations ($138$ credits across ten curriculum groups, $62$ prerequisite edges, periodic cohort offerings, course equivalences, and failed-course retake rules). Formulating the nine program regulations as bit-mapped linear constraints over binary variables enables OR-Tools CP-SAT to jointly optimize course selection and term placement, while a reduction from Bin Packing confirms that the underlying problem is strongly NP-hard and justifies an exact solver over custom heuristics. When a configuration is infeasible, a two-stage diagnostic pipeline combines fast necessary-condition pre-checks with tiered constraint relaxation to report structured root causes and verified alternatives. Across local evaluation, all $409$ automated tests pass ($72.33\%$ bytecode-line coverage, measured on the earlier 408-test suite), the end-to-end runner succeeds on all nine specializations for two student profiles ($18/18$, all \code{OPTIMAL}), $270$ cold HTTP solves average $448.85$\,ms (median $233.31$\,ms; warm-cache mean $5.20$\,ms), peak process memory reaches $160.48$\,MB, and the observed timeout rate under concurrency ($c=1$--$12$) is $0\%$.
 
-As a scope limitation, the generated plans remain high-level semester roadmaps and do not yet account for actual class timetables (time-slot or room conflicts) or registration seat capacities (whether enough open slots remain to enroll in a given term). Future work will focus on bounding and rotating the append-only telemetry log, repairing missing course offerings rather than only warning when they are filtered out, restricting past-debt forcing solely to mandatory courses, and classifying solver timeouts (\code{UNKNOWN}) separately from provable infeasibility. Longer-term improvements include exposing the existing elective replacement service in the web interface and integrating export with external student calendars.
+As a scope limitation, the generated plans remain high-level semester roadmaps and do not yet account for actual class timetables (time-slot or room conflicts) or registration seat capacities (whether enough open slots remain to enroll in a given term). Future work will focus on bounding and rotating the append-only telemetry log, repairing missing course offerings rather than only warning when they are filtered out, restricting past-debt forcing solely to mandatory courses, and classifying solver timeouts (\code{UNKNOWN}) separately from provable infeasibility. Longer-term improvements include exposing the existing elective replacement service in the web interface, integrating export with external student calendars, and optional user accounts to sync plans across devices or share them with an academic advisor.
+
 
 \appendix
 \section{Glossary and Notation}
@@ -615,7 +674,7 @@ SOS1 & At most one member of a set is selected \\
 CDCL & Conflict-driven clause learning \\
 $N_c,N_s,N_g$ & Numbers of courses, terms, groups \\
 $W_i$ & Credits of course $i$ \\
-$M, M_{\mathrm{must}}, M_{\mathrm{opt}}$ & Mandatory and elective group-membership matrices ($G\times V\to\{0,1\}$) \\
+$M_{\mathrm{must}}, M_{\mathrm{opt}}$ & Mandatory and elective group-membership matrices ($G\times V\to\{0,1\}$) \\
 $\lambda_1,\lambda_2,\lambda_3$ & Objective tier weights (API parameters \code{m1}, \code{m2}) \\
 $O_{i,t}$ & Offering indicator \\
 $P_i,F_i$ & Passed / failed indicators \\
@@ -626,10 +685,10 @@ $x_{i,t},y_i$ & Placement and selection variables \\ \bottomrule
 \begin{tabularx}{\textwidth}{@{}llX@{}}
 \toprule
 Endpoint & Method & Purpose \\ \midrule
-\code{/api/run} & GET & Solve; parameters \code{case}, \code{program}, \code{major} (\code{cn}), \code{ctdt}, \code{cohort}, \code{years}, \code{terms}, \code{tpy} (\code{terms_per_year}), \code{min}, \code{max}, \code{pin}, \code{exclude}, \code{include}, \code{completed}, \code{failed}, \code{fast_track}, \code{fallback}, \code{c_ideal}, \code{m1}, \code{m2}, \code{w1}, \code{w2} \\
+\code{/api/run} & GET & Solve; parameters \code{case}, \code{program}, \code{major} (\code{cn}), \code{ctdt}, \code{cohort}, \code{years}, \code{terms}, \code{tpy} (\code{terms_per_year}), \code{min}, \code{max} (\code{min_credits}, \code{max_credits}), \code{pin}, \code{exclude} (\code{excluded}), \code{exclude_term} (\code{term_exclude}), \code{include} (\code{included}), \code{completed} (\code{passed}), \code{failed}, \code{fast_track}, \code{fallback}, \code{c_ideal}, \code{m1}, \code{m2}, \code{w1}, \code{w2} \\
 \code{/api/log-timing} & POST & Append one timing record (body limit 64\,KB) \\
 \code{/api/log-timing} & GET & Aggregated timing statistics \\ \bottomrule
-\end{tabularx} % CHECK 
+\end{tabularx}
 
 %=====================================================================
 \begin{thebibliography}{99}
@@ -744,6 +803,12 @@ P.~J. Stuckey, T.~Feydy, A.~Schutt, G.~Tack, and J.~Fischer.
 A.~Schaerf.
 \newblock A survey of automated timetabling.
 \newblock \emph{Artificial Intelligence Review}, 13(2):87--127, 1999.
+
+
+\bibitem{fitctdt}
+Faculty of Information Technology, VNU-HCM University of Science.
+\newblock Undergraduate curricula of the IT specializations and the course-offering plan by cohort (\code{Ke_hoach_mo_hoc_phan_CLC_TCTA.xlsx}).
+\newblock Source data of \code{Data/curriculum/} and \code{Data/ke_hoach_mo_hp.json}.
 
 \end{thebibliography}
 
