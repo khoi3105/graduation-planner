@@ -9,8 +9,8 @@ Theo Mục 3 trong MATHEMATICAL_FORMULATION.md và đề xuất cải tiến:
      x_{i, t} >= O_must_{i, t} khi môn học được yêu cầu trong chương trình đào tạo.
 """
 
-from typing import Dict, Tuple, Any, Optional
-import numpy as np
+from typing import Dict, Tuple
+
 from ortools.sat.python import cp_model
 
 

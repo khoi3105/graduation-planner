@@ -16,10 +16,8 @@ Outputs (overwritten on each run for a clean, consistent snapshot):
 from __future__ import annotations
 
 import concurrent.futures
-import dis
 import json
 import math
-import os
 import platform
 import shutil
 import statistics
@@ -27,7 +25,6 @@ import subprocess
 import sys
 import threading
 import time
-import types
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -410,7 +407,7 @@ sys.path.insert(0, str(ROOT))
 TARGET_DIRS = [
     ROOT / "constraints_engine",
     ROOT / "planner",
-    ROOT / "mvp",
+    ROOT / "curriculum",
 ]
 TARGET_FILES = [
     ROOT / "web_app.py",

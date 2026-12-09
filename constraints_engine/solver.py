@@ -33,53 +33,30 @@ CHỨC NĂNG CỦA MODULE:
 
 from __future__ import annotations
 
-import sys
 import copy
 import math
-from pathlib import Path
+import sys
+from collections import defaultdict
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
 from typing import Dict, List, Tuple, Optional, Any, Union
-from collections import defaultdict
-import numpy as np
+
 from ortools.sat.python import cp_model
 
-from .flags import ConstraintBit, parse_mask
+from .flags import ConstraintBit
+from .objective import build_hierarchical_objective
 from .preprocessor import prepare_academic_data
 from .wrapper import apply_constraints_by_bitmask
-from .objective import build_hierarchical_objective
 
-# Đường dẫn mvp để import schema
+# Gốc dự án để import gói `curriculum` (schema)
 _engine_dir = Path(__file__).resolve().parent
 _group_root = _engine_dir.parent
-_mvp_dir = _group_root / "mvp"
 
-if str(_mvp_dir) not in sys.path:
-    sys.path.insert(0, str(_mvp_dir))
+if str(_group_root) not in sys.path:
+    sys.path.insert(0, str(_group_root))
 
-try:
-    from schema import SolverConfig, SolverOutput, TermSchedule, ScheduledCourse
-except ImportError:
-    @dataclass
-    class ScheduledCourse:
-        course_id: str
-        name: str
-        credits: int
-        group_id: str
-
-    @dataclass
-    class TermSchedule:
-        term: int
-        total_credits: int
-        courses: List[ScheduledCourse]
-
-    @dataclass
-    class SolverOutput:
-        status: str
-        schedule: List[TermSchedule] = field(default_factory=list)
-        unselected_courses: List[str] = field(default_factory=list)
-        error_message: Optional[str] = None
-        diagnostic_report: Optional[Any] = None
+from curriculum.schema import ScheduledCourse, SolverOutput, TermSchedule
 
 
 # =============================================================================
@@ -474,7 +451,6 @@ def solve_academic_plan(
     if status_code in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         alloc_vars = bundle.get("alloc_vars", {})
         id_to_group = bundle.get("id_to_group", {})
-        group_to_id = bundle.get("group_to_id", {})
 
         scheduled_courses_info = []
         for t in range(Ns):

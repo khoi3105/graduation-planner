@@ -1,5 +1,5 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from constraints_engine.preprocessor import load_raw_mvp_data
 from constraints_engine.solver import solve_academic_plan
-from mvp.schema import SolverConfig
+from curriculum.schema import SolverConfig
 
 
 @pytest.fixture(scope="module")

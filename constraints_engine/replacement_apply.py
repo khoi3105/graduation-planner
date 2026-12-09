@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 import threading
-from typing import Dict, Optional, Protocol, Tuple
+from typing import Dict, Optional, Protocol
 
 from .replacement_models import PlanStatus, PlanningSnapshot, compute_data_hash
 from .replacement_service import ReplacementPreview

@@ -4,7 +4,7 @@ import dataclasses
 from ortools.sat.python import cp_model
 
 from constraints_engine.replacement_models import (
-    CourseRecord, GroupRecord, PlanStatus, ReplacementRequest, compute_data_hash,
+    CourseRecord, GroupRecord, PlanStatus,
 )
 from constraints_engine.replacement_service import preview_replacement
 from tests.constraint_engine.test_replacement_contract import make_snapshot, meta, request_for

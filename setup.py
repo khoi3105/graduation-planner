@@ -1,5 +1,5 @@
-from setuptools import find_packages, setup
 from Cython.Build import cythonize
+from setuptools import find_packages, setup
 
 packages = find_packages(include=["constraints_engine*", "planner*"])
 
@@ -11,8 +11,9 @@ setup(
         build_dir="build",
         compiler_directives={
             "language_level": "3",
+            "annotation_typing": False,
             "boundscheck": False,
-            "wraparound": False,
+            "wraparound": True,
         },
     ),
 )

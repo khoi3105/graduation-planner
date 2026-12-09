@@ -7,8 +7,6 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 
-import pytest
-
 import web_app
 from planner import service, timing_log
 

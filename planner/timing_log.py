@@ -15,18 +15,13 @@ RAW_FILENAME = "param_timing.jsonl"
 SUMMARY_FILENAME = "param_timing_summary.log"
 
 _lock = threading.Lock()
+_STAT_KEYS = ("avg_ms", "min_ms", "max_ms", "median_ms", "avg_s", "min_s", "max_s")
 
 
-def _resolve_dir(log_dir: Path | None = None) -> Path:
-    return Path(log_dir) if log_dir is not None else Path(LOG_DIR)
-
-
-def _raw_path(log_dir: Path | None = None) -> Path:
-    return _resolve_dir(log_dir) / RAW_FILENAME
-
-
-def _summary_path(log_dir: Path | None = None) -> Path:
-    return _resolve_dir(log_dir) / SUMMARY_FILENAME
+def _paths(log_dir: Path | None) -> tuple[Path, Path, Path]:
+    """(directory, raw JSONL file, summary report). LOG_DIR is read per call so tests can patch it."""
+    directory = Path(log_dir) if log_dir is not None else Path(LOG_DIR)
+    return directory, directory / RAW_FILENAME, directory / SUMMARY_FILENAME
 
 
 def _is_valid_nonneg_number(value: Any) -> bool:
@@ -41,32 +36,19 @@ def _is_valid_nonneg_number(value: Any) -> bool:
 def compute_stats(values: list[float]) -> dict[str, Any]:
     """Compute count, avg, min, max, median in ms and s."""
     if not values:
-        return {
-            "count": 0,
-            "unit": "ms",
-            "avg_ms": None,
-            "min_ms": None,
-            "max_ms": None,
-            "median_ms": None,
-            "avg_s": None,
-            "min_s": None,
-            "max_s": None,
-        }
+        return {"count": 0, "unit": "ms", **dict.fromkeys(_STAT_KEYS)}
     floats = [float(v) for v in values]
-    avg_val = sum(floats) / len(floats)
-    min_val = min(floats)
-    max_val = max(floats)
-    med_val = statistics.median(floats)
+    avg, low, high = sum(floats) / len(floats), min(floats), max(floats)
     return {
         "count": len(floats),
         "unit": "ms",
-        "avg_ms": round(avg_val, 2),
-        "min_ms": round(min_val, 2),
-        "max_ms": round(max_val, 2),
-        "median_ms": round(med_val, 2),
-        "avg_s": round(avg_val / 1000.0, 4),
-        "min_s": round(min_val / 1000.0, 4),
-        "max_s": round(max_val / 1000.0, 4),
+        "avg_ms": round(avg, 2),
+        "min_ms": round(low, 2),
+        "max_ms": round(high, 2),
+        "median_ms": round(statistics.median(floats), 2),
+        "avg_s": round(avg / 1000.0, 4),
+        "min_s": round(low / 1000.0, 4),
+        "max_s": round(high / 1000.0, 4),
     }
 
 
@@ -85,94 +67,67 @@ def normalize_entry(raw: dict[str, Any]) -> dict[str, Any]:
 
     client_cache_hit = bool(raw.get("client_cache_hit", False))
     server_cache_hit = bool(raw.get("server_cache_hit", False))
-    cache_hit = bool(raw.get("cache_hit", False) or client_cache_hit or server_cache_hit)
-
-    timestamp = raw.get("timestamp")
-    ts_str = str(timestamp) if timestamp else datetime.now().astimezone().isoformat(timespec="seconds")
-
     params = raw.get("params")
-    norm_params = dict(params) if isinstance(params, dict) else {}
-
-    error_val = raw.get("error")
     return {
-        "timestamp": ts_str,
+        "timestamp": str(raw.get("timestamp") or datetime.now().astimezone().isoformat(timespec="seconds")),
         "unit": "ms",
         "source": str(raw.get("source") or "frontend"),
         "trigger": str(raw.get("trigger") or "param:change"),
         "case": str(raw.get("case") or ""),
         "major": str(raw.get("major") or ""),
         "cohort": raw.get("cohort"),
-        "params": norm_params,
+        "params": dict(params) if isinstance(params, dict) else {},
         "status": str(raw.get("status") or "UNKNOWN"),
         "client_elapsed_ms": round(float(client_raw), 2),
         "solver_elapsed_ms": round(float(solver_raw), 2) if solver_raw is not None else None,
         "client_cache_hit": client_cache_hit,
         "server_cache_hit": server_cache_hit,
-        "cache_hit": cache_hit,
+        "cache_hit": bool(raw.get("cache_hit", False) or client_cache_hit or server_cache_hit),
         "query": str(raw.get("query") or ""),
-        "error": str(error_val) if error_val else None,
+        "error": str(raw["error"]) if raw.get("error") else None,
     }
+
+
+# --- statistics ---------------------------------------------------------------------------------
+
+def _is_cold(entry: dict[str, Any]) -> bool:
+    return not entry.get("cache_hit") and entry.get("status") != "ERROR"
+
+
+def _client_stats(entries: list[dict[str, Any]]) -> dict[str, Any]:
+    return compute_stats([float(e["client_elapsed_ms"]) for e in entries])
+
+
+def _solver_stats(entries: list[dict[str, Any]]) -> dict[str, Any]:
+    return compute_stats([float(e["solver_elapsed_ms"]) for e in entries if e.get("solver_elapsed_ms") is not None])
 
 
 def _stats_pair(entries: list[dict[str, Any]]) -> dict[str, Any]:
-    client_vals = [float(e["client_elapsed_ms"]) for e in entries]
-    solver_vals = [float(e["solver_elapsed_ms"]) for e in entries if e.get("solver_elapsed_ms") is not None]
-    return {
-        "client": compute_stats(client_vals),
-        "solver": compute_stats(solver_vals),
-    }
+    return {"client": _client_stats(entries), "solver": _solver_stats(entries)}
 
 
 def _natural_key(key: str) -> tuple[int, int | str]:
-    if key.isdigit():
-        return (0, int(key))
-    return (1, key)
+    return (0, int(key)) if key.isdigit() else (1, key)
+
+
+def _cold_stats_by(entries: list[dict[str, Any]], field: str, sort_key=None, *, with_all: bool = False) -> dict[str, Any]:
+    """Per-value stats of one entry field: cold client/solver timings (plus all client timings)."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for entry in entries:
+        groups.setdefault(str(entry.get(field) or "(none)"), []).append(entry)
+
+    result: dict[str, Any] = {}
+    for key in sorted(groups, key=sort_key):
+        cold = [e for e in groups[key] if _is_cold(e)]
+        result[key] = {"cold_client": _client_stats(cold), "cold_solver": _solver_stats(cold)}
+        if with_all:
+            result[key]["all_client"] = _client_stats(groups[key])
+    return result
 
 
 def build_summary(entries: list[dict[str, Any]]) -> dict[str, Any]:
     """Compute overall and grouped statistics from normalized timing entries."""
-    cold_entries = [e for e in entries if not e.get("cache_hit") and e.get("status") != "ERROR"]
-
-    by_case_groups: dict[str, list[dict[str, Any]]] = {}
-    by_major_groups: dict[str, list[dict[str, Any]]] = {}
-    by_trigger_groups: dict[str, list[dict[str, Any]]] = {}
-
-    for e in entries:
-        case_key = str(e.get("case") or "(none)")
-        by_case_groups.setdefault(case_key, []).append(e)
-
-        major_key = str(e.get("major") or "(none)")
-        by_major_groups.setdefault(major_key, []).append(e)
-
-        trig_key = str(e.get("trigger") or "(none)")
-        by_trigger_groups.setdefault(trig_key, []).append(e)
-
-    by_case: dict[str, Any] = {}
-    for k in sorted(by_case_groups, key=_natural_key):
-        grp = by_case_groups[k]
-        cold_grp = [e for e in grp if not e.get("cache_hit") and e.get("status") != "ERROR"]
-        by_case[k] = {
-            "cold_client": compute_stats([float(e["client_elapsed_ms"]) for e in cold_grp]),
-            "cold_solver": compute_stats([float(e["solver_elapsed_ms"]) for e in cold_grp if e.get("solver_elapsed_ms") is not None]),
-            "all_client": compute_stats([float(e["client_elapsed_ms"]) for e in grp]),
-        }
-
-    by_major: dict[str, Any] = {}
-    for k in sorted(by_major_groups):
-        cold_grp = [e for e in by_major_groups[k] if not e.get("cache_hit") and e.get("status") != "ERROR"]
-        by_major[k] = {
-            "cold_client": compute_stats([float(e["client_elapsed_ms"]) for e in cold_grp]),
-            "cold_solver": compute_stats([float(e["solver_elapsed_ms"]) for e in cold_grp if e.get("solver_elapsed_ms") is not None]),
-        }
-
-    by_trigger: dict[str, Any] = {}
-    for k in sorted(by_trigger_groups):
-        cold_grp = [e for e in by_trigger_groups[k] if not e.get("cache_hit") and e.get("status") != "ERROR"]
-        by_trigger[k] = {
-            "cold_client": compute_stats([float(e["client_elapsed_ms"]) for e in cold_grp]),
-            "cold_solver": compute_stats([float(e["solver_elapsed_ms"]) for e in cold_grp if e.get("solver_elapsed_ms") is not None]),
-        }
-
+    cold_entries = [e for e in entries if _is_cold(e)]
     return {
         "unit": "ms",
         "secondary_unit": "s",
@@ -182,28 +137,60 @@ def build_summary(entries: list[dict[str, Any]]) -> dict[str, Any]:
         "error_entries": sum(1 for e in entries if e.get("status") == "ERROR"),
         "cold_solves": _stats_pair(cold_entries),
         "all_runs": _stats_pair(entries),
-        "by_case": by_case,
-        "by_major": by_major,
-        "by_trigger": by_trigger,
+        "by_case": _cold_stats_by(entries, "case", _natural_key, with_all=True),
+        "by_major": _cold_stats_by(entries, "major"),
+        "by_trigger": _cold_stats_by(entries, "trigger"),
     }
 
 
+# --- human-readable report ----------------------------------------------------------------------
+
 def _fmt_num(val: float | None, decimals: int = 2) -> str:
-    if val is None:
-        return "-"
-    return f"{val:.{decimals}f}"
+    return "-" if val is None else f"{val:.{decimals}f}"
 
 
 def _fmt_params(params: dict[str, Any]) -> str:
     if not params:
         return "-"
-    terms = params.get("terms", "-")
-    cmin = params.get("min", "-")
-    cmax = params.get("max", "-")
-    ideal = params.get("c_ideal", "-")
-    m1 = params.get("m1", "-")
-    m2 = params.get("m2", "-")
-    return f"T={terms} [{cmin}-{cmax}] id={ideal} M={m1}/{m2}"
+    get = lambda key: params.get(key, "-")  # noqa: E731
+    return f"T={get('terms')} [{get('min')}-{get('max')}] id={get('c_ideal')} M={get('m1')}/{get('m2')}"
+
+
+def _section(title: str, header: str, rows: list[str], width: int = 116) -> list[str]:
+    return ["", title, "-" * width, header, "-" * width, *rows]
+
+
+def _overall_section(title: str, rows: list[tuple[str, dict[str, Any]]]) -> list[str]:
+    header = (
+        f"  {'Metric':<28} {'Count':>7} {'Avg (ms)':>12} {'Min (ms)':>12} {'Max (ms)':>12} "
+        f"{'Median (ms)':>13} {'Avg (s)':>10} {'Min (s)':>10} {'Max (s)':>10}"
+    )
+    return _section(title, header, [
+        f"  {label:<28} {st['count']:>7} {_fmt_num(st['avg_ms']):>12} {_fmt_num(st['min_ms']):>12} "
+        f"{_fmt_num(st['max_ms']):>12} {_fmt_num(st['median_ms']):>13} "
+        f"{_fmt_num(st['avg_s'], 4):>10} {_fmt_num(st['min_s'], 4):>10} {_fmt_num(st['max_s'], 4):>10}"
+        for label, st in rows
+    ])
+
+
+def _grouped_section(title: str, column: str, width: int, groups: dict[str, Any], *, client_avg_seconds: bool = False) -> list[str]:
+    """One row per group of cold client/solver stats; the by-case table adds a client average in seconds."""
+    header = f"  {column:<{width}} {'Count':>6} {'Client Avg(ms)':>15} {'Client Min(ms)':>15} {'Client Max(ms)':>15} "
+    if client_avg_seconds:
+        header += f"{'Client Avg(s)':>14} "
+    header += f"{'Solver Avg(ms)':>15} {'Solver Min(ms)':>15} {'Solver Max(ms)':>15}"
+
+    rows = []
+    for name, grp in groups.items():
+        cc, cs = grp["cold_client"], grp["cold_solver"]
+        row = (
+            f"  {name:<{width}} {cc['count']:>6} {_fmt_num(cc['avg_ms']):>15} {_fmt_num(cc['min_ms']):>15} "
+            f"{_fmt_num(cc['max_ms']):>15} "
+        )
+        if client_avg_seconds:
+            row += f"{_fmt_num(cc['avg_s'], 4):>14} "
+        rows.append(row + f"{_fmt_num(cs['avg_ms']):>15} {_fmt_num(cs['min_ms']):>15} {_fmt_num(cs['max_ms']):>15}")
+    return _section(title, header, rows)
 
 
 def format_summary_text(
@@ -213,117 +200,51 @@ def format_summary_text(
     log_dir: Path,
 ) -> str:
     """Format a human-readable report with Avg/Min/Max and explicit units (ms and s)."""
-    now_str = datetime.now().astimezone().isoformat(timespec="seconds")
-    raw_file = _raw_path(log_dir)
     lines: list[str] = [
         "=" * 116,
         "  BÁO CÁO ĐO THỜI GIAN THAY ĐỔI PARAMETER -> SOLVER TRẢ KẾT QUẢ",
         "=" * 116,
-        f"  Cập nhật lúc      : {now_str}",
+        f"  Cập nhật lúc      : {datetime.now().astimezone().isoformat(timespec='seconds')}",
         f"  Thư mục log       : {log_dir}",
-        f"  File log chi tiết : {raw_file}",
+        f"  File log chi tiết : {_paths(log_dir)[1]}",
         "  Đơn vị đo chính   : milliseconds (ms) | Quy đổi phụ: seconds (s), với 1 s = 1000 ms",
         "  Giải thích chỉ số :",
         "    - Client End-to-End (ms): Thời gian từ lúc chỉnh parameter ở frontend (performance.now()) tới khi nhận xong kết quả từ /api/run.",
         "    - CP-SAT Solver (ms)    : Thời gian xử lý thuần của bộ giải CP-SAT ở backend (elapsed_ms).",
-        "",
-        "1. TỔNG HỢP CHUNG (COLD SOLVES - KHÔNG CACHE)",
-        "-" * 116,
-        f"  {'Metric':<28} {'Count':>7} {'Avg (ms)':>12} {'Min (ms)':>12} {'Max (ms)':>12} {'Median (ms)':>13} {'Avg (s)':>10} {'Min (s)':>10} {'Max (s)':>10}",
-        "-" * 116,
     ]
-
-    for label, st in (
-        ("Client End-to-End", summary["cold_solves"]["client"]),
-        ("CP-SAT Solver", summary["cold_solves"]["solver"]),
-    ):
-        lines.append(
-            f"  {label:<28} {st['count']:>7} {_fmt_num(st['avg_ms']):>12} {_fmt_num(st['min_ms']):>12} "
-            f"{_fmt_num(st['max_ms']):>12} {_fmt_num(st['median_ms']):>13} "
-            f"{_fmt_num(st['avg_s'], 4):>10} {_fmt_num(st['min_s'], 4):>10} {_fmt_num(st['max_s'], 4):>10}"
-        )
-
-    lines.extend([
-        "",
-        "2. TỔNG HỢP TOÀN BỘ LƯỢT ĐO (BAO GỒM CACHE HIT)",
-        "-" * 116,
-        f"  {'Metric':<28} {'Count':>7} {'Avg (ms)':>12} {'Min (ms)':>12} {'Max (ms)':>12} {'Median (ms)':>13} {'Avg (s)':>10} {'Min (s)':>10} {'Max (s)':>10}",
-        "-" * 116,
+    cold, all_runs = summary["cold_solves"], summary["all_runs"]
+    lines += _overall_section("1. TỔNG HỢP CHUNG (COLD SOLVES - KHÔNG CACHE)", [
+        ("Client End-to-End", cold["client"]), ("CP-SAT Solver", cold["solver"]),
     ])
-    for label, st in (
-        ("Client End-to-End (All)", summary["all_runs"]["client"]),
-        ("CP-SAT Solver (All)", summary["all_runs"]["solver"]),
-    ):
-        lines.append(
-            f"  {label:<28} {st['count']:>7} {_fmt_num(st['avg_ms']):>12} {_fmt_num(st['min_ms']):>12} "
-            f"{_fmt_num(st['max_ms']):>12} {_fmt_num(st['median_ms']):>13} "
-            f"{_fmt_num(st['avg_s'], 4):>10} {_fmt_num(st['min_s'], 4):>10} {_fmt_num(st['max_s'], 4):>10}"
-        )
-
-    lines.extend([
-        "",
-        "3. THỐNG KÊ THEO TỪNG TEST CASE (COLD SOLVES)",
-        "-" * 116,
-        f"  {'Case':<10} {'Count':>6} {'Client Avg(ms)':>15} {'Client Min(ms)':>15} {'Client Max(ms)':>15} {'Client Avg(s)':>14} {'Solver Avg(ms)':>15} {'Solver Min(ms)':>15} {'Solver Max(ms)':>15}",
-        "-" * 116,
+    lines += _overall_section("2. TỔNG HỢP TOÀN BỘ LƯỢT ĐO (BAO GỒM CACHE HIT)", [
+        ("Client End-to-End (All)", all_runs["client"]), ("CP-SAT Solver (All)", all_runs["solver"]),
     ])
-    for case_id, grp in summary["by_case"].items():
-        cc = grp["cold_client"]
-        cs = grp["cold_solver"]
-        lines.append(
-            f"  {case_id:<10} {cc['count']:>6} {_fmt_num(cc['avg_ms']):>15} {_fmt_num(cc['min_ms']):>15} "
-            f"{_fmt_num(cc['max_ms']):>15} {_fmt_num(cc['avg_s'], 4):>14} "
-            f"{_fmt_num(cs['avg_ms']):>15} {_fmt_num(cs['min_ms']):>15} {_fmt_num(cs['max_ms']):>15}"
-        )
-
-    lines.extend([
-        "",
-        "4. THỐNG KÊ THEO CHUYÊN NGÀNH / MAJOR (COLD SOLVES)",
-        "-" * 116,
-        f"  {'Major':<12} {'Count':>6} {'Client Avg(ms)':>15} {'Client Min(ms)':>15} {'Client Max(ms)':>15} {'Solver Avg(ms)':>15} {'Solver Min(ms)':>15} {'Solver Max(ms)':>15}",
-        "-" * 116,
-    ])
-    for major, grp in summary["by_major"].items():
-        cc = grp["cold_client"]
-        cs = grp["cold_solver"]
-        lines.append(
-            f"  {major:<12} {cc['count']:>6} {_fmt_num(cc['avg_ms']):>15} {_fmt_num(cc['min_ms']):>15} "
-            f"{_fmt_num(cc['max_ms']):>15} {_fmt_num(cs['avg_ms']):>15} {_fmt_num(cs['min_ms']):>15} {_fmt_num(cs['max_ms']):>15}"
-        )
-
-    lines.extend([
-        "",
-        "5. THỐNG KÊ THEO LOẠI THAY ĐỔI PARAMETER / TRIGGER (COLD SOLVES)",
-        "-" * 116,
-        f"  {'Trigger':<22} {'Count':>6} {'Client Avg(ms)':>15} {'Client Min(ms)':>15} {'Client Max(ms)':>15} {'Solver Avg(ms)':>15} {'Solver Min(ms)':>15} {'Solver Max(ms)':>15}",
-        "-" * 116,
-    ])
-    for trigger, grp in summary["by_trigger"].items():
-        cc = grp["cold_client"]
-        cs = grp["cold_solver"]
-        lines.append(
-            f"  {trigger:<22} {cc['count']:>6} {_fmt_num(cc['avg_ms']):>15} {_fmt_num(cc['min_ms']):>15} "
-            f"{_fmt_num(cc['max_ms']):>15} {_fmt_num(cs['avg_ms']):>15} {_fmt_num(cs['min_ms']):>15} {_fmt_num(cs['max_ms']):>15}"
-        )
-
-    lines.extend([
-        "",
+    lines += _grouped_section(
+        "3. THỐNG KÊ THEO TỪNG TEST CASE (COLD SOLVES)", "Case", 10, summary["by_case"], client_avg_seconds=True,
+    )
+    lines += _grouped_section("4. THỐNG KÊ THEO CHUYÊN NGÀNH / MAJOR (COLD SOLVES)", "Major", 12, summary["by_major"])
+    lines += _grouped_section(
+        "5. THỐNG KÊ THEO LOẠI THAY ĐỔI PARAMETER / TRIGGER (COLD SOLVES)", "Trigger", 22, summary["by_trigger"],
+    )
+    lines += _section(
         "6. CHI TIẾT TỪNG LƯỢT ĐO",
-        "-" * 136,
-        f"  {'#':>3} {'Timestamp':<25} {'Source':<15} {'Case':<5} {'Major':<7} {'Trigger':<18} {'Params':<32} {'Status':<10} {'Cache':<6} {'Client(ms)':>11} {'Solver(ms)':>11}",
-        "-" * 136,
-    ])
-    for idx, e in enumerate(entries, start=1):
-        cache_lbl = "HIT" if e.get("cache_hit") else "COLD"
-        lines.append(
+        f"  {'#':>3} {'Timestamp':<25} {'Source':<15} {'Case':<5} {'Major':<7} {'Trigger':<18} {'Params':<32} "
+        f"{'Status':<10} {'Cache':<6} {'Client(ms)':>11} {'Solver(ms)':>11}",
+        [
             f"  {idx:>3} {str(e.get('timestamp', '')):<25} {str(e.get('source', '')):<15} "
             f"{str(e.get('case', '')):<5} {str(e.get('major', '')):<7} {str(e.get('trigger', '')):<18} "
-            f"{_fmt_params(e.get('params') or {}):<32} {str(e.get('status', '')):<10} {cache_lbl:<6} "
+            f"{_fmt_params(e.get('params') or {}):<32} {str(e.get('status', '')):<10} "
+            f"{'HIT' if e.get('cache_hit') else 'COLD':<6} "
             f"{_fmt_num(e.get('client_elapsed_ms')):>11} {_fmt_num(e.get('solver_elapsed_ms')):>11}"
-        )
+            for idx, e in enumerate(entries, start=1)
+        ],
+        width=136,
+    )
     lines.append("=" * 136)
     return "\n".join(lines) + "\n"
 
+
+# --- log files ----------------------------------------------------------------------------------
 
 def _read_entries_unlocked(raw_file: Path) -> list[dict[str, Any]]:
     if not raw_file.exists():
@@ -331,11 +252,8 @@ def _read_entries_unlocked(raw_file: Path) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
     with open(raw_file, "r", encoding="utf-8") as fh:
         for line in fh:
-            text = line.strip()
-            if not text:
-                continue
             try:
-                parsed = json.loads(text)
+                parsed = json.loads(line)
             except json.JSONDecodeError:
                 continue
             if isinstance(parsed, dict):
@@ -343,68 +261,59 @@ def _read_entries_unlocked(raw_file: Path) -> list[dict[str, Any]]:
     return entries
 
 
-def _write_summary_unlocked(entries: list[dict[str, Any]], target_dir: Path) -> dict[str, Any]:
-    summary = build_summary(entries)
-    summary_path = _summary_path(target_dir)
-    text = format_summary_text(entries, summary, log_dir=target_dir)
+def _write_summary_unlocked(entries: list[dict[str, Any]], summary: dict[str, Any], directory: Path) -> None:
+    summary_path = _paths(directory)[2]
     staging = summary_path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
-    staging.write_text(text, encoding="utf-8")
+    staging.write_text(format_summary_text(entries, summary, log_dir=directory), encoding="utf-8")
     os.replace(staging, summary_path)
-    return summary
+
+
+def _report(directory: Path, summary: dict[str, Any], **extra: Any) -> dict[str, Any]:
+    _, raw_file, summary_file = _paths(directory)
+    return {
+        "ok": True,
+        "unit": "ms",
+        "log_dir": str(directory),
+        "raw_file": str(raw_file),
+        "summary_file": str(summary_file),
+        **extra,
+        "summary": summary,
+    }
 
 
 def record_timing(entry: dict[str, Any], *, log_dir: Path | None = None) -> dict[str, Any]:
     """Append a single timing entry to JSONL and regenerate the summary report."""
     normalized = normalize_entry(entry)
-    target_dir = _resolve_dir(log_dir)
-    raw_file = _raw_path(target_dir)
-    summary_file = _summary_path(target_dir)
+    directory, raw_file, _ = _paths(log_dir)
 
     with _lock:
-        target_dir.mkdir(parents=True, exist_ok=True)
+        directory.mkdir(parents=True, exist_ok=True)
         with open(raw_file, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(normalized, ensure_ascii=False) + "\n")
         entries = _read_entries_unlocked(raw_file)
-        summary = _write_summary_unlocked(entries, target_dir)
+        summary = build_summary(entries)
+        _write_summary_unlocked(entries, summary, directory)
 
-    return {
-        "ok": True,
-        "unit": "ms",
-        "log_dir": str(target_dir),
-        "raw_file": str(raw_file),
-        "summary_file": str(summary_file),
-        "entry": normalized,
-        "summary": summary,
-    }
+    return _report(directory, summary, entry=normalized)
 
 
 def summarize_log(*, log_dir: Path | None = None) -> dict[str, Any]:
     """Read existing JSONL timing logs and return computed summary statistics."""
-    target_dir = _resolve_dir(log_dir)
-    raw_file = _raw_path(target_dir)
-    summary_file = _summary_path(target_dir)
+    directory, raw_file, summary_file = _paths(log_dir)
 
     with _lock:
         entries = _read_entries_unlocked(raw_file)
         summary = build_summary(entries)
         if entries and not summary_file.exists():
-            target_dir.mkdir(parents=True, exist_ok=True)
-            _write_summary_unlocked(entries, target_dir)
+            directory.mkdir(parents=True, exist_ok=True)
+            _write_summary_unlocked(entries, summary, directory)
 
-    return {
-        "ok": True,
-        "unit": "ms",
-        "log_dir": str(target_dir),
-        "raw_file": str(raw_file),
-        "summary_file": str(summary_file),
-        "summary": summary,
-    }
+    return _report(directory, summary)
 
 
 def clear_logs(*, log_dir: Path | None = None) -> None:
     """Remove raw and summary timing log files if present."""
-    target_dir = _resolve_dir(log_dir)
+    _, raw_file, summary_file = _paths(log_dir)
     with _lock:
-        for path in (_raw_path(target_dir), _summary_path(target_dir)):
-            if path.exists():
-                path.unlink()
+        for path in (raw_file, summary_file):
+            path.unlink(missing_ok=True)

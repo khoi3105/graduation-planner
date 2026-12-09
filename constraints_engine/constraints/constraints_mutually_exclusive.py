@@ -12,7 +12,8 @@ MỞ RỘNG (Nhiệm vụ 1 - Học phần tương đương, xem docs/EQUIVALENT
   Sinh viên chỉ được tích lũy tối đa 1 môn trong nhóm tương đương, tránh tính trùng tín chỉ 2 lần.
 """
 
-from typing import Dict, List, Optional, Any
+from typing import Dict, Any
+
 from ortools.sat.python import cp_model
 
 

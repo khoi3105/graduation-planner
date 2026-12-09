@@ -16,6 +16,8 @@ import unicodedata
 _DECORATION = re.compile(r"[!=\-]{4,}")
 _SECTION_SPLIT = re.compile(r"\s\*\s")
 _FALLBACK_LENGTH = 240
+# Engine field -> /api/run query key.
+_PARAM_KEYS = {"terms": "terms", "min_credits": "min", "max_credits": "max"}
 
 
 def summarize_error(raw: str | None, report=None) -> dict | None:
@@ -33,22 +35,24 @@ def summarize_error(raw: str | None, report=None) -> dict | None:
         options = _options(getattr(report, "user_options", None))
         if options:
             fix = "Bạn có thể: " + "; hoặc ".join(o["label"] for o in options) + "."
-        apply = _option_apply(options[0]) if options else _apply(getattr(report, "fix_params", None))
+        apply = (
+            _button("Áp dụng: " + options[0]["label"], options[0]["params"])
+            if options else _fix_button(getattr(report, "fix_params", None))
+        )
         return _short(
-            message, fix, raw, _steps(report), apply,
+            message, fix, _steps(report), apply,
             reasons=list(getattr(report, "user_reasons", None) or []), options=options,
         )
     text = unicodedata.normalize("NFC", str(raw))
     # One-line engine statuses (no diagnosis was run): replace the technical wording.
     if "hết thời gian" in text:
-        return _short("Hết thời gian tìm lộ trình.", "Hãy thử lại hoặc nới bớt điều kiện.", raw)
+        return _short("Hết thời gian tìm lộ trình.", "Hãy thử lại hoặc nới bớt điều kiện.")
     if "Status: INFEASIBLE" in text:
         # Auto-fallback was off, so nothing was tried: offer to let the engine find the fix.
         return _short(
             "Không lập được lộ trình với các điều kiện này.",
             "Bật tự điều chỉnh để hệ thống tìm số kỳ hoặc trần tín chỉ phù hợp.",
-            raw,
-            apply={"label": "Tự tìm cách sửa", "params": {"fallback": "1"}},
+            apply=_button("Tự tìm cách sửa", {"fallback": "1"}),
         )
     cleaned = re.sub(r"\s+", " ", _DECORATION.sub(" ", text)).strip()
 
@@ -78,7 +82,7 @@ def summarize_error(raw: str | None, report=None) -> dict | None:
 
 
 def _short(
-    message: str, fix: str, raw: str, steps: list[dict] | None = None, apply: dict | None = None,
+    message: str, fix: str, steps: list[dict] | None = None, apply: dict | None = None,
     reasons: list[str] | None = None, options: list[dict] | None = None,
 ) -> dict:
     """What the page shows: the cause (headline), why (items), what to do (suggestions).
@@ -98,24 +102,22 @@ def _short(
     }
 
 
+def _query_params(engine_params: dict | None) -> dict[str, str]:
+    """Engine fields -> /api/run query keys (unknown fields are dropped)."""
+    return {_PARAM_KEYS[k]: str(v) for k, v in (engine_params or {}).items() if k in _PARAM_KEYS}
+
+
 def _options(user_options: list[dict] | None) -> list[dict]:
     """Engine options -> [{"label": "học 11 kỳ", "params": {"terms": "11"}, "current": True}] (query keys)."""
-    result = []
-    for option in user_options or []:
-        params = {_PARAM_KEYS[k]: str(v) for k, v in (option.get("params") or {}).items() if k in _PARAM_KEYS}
-        result.append({"label": option["text"], "params": params, "current": bool(option.get("current"))})
-    return result
+    return [
+        {"label": option["text"], "params": _query_params(option.get("params")), "current": bool(option.get("current"))}
+        for option in user_options or []
+    ]
 
 
-def _option_apply(option: dict) -> dict | None:
-    """The page's one-click button for the first verified option."""
-    if not option["params"]:
-        return None
-    return {"label": "Áp dụng: " + option["label"], "params": option["params"]}
-
-
-# Engine field -> /api/run query key, and how the new value reads on the button.
-_PARAM_KEYS = {"terms": "terms", "min_credits": "min", "max_credits": "max"}
+def _button(label: str, params: dict[str, str]) -> dict | None:
+    """A one-click button that re-runs the plan with `params`; None when there is nothing to apply."""
+    return {"label": label, "params": params} if params else None
 
 
 def _param_text(key: str, value: int) -> str:
@@ -126,22 +128,15 @@ def _param_text(key: str, value: int) -> str:
     return "bỏ sàn tín chỉ" if value <= 0 else f"sàn {value} TC/kỳ"
 
 
-def _apply(fix_params: dict | None) -> dict | None:
+def _fix_button(fix_params: dict | None) -> dict | None:
     """A one-click fix: the query params that reproduce the rescued plan, plus a button label.
 
     The engine relaxed some limits to find a plan; without this the page keeps showing the old
     limits and the user has no way to adopt the new ones except retyping them.
     """
-    if not fix_params:
-        return None
-    parts = [(k, int(v)) for k, v in fix_params.items() if k in _PARAM_KEYS]
-    if not parts:
-        return None
-    label = ", ".join(_param_text(k, v) for k, v in parts)
-    return {
-        "label": "Giữ thiết lập mới: " + label,
-        "params": {_PARAM_KEYS[k]: str(v) for k, v in parts},
-    }
+    parts = [(k, int(v)) for k, v in (fix_params or {}).items() if k in _PARAM_KEYS]
+    label = "Giữ thiết lập mới: " + ", ".join(_param_text(k, v) for k, v in parts)
+    return _button(label, _query_params(dict(parts)))
 
 
 def _steps(report) -> list[dict]:
@@ -156,5 +151,5 @@ def _steps(report) -> list[dict]:
 def _bullets(section: str | None, marker: str) -> list[str]:
     if not section:
         return []
-    pieces = re.split(rf"\[{re.escape(marker)}\]", section)
+    pieces = re.split(rf"\[{re.escape(marker)}]", section)
     return [piece.strip(" ;.") for piece in pieces if piece.strip(" ;.")]

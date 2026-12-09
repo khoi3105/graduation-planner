@@ -1,7 +1,7 @@
 """Regression tests for unreachable Tier 2 (CREDIT_MILESTONES) gate in diagnose_and_relax (TASK-04)."""
 
 from constraints_engine.solver import RootCauseType, diagnose_and_relax
-from mvp.schema import Course, Group, SolverConfig
+from curriculum.schema import Course, Group, SolverConfig
 
 
 def test_tier2_milestone_relaxation_triggers_from_bundle_milestones():

@@ -1,12 +1,14 @@
 """Load -> solve -> analyse -> serialise.
 
 `solve_plan(request)` is the only entry point. Results are cached per (request, input-file
-stamp) and the number of simultaneous CP-SAT solves is capped.
+stamp), identical concurrent requests share one solve, and the number of simultaneous CP-SAT
+solves is capped.
 """
 from __future__ import annotations
 
+import contextlib
 import copy
-
+import io
 import logging
 import threading
 import time
@@ -15,11 +17,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from constraints_engine import load_equivalent_courses, solve_academic_plan
-from mvp.convert_data import load_curriculum_and_offerings
-from mvp.schema import SolverConfig
+from constraints_engine import (
+    build_availability_matrix,
+    build_curriculum_matrices,
+    build_index_mappings,
+    load_equivalent_courses,
+    solve_academic_plan,
+)
+from curriculum.convert_data import load_curriculum_and_offerings
+from curriculum.schema import SolverConfig
 from tests.cases import get_test_case, get_test_case_failed, list_test_cases
-
+from tests.cases.display import print_group_credit_summary, print_schedule
 from .diagnostics import summarize_error
 from .explain import ExplainContext, explain_course
 from .graph import CourseGraph
@@ -38,8 +46,10 @@ log = logging.getLogger("planner.service")
 # One flag per constraint implemented by constraints_engine; "1" enables it.
 ENABLE_ALL_CONSTRAINTS = "1" * 9
 MAX_CONCURRENT_SOLVES = 2
-RESULT_CACHE_SIZE = 64  # headroom for speculative warm-up results
+RESULT_CACHE_SIZE = 64
 _EQUIVALENT_COURSES_FILE = OFFERINGS_FILE.parent / "equivalent_courses.json"
+# PlanRequest field -> solve_academic_plan keyword, for the objective weights a request may override.
+_OBJECTIVE_OPTIONS = {"c_ideal": "C_ideal", "m1": "M1", "m2": "M2", "w1": "w1", "w2": "w2"}
 
 
 @dataclass(frozen=True)
@@ -56,7 +66,7 @@ class PlanInputs:
 
     @property
     def last_done_term(self) -> int:
-        return max(list(self.completed.values()) + list(self.failed.values()), default=0)
+        return max([*self.completed.values(), *self.failed.values()], default=0)
 
 
 class _LruCache:
@@ -84,111 +94,63 @@ _results = _LruCache(RESULT_CACHE_SIZE)
 _inputs_cache = _LruCache(16)
 _equiv_cache = _LruCache(4)
 _solve_slots = threading.BoundedSemaphore(MAX_CONCURRENT_SOLVES)
-
-# Single-flight and activity tracking, used by planner.warmup so speculative solves never get in
-# the way of a real request and an identical request is never solved twice.
 _flight_lock = threading.Lock()
-_inflight: dict = {}
-_foreground = 0
-_last_foreground_end = 0.0
-_listeners: list = []
+_inflight: dict[Any, threading.Event] = {}  # request key -> set when its solve has finished
 
 
-def add_request_listener(callback) -> None:
-    """`callback(request)` runs after every successful foreground solve."""
-    _listeners.append(callback)
-
-
-def is_idle(grace_seconds: float = 2.0) -> bool:
-    """No real request is running and none finished in the last `grace_seconds`."""
-    with _flight_lock:
-        return _foreground == 0 and (time.monotonic() - _last_foreground_end) >= grace_seconds
-
-
-def _load_equivalent_groups(path: Path | None = None) -> list:
-    target = path or _EQUIVALENT_COURSES_FILE
-    key = file_stamp(target)
+def _load_equivalent_groups() -> list:
+    key = file_stamp(_EQUIVALENT_COURSES_FILE)
     cached = _equiv_cache.get(key)
     if cached is not None:
         return cached
     try:
-        groups = load_equivalent_courses(target)
+        groups = load_equivalent_courses(_EQUIVALENT_COURSES_FILE)
     except Exception:  # noqa: BLE001 - missing/corrupt optional file must not break /api/run
-        log.warning("Could not load equivalent courses from %s; continuing without equivalence mapping", target, exc_info=True)
+        log.warning(
+            "Could not load equivalent courses from %s; continuing without equivalence mapping",
+            _EQUIVALENT_COURSES_FILE, exc_info=True,
+        )
         return []
     _equiv_cache.put(key, groups)
     return groups
 
 
-def _cache_key(request: PlanRequest):
-    curriculum, _ = resolve_curriculum_path(request.major, request.ctdt)
-    return (request, file_stamp(curriculum, OFFERINGS_FILE, DEPENDENCIES_FILE, _EQUIVALENT_COURSES_FILE))
+def _input_stamp(curriculum: Path, offerings: Path = OFFERINGS_FILE) -> tuple:
+    return file_stamp(curriculum, offerings, DEPENDENCIES_FILE, _EQUIVALENT_COURSES_FILE)
 
 
-def has_cached(request: PlanRequest) -> bool:
-    try:
-        return _results.get(_cache_key(request)) is not None
-    except Exception:  # noqa: BLE001
-        return False
-
-
-def solve_plan(request: PlanRequest, *, background: bool = False) -> dict:
-    """Solve (or fetch from cache). `background=True` marks a speculative warm-up solve."""
-    global _foreground
+def solve_plan(request: PlanRequest) -> dict:
+    """Solve (or fetch from cache). Identical concurrent requests wait for one solve."""
     horizon = resolve_horizon(request)
-    key = _cache_key(request)
+    curriculum, major = resolve_curriculum_path(request.major, request.ctdt)
+    key = (request, _input_stamp(curriculum))
 
-    cached = _results.get(key)
-    if cached is not None:
-        return {**cached, "cache_hit": True}
-
-    # Single flight: if the same request is already being solved (possibly by the warmer), wait
-    # for that result instead of solving it again.
-    with _flight_lock:
-        waiting_on = _inflight.get(key)
-        if waiting_on is None:
-            _inflight[key] = threading.Event()
-        if not background:
-            _foreground += 1
-    if waiting_on is not None:
-        try:
-            waiting_on.wait()
-        finally:
-            if not background:
-                _end_foreground()
+    while True:
         cached = _results.get(key)
-        return {**cached, "cache_hit": True} if cached is not None else solve_plan(request, background=background)
+        if cached is not None:
+            return {**cached, "cache_hit": True}
+        with _flight_lock:
+            pending = _inflight.get(key)
+            if pending is None:
+                _inflight[key] = threading.Event()
+        if pending is None:
+            break
+        pending.wait()  # then loop: read its result, or take over if that solve failed
 
     try:
         with _solve_slots:
-            curriculum, major = resolve_curriculum_path(request.major, request.ctdt)
             inputs = load_inputs(request, curriculum, major)
             config = build_config(inputs, request, horizon)
-            engine_terms = engine_offered_terms(inputs, config, horizon, request)
+            engine_terms = engine_offered_terms(inputs, horizon, request)
             output, elapsed, summary_text = run_solver(inputs, request, horizon, config)
-        output = without_rescue_plan(output)
-        payload = serialize_plan(request, horizon, inputs, output, elapsed, engine_terms, summary_text=summary_text)
+        payload = serialize_plan(
+            request, horizon, inputs, without_rescue_plan(output), elapsed, engine_terms, summary_text=summary_text,
+        )
         _results.put(key, payload)
+        return payload
     finally:
         with _flight_lock:
             _inflight.pop(key).set()
-        if not background:
-            _end_foreground()
-
-    if not background:
-        for callback in _listeners:
-            try:
-                callback(request)
-            except Exception:  # noqa: BLE001 - warm-up hooks must never break a response
-                log.warning("request listener failed", exc_info=True)
-    return payload
-
-
-def _end_foreground() -> None:
-    global _foreground, _last_foreground_end
-    with _flight_lock:
-        _foreground -= 1
-        _last_foreground_end = time.monotonic()
 
 
 def without_rescue_plan(output):
@@ -199,7 +161,7 @@ def without_rescue_plan(output):
     confusing. The student gets the reasons and the verified options instead (see diagnostics) and
     picks one, which re-solves with the new inputs.
     """
-    if output is None or output.status in ("OPTIMAL", "FEASIBLE") or not output.schedule:
+    if output.status in ("OPTIMAL", "FEASIBLE") or not output.schedule:
         return output
     hidden = copy.copy(output)
     hidden.schedule = []
@@ -208,45 +170,30 @@ def without_rescue_plan(output):
 
 def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInputs:
     default_completed, case_name, default_cohort = get_test_case(request.case)
-    default_failed = get_test_case_failed(request.case)
-    if request.completed:
+    imported = bool(request.completed) or request.case == "imported"
+    if imported:
         completed = request.completed_courses
         case_name = f"Imported ({len(completed)} passed)"
-        raw_failed = request.failed_courses
-    elif request.case == "imported":
-        completed = {}
-        case_name = "Imported (0 passed)"
-        raw_failed = request.failed_courses
     else:
         completed = default_completed
-        raw_failed = request.failed_courses if request.failed else default_failed
-    failed = {cid: t for cid, t in raw_failed.items() if cid not in completed}
+    raw_failed = request.failed_courses if imported or request.failed else get_test_case_failed(request.case)
+    failed = {cid: term for cid, term in raw_failed.items() if cid not in completed}
     cohort = request.cohort if request.cohort is not None else default_cohort
     offerings = cohort_offerings_path(OFFERINGS_FILE, cohort)
-    cache_key = (
-        request.case,
-        request.completed,
-        request.failed,
-        cohort,
-        major,
-        str(curriculum),
-        str(offerings),
-        file_stamp(curriculum, offerings, DEPENDENCIES_FILE, _EQUIVALENT_COURSES_FILE),
-    )
+
+    cache_key = (request.case, request.completed, request.failed, cohort, major, _input_stamp(curriculum, offerings))
     cached = _inputs_cache.get(cache_key)
     if cached is not None:
         return cached
 
     paths = dict(ctdt_path=curriculum, mo_hp_path=offerings, dependencies_path=DEPENDENCIES_FILE)
-
     # convert_data owns the "has an offering" filter, so it is asked twice rather than
     # re-implemented here.
     groups, courses = load_curriculum_and_offerings(**paths, filter_no_offerings=True)
     _, all_courses = load_curriculum_and_offerings(**paths)
-    equivalent_groups = _load_equivalent_groups()
     inputs = PlanInputs(
         groups, courses, all_courses, completed, case_name, cohort, major,
-        failed=failed, equivalent_groups=equivalent_groups,
+        failed=failed, equivalent_groups=_load_equivalent_groups(),
     )
     _inputs_cache.put(cache_key, inputs)
     return inputs
@@ -267,7 +214,7 @@ def build_config(inputs: PlanInputs, request: PlanRequest, horizon: Horizon) -> 
     )
 
 
-def engine_offered_terms(inputs: PlanInputs, config, horizon: Horizon, request: PlanRequest) -> dict[str, list[int]] | None:
+def engine_offered_terms(inputs: PlanInputs, horizon: Horizon, request: PlanRequest) -> dict[str, list[int]] | None:
     """Terms each course can be taken in, read from the engine's own availability matrix.
 
     Availability depends on the student's cohort and on fast-track, and the engine validates
@@ -276,8 +223,6 @@ def engine_offered_terms(inputs: PlanInputs, config, horizon: Horizon, request: 
     which case the slot-based estimate in sources.expand_offered_terms is used.
     """
     try:
-        from constraints_engine.preprocessor import build_availability_matrix
-
         index = {course.id: i for i, course in enumerate(inputs.courses)}
         semesters = {f"HK{i + 1}": i for i in range(horizon.terms)}
         matrix = build_availability_matrix(
@@ -296,21 +241,10 @@ def engine_offered_terms(inputs: PlanInputs, config, horizon: Horizon, request: 
 
 
 def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon, config):
-    import contextlib
-    import io
-    from tests.cases.display import print_group_credit_summary, print_schedule
-
-    objective_map = (
-        ("c_ideal", "C_ideal"),
-        ("m1", "M1"),
-        ("m2", "M2"),
-        ("w1", "w1"),
-        ("w2", "w2"),
-    )
     objective_options = {
-        opt_key: getattr(request, req_attr)
-        for req_attr, opt_key in objective_map
-        if getattr(request, req_attr) is not None
+        option: getattr(request, attr)
+        for attr, option in _OBJECTIVE_OPTIONS.items()
+        if getattr(request, attr) is not None
     }
 
     buf = io.StringIO()
@@ -358,6 +292,7 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
 
     last_done = inputs.last_done_term
     offered_ids = frozenset(course.id for course in inputs.courses)
+
     def offered(cid, course):
         terms = (engine_terms.get(cid, []) if engine_terms is not None
                  else expand_offered_terms(course.terms, horizon.terms, horizon.terms_per_year))
@@ -410,28 +345,7 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
     warnings = []
     if graph.cycle_edges:
         warnings.append({"code": "prerequisite_cycle", "edges": sorted(graph.cycle_edges)})
-    dropped_by_group = {
-        g.id: list(getattr(g, "dropped_due_to_no_offering", []) or [])
-        for g in inputs.groups
-        if getattr(g, "dropped_due_to_no_offering", None)
-    }
-    if dropped_by_group:
-        from constraints_engine.preprocessor import build_curriculum_matrices, build_index_mappings
-
-        (c2i, _), _, (g2i, _) = build_index_mappings(inputs.courses, [], inputs.groups)
-        filter_warnings: list[str] = []
-        build_curriculum_matrices(
-            inputs.groups,
-            inputs.courses,
-            c2i,
-            g2i,
-            dropped_due_to_no_offering=dropped_by_group,
-            warnings=filter_warnings,
-        )
-        warnings.extend(
-            {"code": "group_mandatory_due_to_no_offering", "message": msg}
-            for msg in filter_warnings
-        )
+    warnings.extend(_no_offering_warnings(inputs))
 
     return {
         "status": output.status,
@@ -464,6 +378,28 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
         "error": output.error_message,
         "diagnostics": summarize_error(output.error_message, getattr(output, "diagnostic_report", None)),
     }
+
+
+def _no_offering_warnings(inputs: PlanInputs) -> list[dict]:
+    """Warnings for groups whose unoffered courses were dropped, which made the rest mandatory."""
+    dropped_by_group = {
+        g.id: list(g.dropped_due_to_no_offering)
+        for g in inputs.groups
+        if getattr(g, "dropped_due_to_no_offering", None)
+    }
+    if not dropped_by_group:
+        return []
+    (course_index, _), _, (group_index, _) = build_index_mappings(inputs.courses, [], inputs.groups)
+    messages: list[str] = []
+    build_curriculum_matrices(
+        inputs.groups,
+        inputs.courses,
+        course_index,
+        group_index,
+        dropped_due_to_no_offering=dropped_by_group,
+        warnings=messages,
+    )
+    return [{"code": "group_mandatory_due_to_no_offering", "message": msg} for msg in messages]
 
 
 def _status(passed: bool, term, in_plan: bool, future_terms: list[int]) -> str:

@@ -3,8 +3,8 @@
 import json
 
 from constraints_engine.preprocessor import prepare_academic_data
-from mvp.convert_data import load_curriculum_and_offerings
-from mvp.schema import SolverConfig
+from curriculum.convert_data import load_curriculum_and_offerings
+from curriculum.schema import SolverConfig
 
 
 def _write_synthetic_curriculum(tmp_path):

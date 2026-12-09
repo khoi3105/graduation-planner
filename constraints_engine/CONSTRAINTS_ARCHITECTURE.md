@@ -36,12 +36,18 @@
 ```text
 ComputationalThinking_Group3/
 │
-├── mvp/                                        # [DỮ LIỆU NGUỒN & SCHEMA CHUẨN] (Chỉ đọc - Bất biến)
+├── curriculum/                                 # [GÓI SCHEMA & BỘ CHUYỂN ĐỔI DỮ LIỆU CTĐT] (trước đây là mvp/)
 │   ├── schema.py                               # Định nghĩa dataclass: Course, Group, SolverConfig, SolverOutput
 │   ├── convert_data.py                         # Trích xuất dữ liệu JSON thô chuyển thành danh sách List đối tượng
+│   └── convert_curriculum.py                   # Tách curriculum_full.md thành các file CTĐT theo chuyên ngành
+│
+├── Data/curriculum/                            # [DỮ LIỆU NGUỒN CTĐT] (Chỉ đọc - Bất biến)
 │   ├── ctdt_test_cn_cntt.json                  # Khung chương trình đào tạo 8 nhóm CNTT (chuẩn 118 - 128 tín chỉ)
+│   ├── cn/ctdt_cn_*.json                       # Khung CTĐT của 9 chuyên ngành
 │   ├── ke_hoach_mo_hp.json                     # Lịch mở môn theo kỳ (1, 2, 3) và khóa đào tạo (2023, 2024, 2025, 2026)
-│   └── dependencies.json                       # Mạng lưới quan hệ tiên quyết có hướng (DAG)
+│   ├── equivalent_courses.json                 # Các nhóm học phần tương đương
+│   ├── dependencies.json                       # Mạng lưới quan hệ tiên quyết có hướng (DAG)
+│   └── curriculum_full.md                      # CTĐT dạng markdown (nguồn của convert_curriculum.py)
 │
 ├── constraints_engine/                         # [GÓI MÔ-ĐUN LÕI: TIỀN XỬ LÝ & BỘ RÀNG BUỘC TOÁN HỌC]
 │   ├── __init__.py                             # Giao diện lập trình công khai (Public API Facade)

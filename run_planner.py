@@ -18,11 +18,11 @@ Cách sử dụng:
     python run_planner.py --demo                 # Chỉ chạy kịch bản cứu nguy Fallback
 """
 
-import sys
 import argparse
+import sys
 from pathlib import Path
 
-# Đảm bảo nhận diện gói constraints_engine, mvp và tests
+# Đảm bảo nhận diện gói constraints_engine, curriculum và tests
 CURRENT_DIR = Path(__file__).resolve().parent
 if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
@@ -34,35 +34,18 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-from mvp.convert_data import load_curriculum_and_offerings
+from curriculum.convert_data import load_curriculum_and_offerings
 from constraints_engine.flags import ConstraintBit
 
 # Nạp các Test Cases từ thư mục chuẩn tests/cases/
-from tests.cases import (
-    DEFAULT_COHORT,
-    TEST_CASE_1,
-    TEST_CASE_2,
-    TEST_CASE_3,
-    TEST_CASES,
-    get_test_case,
-)
 
 # Nạp các kịch bản kiểm thử và hàm hiển thị từ tests/
 from tests.cases.display import (
     print_banner,
-    print_schedule,
-    print_group_credit_summary,
-    selected_courses,
-    course_term_map,
-    check,
 )
 from tests.scenarios import (
     run_scenario_1,
     run_scenario_2,
-    run_scenario_3,
-    run_scenario_4,
-    run_scenario_5,
-    run_scenario_6,
     run_showcase,
 )
 
@@ -159,7 +142,7 @@ def main():
         "--ctdt",
         type=str,
         default=None,
-        help="Đường dẫn file CTĐT JSON (Mặc định: mvp/ctdt_test_cn_cntt.json)",
+        help="Đường dẫn file CTĐT JSON (Mặc định: Data/curriculum/ctdt_test_cn_cntt.json)",
     )
 
     # Cờ tương thích ngược
@@ -211,7 +194,7 @@ def main():
     max_credits = args.max_credits if args.max_credits is not None else def_max_c
 
     # Nạp dữ liệu học phần và kế hoạch mở môn từ MVP
-    base_dir = CURRENT_DIR / "mvp"
+    base_dir = CURRENT_DIR / "Data" / "curriculum"
     ctdt_path = Path(args.ctdt) if args.ctdt else (base_dir / "ctdt_test_cn_cntt.json")
     if not ctdt_path.is_absolute():
         if (CURRENT_DIR / ctdt_path).exists():

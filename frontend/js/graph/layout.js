@@ -1,81 +1,4 @@
-import { GRAPH } from "../config.js";
 import { groupOf } from "../model.js";
-
-function ringBlock(courses, degree) {
-  const { ringStep, firstRing, ringGap, blockPad } = GRAPH.layout;
-  const positions = [];
-  let placed = 0;
-  let ring = 0;
-  let radius = 0;
-  const ordered = [...courses].sort((a, b) => degree.get(b.id) - degree.get(a.id));
-
-  while (placed < ordered.length) {
-    const r = ring === 0 && ordered.length === 1 ? 0 : firstRing + ring * ringGap;
-    const capacity = r === 0 ? 1 : Math.max(1, Math.floor((2 * Math.PI * r) / ringStep));
-    const take = Math.min(capacity, ordered.length - placed);
-    for (let k = 0; k < take; k++) {
-      const angle = (2 * Math.PI * k) / take + ring * 0.5;
-      positions.push({
-        course: ordered[placed + k],
-        x: Math.cos(angle) * r,
-        y: Math.sin(angle) * r,
-      });
-    }
-    placed += take;
-    radius = r;
-    ring++;
-  }
-  return { positions, outer: radius + blockPad };
-}
-
-/** Place category clusters in 2D; prerequisite depth is added later by the 3D renderer. */
-export function layoutCategories(courses, edges, groupIds) {
-  const { blockGap, aspect } = GRAPH.layout;
-  const degree = new Map(courses.map((course) => [course.id, 0]));
-  const grouped = new Map(groupIds.map((id) => [id, []]));
-
-  for (const course of courses) grouped.get(groupOf(course))?.push(course);
-  for (const edge of edges) {
-    degree.set(edge.source, (degree.get(edge.source) ?? 0) + 1);
-    degree.set(edge.target, (degree.get(edge.target) ?? 0) + 1);
-  }
-
-  const blocks = groupIds
-    .map((id) => ({ id, ...ringBlock(grouped.get(id) ?? [], degree) }))
-    .filter((block) => block.positions.length)
-    .sort((a, b) => b.outer - a.outer);
-
-  // Shelf-pack the discs (largest first) for several row widths and keep the one that fills the viewport best.
-  const pack = (rowWidth) => {
-    const placed = [];
-    let x = 0, y = 0, rowHeight = 0, w = 0;
-    for (const block of blocks) {
-      const width = 2 * block.radius;
-      const height = width + titleMargin;
-      if (x > 0 && x + width > rowWidth) { x = 0; y += rowHeight + gap; rowHeight = 0; }
-      placed.push({ block, cx: x + block.radius, cy: -(y + titleMargin + block.radius) });
-      w = Math.max(w, x + width);
-      x += width + gap;
-      rowHeight = Math.max(rowHeight, height);
-    }
-    return { placed, w, h: y + rowHeight };
-  };
-  const widest = 2 * blocks[0].radius;
-  const total = blocks.reduce((t, b) => t + 2 * b.radius + gap, 0);
-  let best = null;
-  for (let k = 0; k <= 40; k++) {
-    const trial = pack(widest + ((total - widest) * k) / 40);
-    const fit = Math.min(aspect / trial.w, 1 / trial.h);          // scale at which it fits a viewport of this aspect
-    if (!best || fit > best.fit) best = { ...trial, fit };
-  }
-  for (const { block, cx, cy } of best.placed) {
-    groups.set(block.id, { x: cx, y: cy, radius: block.radius });
-    for (const p of block.local) positions.set(p.id, { x: cx + p.x, y: cy - p.y });
-    bounds.minX = Math.min(bounds.minX, cx - block.radius); bounds.maxX = Math.max(bounds.maxX, cx + block.radius);
-    bounds.minY = Math.min(bounds.minY, cy - block.radius); bounds.maxY = Math.max(bounds.maxY, cy + block.radius);
-  }
-  return { positions, groups, bounds };
-}
 
 /** Longest-path levels in the prerequisite DAG, used as the 3D depth coordinate. */
 export function prerequisiteDepths(courses, edges) {
@@ -108,7 +31,7 @@ export function prerequisiteDepths(courses, edges) {
 // then the discs are shelf-packed to the viewport's aspect ratio. Deterministic: same data, same picture.
 
 /** Footprint of one course in world units: shape + label. */
-export const CELL = { w: 310, h: 340 };
+const CELL = { w: 310, h: 340 };
 
 function relaxGroup(members, links, depth, discRadius) {
   const n = members.length;
@@ -184,8 +107,8 @@ function relaxGroup(members, links, depth, discRadius) {
 }
 
 /**
- * Same result shape as layoutCategories ({ positions, groups, bounds }), in world units sized for
- * the Three.js renderer. `titleMargin` leaves room above each disc for its category title.
+ * Lay out category discs in world units sized for the Three.js renderer, returning
+ * { positions, groups, bounds }. `titleMargin` leaves room above each disc for its category title.
  */
 export function layoutCategoriesFlow(courses, edges, groupIds, { aspect = 1.6, depths, titleMargin = 200, gap = 170 } = {}) {
   const depth = depths ?? prerequisiteDepths(courses, edges);

@@ -4,7 +4,7 @@ from hypothesis import given, settings, strategies as st
 
 from constraints_engine.flags import parse_mask
 from constraints_engine.preprocessor import prepare_academic_data
-from mvp.schema import Course, Group, SolverConfig
+from curriculum.schema import Course, Group, SolverConfig
 
 
 def test_parse_mask_accepts_equivalent_integer_binary_and_hex_forms():

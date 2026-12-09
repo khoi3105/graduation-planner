@@ -2,10 +2,10 @@
 import copy
 
 from constraints_engine.replacement_models import (
-    CourseRecord, GroupRecord, PlanStatus, Policy, ReplacementRequest, compute_data_hash,
+    CourseRecord, PlanStatus, Policy, compute_data_hash,
 )
 from constraints_engine.replacement_service import preview_replacement, rank_replacements
-from tests.constraint_engine.test_replacement_contract import make_snapshot, request_for, meta
+from tests.constraint_engine.test_replacement_contract import make_snapshot, request_for
 
 
 def test_verified_swap_end_to_end():

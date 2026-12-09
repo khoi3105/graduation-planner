@@ -12,7 +12,18 @@ Package này cung cấp toàn bộ các công cụ:
   - conflict_analyzer: Tầng phân tích xung đột 2 giai đoạn (Fast Pre-Check + Fallback Relaxation)
 """
 
+from .conflict_analyzer import (
+    ConflictAnalysisLayer,
+    fast_pre_check,
+    validate_pinned_courses,
+)
+from .exporter import (
+    export_schedule_to_json,
+    schedule_to_dict,
+    schedule_to_json_str,
+)
 from .flags import ConstraintBit, parse_mask
+from .objective import build_hierarchical_objective
 from .preprocessor import (
     load_raw_mvp_data,
     build_index_mappings,
@@ -25,13 +36,6 @@ from .preprocessor import (
     load_equivalent_courses,
     prepare_academic_data,
 )
-from .wrapper import (
-    apply_constraints_by_bitmask,
-    REGISTRY,
-    ConstraintRegistry,
-    RegisteredRule
-)
-from .objective import build_hierarchical_objective
 from .solver import (
     build_cpsat_academic_model,
     solve_academic_plan,
@@ -41,15 +45,11 @@ from .solver import (
     RelaxationStep,
     RootCauseType,
 )
-from .exporter import (
-    export_schedule_to_json,
-    schedule_to_dict,
-    schedule_to_json_str,
-)
-from .conflict_analyzer import (
-    ConflictAnalysisLayer,
-    fast_pre_check,
-    validate_pinned_courses,
+from .wrapper import (
+    apply_constraints_by_bitmask,
+    REGISTRY,
+    ConstraintRegistry,
+    RegisteredRule
 )
 
 __all__ = [

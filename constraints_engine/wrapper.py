@@ -13,9 +13,9 @@ Kiến trúc mở rộng Plug-and-Play:
 
 from dataclasses import dataclass
 from typing import Dict, List, Tuple, Any, Union, Callable, Optional
+
 from ortools.sat.python import cp_model
 
-from .flags import ConstraintBit, parse_mask
 from .constraints import (
     add_passed_and_uniqueness_constraints,
     add_course_offering_constraints,
@@ -27,6 +27,7 @@ from .constraints import (
     add_contiguous_study_constraints,
     add_cohort_schedule_constraints,
 )
+from .flags import ConstraintBit, parse_mask
 
 
 @dataclass

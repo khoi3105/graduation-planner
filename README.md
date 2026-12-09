@@ -83,7 +83,7 @@ python run_planner.py --showcase
 | `--fast-track` | `False` | Cho phép học vượt các môn của năm sau nếu đã thỏa tiên quyết. |
 | `--min-credits {TC}` | `10` (CLC) / `14` (Đại trà) | Tùy biến sàn tín chỉ tối thiểu mỗi kỳ. |
 | `--max-credits {TC}` | `20` (CLC) / `25` (Đại trà) | Tùy biến trần tín chỉ tối đa mỗi kỳ. |
-| `--ctdt {ĐƯỜNG_DẪN}` | `mvp/ctdt_test_cn_cntt.json` | Đường dẫn đến file CTĐT JSON của chuyên ngành cần quy hoạch. |
+| `--ctdt {ĐƯỜNG_DẪN}` | `Data/curriculum/ctdt_test_cn_cntt.json` | Đường dẫn đến file CTĐT JSON của chuyên ngành cần quy hoạch. |
 | `--demo` | `False` | Chỉ chạy riêng Kịch bản Fallback Relaxation khi bị Infeasible. |
 
 *Ví dụ nâng cao:*
@@ -103,7 +103,7 @@ python run_planner.py --case 2 --fast-track
 # Chạy toàn bộ test suites kiểm chứng toán học & bộ giải
 pytest tests/test_prechecks.py tests/constraint_engine/test_conflict_pins_equivalence.py
 
-# Chạy kiểm thử tự động trên toàn bộ các chuyên ngành (folder mvp/cn/)
+# Chạy kiểm thử tự động trên toàn bộ các chuyên ngành (folder Data/curriculum/cn/)
 python test_all_cn.py
 ```
 

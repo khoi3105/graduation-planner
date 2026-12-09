@@ -11,12 +11,13 @@ Tự động thích ứng với cấu trúc file của nhiều khoa/trường kh
   5. Xuất ra 3 định dạng JSON chuẩn phục vụ thuật toán CP-SAT và tra cứu trong thư mục Data.
 """
 
+import argparse
 import io
 import json
 import os
 import re
 import sys
-import argparse
+
 import pandas as pd
 
 # Cấu hình UTF-8 an toàn cho console Windows tránh UnicodeEncodeError

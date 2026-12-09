@@ -12,7 +12,7 @@ Chức năng:
 
 import json
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Union
 
 # Thư mục gốc chứa run_planner.py (ComputationalThinking_Group3)
 _PROJECT_DIR = Path(__file__).resolve().parent.parent

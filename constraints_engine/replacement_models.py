@@ -14,7 +14,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 MODEL_VERSION = "replacement-mvp-0.1"
 
@@ -291,7 +291,7 @@ def _pair_issues(snapshot: PlanningSnapshot, a: str, b: str) -> List[Tuple[PlanS
     return out
 
 
-def _policy_issues(snapshot: PlanningSnapshot, policy: Policy) -> List[Tuple[PlanStatus, str]]:
+def _policy_issues(policy: Policy) -> List[Tuple[PlanStatus, str]]:
     out: List[Tuple[PlanStatus, str]] = []
     uns, inv = PlanStatus.UNSUPPORTED_POLICY, PlanStatus.INVALID_REQUEST
     if policy.scope != "TERM_LEVEL":
@@ -332,7 +332,7 @@ def validate_request(snapshot: PlanningSnapshot, request: ReplacementRequest) ->
         if isinstance(w, bool) or not isinstance(w, int) or not 1 <= w <= 5:
             found.append((PlanStatus.INVALID_REQUEST, "PREFERENCE_WEIGHT_INVALID"))
 
-    found += _policy_issues(snapshot, policy)
+    found += _policy_issues(policy)
     found += _pair_issues(snapshot, request.source_course_id, request.target_course_id)
 
     if not found:
