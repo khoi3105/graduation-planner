@@ -1,0 +1,51 @@
+============================================================================================================
+  BÁO CÁO ĐO ĐẠC TỰ ĐỘNG CÁC CHỈ SỐ HIỆU NĂNG & KIỂM THỬ CHO REPORT.tex (NHÓM 1)
+============================================================================================================
+  Thời điểm đo      : 2026-12-07T10:53:44+07:00
+  Hệ điều hành      : Windows-11-10.0.26300-SP0 | Python 3.14.10
+  CPU               : AMD Ryzen 7 7435HS (8 nhân vật lý / 16 luồng)
+  RAM               : 15.82 GB
+  File JSON chi tiết: C:\Users\Nhan\Desktop\Computational Thinking\ComputationalThinking_Group3\logs\report_metrics.json
+
+1. P95 / P99 COLD LATENCY (từ logs/param_timing.jsonl, n=270 cold solves)
+------------------------------------------------------------------------------------------------------------
+  Client End-to-End : Mean=448.85 ms | Median=233.31 ms | P95=2354.02 ms (nearest: 2381.57 ms) | P99=3976.41 ms (nearest: 4380.82 ms) | Max=4608.88 ms
+  CP-SAT Solver     : Mean=435.25 ms | Median=216.18 ms | P95=2345.26 ms (nearest: 2372.99 ms) | P99=3965.79 ms (nearest: 4366.78 ms) | Max=4597.78 ms
+
+2. WARM-CACHE HTTP LATENCY (n=100 lượt cache_hit=True trên /api/run)
+------------------------------------------------------------------------------------------------------------
+  Client End-to-End : Mean=5.2 ms | Median=4.18 ms | Min=2.65 ms | P95=14.4 ms | Max=25.57 ms
+
+3. BỘ NHỚ ĐỈNH CỦA BỘ GIẢI (PEAK SOLVER MEMORY - cô lập từng tiến trình)
+------------------------------------------------------------------------------------------------------------
+  Scenario                     Status       Time(ms)  Base(MB)  Peak(MB)  Delta(MB)  OSPeak(MB)
+  case2_cntt_default           OPTIMAL        241.19    111.66    127.84      16.18      127.98
+  case2_ktpm_default           OPTIMAL        113.23    111.34    123.21      11.87      123.56
+  case3_cntt_balanced_heavy    OPTIMAL       6448.92    111.86    155.10      43.25      155.10
+  case5_cntt_balanced_heavy    OPTIMAL       4811.99    111.82    160.48      48.66      160.81
+  case1_cntt_infeasible_diag   INFEASIBLE    5676.54    111.76    151.26      39.50      151.38
+  -> Max Process Peak RSS = 160.48 MB (OS Peak Working Set = 160.81 MB) | Per-solve RSS delta: median=39.5 MB, max=48.66 MB
+
+4. TẢI ĐỒNG THỜI & TỶ LỆ TIMEOUT (BoundedSemaphore = 2 slots, mỗi request là 1 cold solve riêng)
+------------------------------------------------------------------------------------------------------------
+  Conc   Wall(ms)    RPS  ClientMean  ClientMed  ClientP95  SolverMean   QueueEst  Timeouts
+     1     248.37   4.03      247.65     247.65     247.65      231.44      16.21         0
+     2     570.50   3.51      460.69     460.69     558.17      423.90      36.79         0
+     4     868.23   4.61      619.75     628.02     844.14      341.48     278.28         0
+     8    1903.41   4.20     1243.74    1303.18    1850.51      403.92     839.82         0
+    12    2116.13   5.67     1363.02    1354.45    2067.31      293.07    1069.95         0
+  -> Tổng 27 concurrent cold requests: timeouts=0 (0.0%), errors=0
+
+5. ĐỘ PHỦ MÃ NGUỒN (CODE COVERAGE - 408 tests)
+------------------------------------------------------------------------------------------------------------
+  Overall (python-sys.monitoring-bytecode-lines): 72.33% (4626/6396 executable lines)
+    - constraints_engine    :  74.99% (3086/4115 lines, 26 files)
+    - mvp                   :  28.34% (176/621 lines, 3 files)
+    - planner               :  84.39% (1146/1358 lines, 10 files)
+    - prechecks.py          :  70.63% (101/143 lines, 1 files)
+    - web_app.py            :  73.58% (117/159 lines, 1 files)
+
+6. KIỂM TRA KIỂU TĨNH (PYREFLY)
+------------------------------------------------------------------------------------------------------------
+  Installed: False | Details: pyrefly CLI not found on PATH
+============================================================================================================
