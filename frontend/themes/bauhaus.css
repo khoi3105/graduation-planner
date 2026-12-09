@@ -5,6 +5,7 @@
    One family everywhere (course codes included): a separate mono face lacks Vietnamese and looks
    mismatched next to it. If Mali cannot load, Comic Sans MS is next. */
 @import url("https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&display=swap");
+@import url("common.css");
 
 :root {
     --ink: #111111;
@@ -51,7 +52,7 @@ body {
         linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
     background-size: 24px 24px;
     color: var(--ink);
-    font-family: var(--font-ui);
+    font-family: var(--font-ui), sans-serif;
     font-weight: 500;
 }
 
@@ -104,7 +105,7 @@ main {
     font: inherit;
     font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     text-transform: uppercase;
     color: var(--ink);
     background: #fff;
@@ -161,7 +162,7 @@ main {
     display: block;
     font-size: 16px;
     font-weight: 700;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     text-transform: uppercase;
 }
 .banner-hint {
@@ -190,7 +191,9 @@ main {
     gap: 8px;
     margin-top: 10px;
 }
-.banner-btn {
+.banner-btn,
+.graph-act,
+#graphBack {
     padding: 6px 12px;
     border: 2px solid var(--ink);
     border-radius: 0;
@@ -199,11 +202,13 @@ main {
     font: inherit;
     font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     text-transform: uppercase;
     cursor: pointer;
 }
-.banner-btn:hover {
+.banner-btn:hover,
+.graph-act:hover,
+#graphBack:hover {
     background: var(--ink);
     color: #fff;
 }
@@ -242,10 +247,10 @@ main {
     border-radius: 0;
     background: var(--yellow);
     color: var(--ink);
-    font-family: var(--font-mono);
+    font-family: var(--font-mono), sans-serif;
     font-size: 14px;
     font-weight: 400;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
 }
 .pin-chip.unmet {
     background: var(--paper);
@@ -288,12 +293,16 @@ main {
     position: relative;
     width: 100%;
     min-height: 100vh;
-    min-height: 100dvh;
     padding: 12px 0 calc(180px + env(safe-area-inset-bottom));
     overflow: visible;
     background: var(--paper);
     border: 2px solid var(--ink);
     border-radius: 0;
+}
+@supports (height: 100dvh) {
+    .course-canvas {
+        min-height: 100dvh;
+    }
 }
 
 #categoryGroups,
@@ -319,7 +328,12 @@ html:has(body[data-phase="graph"]),
 body[data-phase="graph"] {
     overflow: hidden;
     height: 100vh;
-    height: 100dvh;
+}
+@supports (height: 100dvh) {
+    html:has(body[data-phase="graph"]),
+    body[data-phase="graph"] {
+        height: 100dvh;
+    }
 }
 
 /* ---- category / term bands --------------------------------------------------------------- */
@@ -366,7 +380,9 @@ body[data-phase="graph"] {
 
 .course-card {
     position: relative;
+    min-width: 0;
     min-height: 240px; /* fixed footprint: shrinking the name on hover must not resize the card (hover flicker) */
+    overflow-wrap: break-word;
     border: 2px solid var(--ink);
     border-radius: 0;
     background: #fff;
@@ -377,19 +393,17 @@ body[data-phase="graph"] {
         color 0.15s,
         border-color 0.15s;
 }
-.course-card {
-    min-width: 0;
-    overflow-wrap: break-word;
-}
 @keyframes card-in {
     from { opacity: 0; transform: translateY(120px); }
 }
 @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
         .course-card {
+            /* Keep the named range in a variable for IDEs with incomplete scroll-animation support. */
+            --card-entry-range: entry 0% entry 40%;
             animation: card-in linear backwards;
             animation-timeline: view();
-            animation-range: entry 0% entry 40%;
+            animation-range: var(--card-entry-range);
         }
     }
 }
@@ -451,10 +465,10 @@ body[data-phase="graph"] {
 .course-card .code {
     display: block;
     color: var(--ink);
-    font-family: var(--font-mono);
+    font-family: var(--font-mono), sans-serif;
     font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.8px;
+    letter-spacing: 1px;
 }
 
 .course-card h3 {
@@ -462,7 +476,7 @@ body[data-phase="graph"] {
     font-size: 22px;
     font-weight: 700;
     line-height: 1.12;
-    letter-spacing: -0.4px;
+    letter-spacing: 0;
 }
 
 .course-meta {
@@ -661,7 +675,7 @@ body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card:not(.add
     text-wrap: balance;
     font-weight: 800;
     line-height: 1.12;
-    letter-spacing: -0.3px;
+    letter-spacing: 0;
     color: var(--ink);
 }
 @media (hover: none) {
@@ -732,7 +746,7 @@ body:has(:where(#showReasons):checked) .course-card .exclude-btn {
     font-weight: 700;
     color: var(--muted);
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
 }
 .term-picker-options {
     display: flex;
@@ -818,7 +832,7 @@ body:has(:where(#showReasons):checked) .course-card .exclude-btn {
     font-size: 16px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     color: var(--ink);
 }
 .add-course-desc {
@@ -839,11 +853,15 @@ body:has(:where(#showReasons):checked) .course-card .exclude-btn {
     width: 100%;
     max-width: 580px;
     max-height: 82vh;
-    max-height: min(82dvh, 760px);
     overflow: hidden;
     border: 2px solid var(--ink);
     border-radius: 0;
     background: var(--paper);
+}
+@supports (height: 100dvh) {
+    .add-course-modal {
+        max-height: min(82dvh, 760px);
+    }
 }
 @keyframes modalFadeIn {
     from {
@@ -868,7 +886,7 @@ body:has(:where(#showReasons):checked) .course-card .exclude-btn {
     font-size: 21px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     color: #fff;
 }
 .modal-subtitle {
@@ -953,10 +971,10 @@ body:has(:where(#showReasons):checked) .course-card .exclude-btn {
     flex-shrink: 0;
 }
 .modal-course-item .item-code {
-    font-family: var(--font-mono);
+    font-family: var(--font-mono), sans-serif;
     font-size: 14px;
     font-weight: 400;
-    letter-spacing: 0.8px;
+    letter-spacing: 1px;
     color: var(--blue);
 }
 .modal-course-item:hover .item-code {
@@ -991,7 +1009,7 @@ body:has(:where(#showReasons):checked) .course-card .exclude-btn {
     font-size: 14px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     cursor: pointer;
 }
 .modal-course-item:hover .item-add-btn {
@@ -1061,70 +1079,20 @@ body:has(:where(#showReasons):checked) .course-card .exclude-btn {
 /* ---- solver waiting UI (right of legend / draft & settle states) ------------------------ */
 
 .solve-strip {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 60;
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: 2px 14px;
-    align-items: center;
-    padding: 8px 16px 9px;
     background: var(--paper, #fff);
     color: var(--ink, #111);
     border-bottom: 2px solid var(--ink, #111);
     font-size: 13px;
-    line-height: 1.35;
-}
-.solve-strip[hidden] {
-    display: none;
 }
 .solve-track {
-    grid-column: 1 / -1;
-    height: 3px;
     background: rgba(127, 127, 127, 0.25);
-    overflow: hidden;
 }
 .solve-bar {
-    display: block;
-    height: 100%;
-    width: 100%;
-    transform: scaleX(0);
-    transform-origin: left;
     background: var(--blue, #1a4fd6);
-    transition: transform 0.12s linear;
 }
 .solve-phase {
     font-weight: 700;
 }
-.solve-clock {
-    font-variant-numeric: tabular-nums;
-    opacity: 0.7;
-}
-.solve-fact {
-    grid-column: 1 / -1;
-    opacity: 0.8;
-}
-.solve-fact.swap {
-    animation: solve-fact-in 0.4s ease both;
-}
-@keyframes solve-fact-in {
-    from {
-        opacity: 0;
-        transform: translateY(4px);
-    }
-    to {
-        opacity: 0.8;
-        transform: none;
-    }
-}
-
-/* The strip must not cover the toggle bar / headings. */
-body.solving main {
-    padding-top: 64px;
-}
-
 /* Draft: the plan on screen is a guess or a saved copy, so it reads as provisional. */
 body.draft .course-card {
     border-style: dashed;
@@ -1229,7 +1197,7 @@ body[data-phase="graph"] .param-panel {
 .param-title-wrap strong {
     font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     text-transform: uppercase;
 }
 .param-badge {
@@ -1239,7 +1207,7 @@ body[data-phase="graph"] .param-panel {
     color: #fff;
     font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     text-transform: uppercase;
 }
 .param-toggle-btn {
@@ -1263,13 +1231,17 @@ body[data-phase="graph"] .param-panel {
 
 .param-body {
     max-height: calc(100vh - 170px);
-    max-height: calc(100dvh - 170px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 8px 12px 10px;
     display: flex;
     flex-direction: column;
     gap: 10px;
+}
+@supports (height: 100dvh) {
+    .param-body {
+        max-height: calc(100dvh - 170px);
+    }
 }
 
 .param-selects {
@@ -1319,7 +1291,7 @@ body[data-phase="graph"] .param-panel {
     font-weight: 700;
     text-align: left;
     text-transform: uppercase;
-    letter-spacing: 0.4px;
+    letter-spacing: 0;
 }
 .param-table td {
     padding: 4px;
@@ -1436,7 +1408,7 @@ body[data-phase="graph"] .action-bar {
     font-size: 14px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     cursor: pointer;
     user-select: none;
 }
@@ -1509,8 +1481,12 @@ body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
 
 #graphGroups {
     height: calc(100vh - 100px);
-    height: calc(100dvh - 100px);
     min-height: 480px;
+}
+@supports (height: 100dvh) {
+    #graphGroups {
+        height: calc(100dvh - 100px);
+    }
 }
 
 #graphRenderer {
@@ -1594,20 +1570,6 @@ body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
     top: 16px;
     z-index: 5;
     padding: 8px 12px;
-    border: 2px solid var(--ink);
-    border-radius: 0;
-    background: var(--paper);
-    color: var(--ink);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    cursor: pointer;
-}
-#graphBack:hover {
-    background: var(--ink);
-    color: #fff;
 }
 
 #graphModes {
@@ -1685,7 +1647,11 @@ body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
     }
     .param-body {
         max-height: calc(100vh - 240px);
-        max-height: calc(100dvh - 240px);
+    }
+    @supports (height: 100dvh) {
+        .param-body {
+            max-height: calc(100dvh - 240px);
+        }
     }
 
     .toggle {
@@ -1798,7 +1764,7 @@ body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
     margin: 0;
     font-size: 18px;
     font-weight: 700;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     text-transform: uppercase;
     color: var(--ink);
 }
@@ -1808,7 +1774,7 @@ body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
     font-size: 15px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     color: var(--ink);
 }
 .import-help {
@@ -1838,7 +1804,7 @@ body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
     color: #fff;
     font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
     text-decoration: none;
     text-transform: uppercase;
     cursor: grab;
@@ -1910,7 +1876,6 @@ body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
 
 /* ---- solver status placement: tucked under the top-right navigation -------------------- */
 .solve-strip {
-    position: fixed;
     top: 64px;
     right: 14px;
     left: auto;
@@ -1922,10 +1887,9 @@ body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
     border: 2px solid var(--ink);
     background: var(--paper);
     box-shadow: 4px 4px 0 rgba(17, 17, 17, 0.14);
-    font-family: var(--font-ui);
+    font-family: var(--font-ui), sans-serif;
 }
 .solve-track {
-    grid-column: 1 / -1;
     height: 4px;
     background: rgba(17, 17, 17, 0.12);
     border: 1px solid var(--ink);
@@ -1940,7 +1904,6 @@ body[data-phase="terms"]:has(:where(#showReasons):checked) .course-card h3 {
     font-weight: 700;
 }
 .solve-clock { white-space: nowrap; font-weight: 700; }
-.solve-fact { grid-column: 1 / -1; }
 
 /* Desktop: the strip floats inside the canvas, just under the heading buttons, flush with the canvas edge.
    It no longer pushes the page down (that push is what put the buttons underneath it). */
@@ -1967,79 +1930,23 @@ body.solving main { padding-top: 14px; }
     body[data-phase="terms"] #courseCount {
         visibility: visible;
     }
-    .solve-strip {
-        top: 0;
-        left: 0;
-        right: 0;
-        width: auto;
-        border-width: 0 0 2px 0;
-        border-radius: 0;
-    }
-    .solve-strip { padding-top: calc(9px + env(safe-area-inset-top)); }
-    body.solving main { padding-top: calc(84px + env(safe-area-inset-top)); }
-    /* terms: the in-flow switch bar moves below the strip, the page itself needs no extra top gap */
-    body[data-phase="terms"].solving main { padding-top: 8px; }
-    body.solving .toggle-bar { top: calc(84px + env(safe-area-inset-top)); margin-top: calc(84px + env(safe-area-inset-top)); }
+    .solve-strip { border-width: 0 0 2px 0; }
 }
 
 /* ---- graph: pin / exclude bar for the focused course ---------------------------------------- */
 
 #graphActions {
-    position: absolute;
-    left: 50%;
-    bottom: 88px; /* clear of the status legend */
-    z-index: 5;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    gap: 8px 12px;
-    max-width: calc(100% - 200px);
-    padding: 8px 10px;
     border: 2px solid var(--ink);
     border-radius: 0;
     background: var(--paper);
     color: var(--ink);
-}
-#graphActions[hidden] {
-    display: none;
-}
-#graphActions.pending {
-    opacity: 0.6;
-    pointer-events: none;
-}
-.graph-actions-info {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    line-height: 1.25;
 }
 .graph-actions-info strong {
     font-size: 14px;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
 }
 .graph-actions-info span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--muted);
     font-size: 13px;
-}
-.graph-act {
-    padding: 6px 12px;
-    border: 2px solid var(--ink);
-    border-radius: 0;
-    background: var(--paper);
-    color: var(--ink);
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    font: inherit;
-    cursor: pointer;
-}
-.graph-act:hover {
-    background: var(--ink);
-    color: #fff;
 }
 .graph-act[data-graph-act="pin"].active {
     background: var(--blue);
@@ -2051,22 +1958,6 @@ body.solving main { padding-top: 14px; }
     border-color: var(--red);
     color: #fff;
 }
-/* the term picker opens upwards from the bar */
-#graphActions .term-picker-popover {
-    top: auto;
-    right: 0;
-    bottom: calc(100% + 8px);
-}
-@media (max-width: 700px) {
-    #graphActions {
-        left: 16px;
-        right: 84px;
-        bottom: 112px;
-        max-width: none;
-        transform: none;
-    }
-}
-
 /* ---- solver note: click to dismiss ---------------------------------------------------------- */
 .solve-strip.lingering {
     cursor: pointer;
@@ -2150,8 +2041,12 @@ body[data-phase="graph"] main {
     display: flex;
     flex-direction: column;
     height: 100vh;
-    height: 100dvh;
     padding: 6px;
+}
+@supports (height: 100dvh) {
+    body[data-phase="graph"] main {
+        height: 100dvh;
+    }
 }
 body[data-phase="graph"] .canvas-heading { display: none; }
 body[data-phase="graph"] .course-canvas {

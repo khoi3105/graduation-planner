@@ -1,0 +1,125 @@
+.solve-strip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 2px 14px;
+    align-items: center;
+    padding: 8px 16px 9px;
+    line-height: 1.35;
+}
+.solve-strip[hidden] {
+    display: none;
+}
+.solve-track {
+    grid-column: 1 / -1;
+    height: 3px;
+    overflow: hidden;
+}
+.solve-bar {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.12s linear;
+}
+.solve-clock {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+}
+.solve-fact {
+    grid-column: 1 / -1;
+    opacity: 0.8;
+}
+.solve-fact.swap {
+    animation: solve-fact-in 0.4s ease both;
+}
+@keyframes solve-fact-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 0.8;
+        transform: none;
+    }
+}
+
+body.solving main {
+    padding-top: 64px;
+}
+
+#graphActions {
+    position: absolute;
+    left: 50%;
+    bottom: 88px;
+    z-index: 5;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px 12px;
+    max-width: calc(100% - 200px);
+    padding: 8px 10px;
+}
+#graphActions[hidden] {
+    display: none;
+}
+#graphActions.pending {
+    opacity: 0.6;
+    pointer-events: none;
+}
+.graph-actions-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+.graph-actions-info strong {
+    font-weight: 800;
+}
+.graph-actions-info span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+}
+#graphActions .term-picker-popover {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 8px);
+}
+
+@media (max-width: 960px) {
+    body.solving .solve-strip {
+        top: 0;
+        left: 0;
+        right: 0;
+        width: auto;
+        border-radius: 0;
+        padding-top: calc(9px + env(safe-area-inset-top));
+    }
+    body.solving[data-phase] main {
+        padding-top: calc(84px + env(safe-area-inset-top));
+    }
+    body[data-phase="terms"].solving main {
+        padding-top: 8px;
+    }
+    body.solving .toggle-bar {
+        top: calc(84px + env(safe-area-inset-top));
+        margin-top: calc(84px + env(safe-area-inset-top));
+    }
+}
+
+@media (max-width: 700px) {
+    #graphActions {
+        left: 16px;
+        right: 84px;
+        bottom: 112px;
+        max-width: none;
+        transform: none;
+    }
+}
