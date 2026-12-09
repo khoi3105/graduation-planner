@@ -162,6 +162,12 @@ def test_http_timing_endpoints_and_cache_hit(tmp_path, monkeypatch):
             body=json.dumps({"client_elapsed_ms": -5}).encode("utf-8"),
         )
         assert neg_status == 400
+        big_status, _, _ = _http_request(
+            f"{base}/api/log-timing",
+            method="POST",
+            body=b" " * (web_app.MAX_LOG_BODY_BYTES + 1),
+        )
+        assert big_status == 413
 
         # Run /api/run twice with unique params to verify cache_hit flag
         run_url = f"{base}/api/run?case=2&major=cntt&w1=13&w2=7"

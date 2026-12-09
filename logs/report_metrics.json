@@ -1,0 +1,283 @@
+{
+  "machine": {
+    "timestamp": "2026-12-07T10:53:44+07:00",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.14.10",
+    "cpu": "AMD Ryzen 7 7435HS",
+    "physical_cores": 8,
+    "logical_cores": 16,
+    "total_ram_gb": 15.82
+  },
+  "cold_latency_percentiles": {
+    "source_file": "C:\\Users\\Nhan\\Desktop\\Computational Thinking\\ComputationalThinking_Group3\\logs\\param_timing.jsonl",
+    "client": {
+      "count": 270,
+      "mean_ms": 448.85,
+      "median_ms": 233.31,
+      "min_ms": 97.62,
+      "max_ms": 4608.88,
+      "p95_ms": 2354.02,
+      "p99_ms": 3976.41,
+      "p95_nearest_ms": 2381.57,
+      "p99_nearest_ms": 4380.82
+    },
+    "solver": {
+      "count": 270,
+      "mean_ms": 435.25,
+      "median_ms": 216.18,
+      "min_ms": 87.82,
+      "max_ms": 4597.78,
+      "p95_ms": 2345.26,
+      "p99_ms": 3965.79,
+      "p95_nearest_ms": 2372.99,
+      "p99_nearest_ms": 4366.78
+    }
+  },
+  "warm_cache_latency": {
+    "distinct_queries": 5,
+    "repeats_per_query": 20,
+    "verified_cache_hits": 100,
+    "client": {
+      "count": 100,
+      "mean_ms": 5.2,
+      "median_ms": 4.18,
+      "min_ms": 2.65,
+      "max_ms": 25.57,
+      "p95_ms": 14.4,
+      "p99_ms": 25.55,
+      "p95_nearest_ms": 14.4,
+      "p99_nearest_ms": 25.55
+    }
+  },
+  "solver_memory": {
+    "runs": [
+      {
+        "status": "OPTIMAL",
+        "elapsed_ms": 241.19,
+        "solver_elapsed_ms": 223.62,
+        "baseline_rss_mb": 111.66,
+        "peak_rss_mb": 127.84,
+        "os_peak_wset_mb": 127.98,
+        "delta_peak_rss_mb": 16.18,
+        "after_rss_mb": 120.25,
+        "label": "case2_cntt_default"
+      },
+      {
+        "status": "OPTIMAL",
+        "elapsed_ms": 113.23,
+        "solver_elapsed_ms": 101.72,
+        "baseline_rss_mb": 111.34,
+        "peak_rss_mb": 123.21,
+        "os_peak_wset_mb": 123.56,
+        "delta_peak_rss_mb": 11.87,
+        "after_rss_mb": 120.6,
+        "label": "case2_ktpm_default"
+      },
+      {
+        "status": "OPTIMAL",
+        "elapsed_ms": 6448.92,
+        "solver_elapsed_ms": 6430.31,
+        "baseline_rss_mb": 111.86,
+        "peak_rss_mb": 155.1,
+        "os_peak_wset_mb": 155.1,
+        "delta_peak_rss_mb": 43.25,
+        "after_rss_mb": 122.13,
+        "label": "case3_cntt_balanced_heavy"
+      },
+      {
+        "status": "OPTIMAL",
+        "elapsed_ms": 4811.99,
+        "solver_elapsed_ms": 4791.12,
+        "baseline_rss_mb": 111.82,
+        "peak_rss_mb": 160.48,
+        "os_peak_wset_mb": 160.81,
+        "delta_peak_rss_mb": 48.66,
+        "after_rss_mb": 121.12,
+        "label": "case5_cntt_balanced_heavy"
+      },
+      {
+        "status": "INFEASIBLE",
+        "elapsed_ms": 5676.54,
+        "solver_elapsed_ms": 5653.39,
+        "baseline_rss_mb": 111.76,
+        "peak_rss_mb": 151.26,
+        "os_peak_wset_mb": 151.38,
+        "delta_peak_rss_mb": 39.5,
+        "after_rss_mb": 142.91,
+        "label": "case1_cntt_infeasible_diag"
+      }
+    ],
+    "max_process_peak_rss_mb": 160.48,
+    "max_os_peak_wset_mb": 160.81,
+    "max_per_solve_delta_mb": 48.66,
+    "median_per_solve_delta_mb": 39.5
+  },
+  "concurrency_and_timeouts": {
+    "max_concurrent_solves_semaphore": 2,
+    "levels": [
+      {
+        "concurrency": 1,
+        "wall_ms": 248.37,
+        "throughput_rps": 4.03,
+        "client": {
+          "count": 1,
+          "mean_ms": 247.65,
+          "median_ms": 247.65,
+          "min_ms": 247.65,
+          "max_ms": 247.65,
+          "p95_ms": 247.65,
+          "p99_ms": 247.65,
+          "p95_nearest_ms": 247.65,
+          "p99_nearest_ms": 247.65
+        },
+        "solver_mean_ms": 231.44,
+        "queue_wait_est_ms": 16.21,
+        "statuses": {
+          "OPTIMAL": 1
+        },
+        "timeouts": 0,
+        "errors": 0
+      },
+      {
+        "concurrency": 2,
+        "wall_ms": 570.5,
+        "throughput_rps": 3.51,
+        "client": {
+          "count": 2,
+          "mean_ms": 460.69,
+          "median_ms": 460.69,
+          "min_ms": 352.37,
+          "max_ms": 569.0,
+          "p95_ms": 558.17,
+          "p99_ms": 566.84,
+          "p95_nearest_ms": 569.0,
+          "p99_nearest_ms": 569.0
+        },
+        "solver_mean_ms": 423.9,
+        "queue_wait_est_ms": 36.79,
+        "statuses": {
+          "OPTIMAL": 2
+        },
+        "timeouts": 0,
+        "errors": 0
+      },
+      {
+        "concurrency": 4,
+        "wall_ms": 868.23,
+        "throughput_rps": 4.61,
+        "client": {
+          "count": 4,
+          "mean_ms": 619.75,
+          "median_ms": 628.02,
+          "min_ms": 356.85,
+          "max_ms": 866.1,
+          "p95_ms": 844.14,
+          "p99_ms": 861.71,
+          "p95_nearest_ms": 866.1,
+          "p99_nearest_ms": 866.1
+        },
+        "solver_mean_ms": 341.48,
+        "queue_wait_est_ms": 278.28,
+        "statuses": {
+          "OPTIMAL": 4
+        },
+        "timeouts": 0,
+        "errors": 0
+      },
+      {
+        "concurrency": 8,
+        "wall_ms": 1903.41,
+        "throughput_rps": 4.2,
+        "client": {
+          "count": 8,
+          "mean_ms": 1243.74,
+          "median_ms": 1303.18,
+          "min_ms": 403.01,
+          "max_ms": 1898.71,
+          "p95_ms": 1850.51,
+          "p99_ms": 1889.07,
+          "p95_nearest_ms": 1898.71,
+          "p99_nearest_ms": 1898.71
+        },
+        "solver_mean_ms": 403.92,
+        "queue_wait_est_ms": 839.82,
+        "statuses": {
+          "OPTIMAL": 8
+        },
+        "timeouts": 0,
+        "errors": 0
+      },
+      {
+        "concurrency": 12,
+        "wall_ms": 2116.13,
+        "throughput_rps": 5.67,
+        "client": {
+          "count": 12,
+          "mean_ms": 1363.02,
+          "median_ms": 1354.45,
+          "min_ms": 433.78,
+          "max_ms": 2110.93,
+          "p95_ms": 2067.31,
+          "p99_ms": 2102.21,
+          "p95_nearest_ms": 2110.93,
+          "p99_nearest_ms": 2110.93
+        },
+        "solver_mean_ms": 293.07,
+        "queue_wait_est_ms": 1069.95,
+        "statuses": {
+          "OPTIMAL": 12
+        },
+        "timeouts": 0,
+        "errors": 0
+      }
+    ],
+    "total_requests": 27,
+    "total_timeouts": 0,
+    "timeout_rate_pct": 0.0,
+    "total_errors": 0
+  },
+  "coverage": {
+    "pytest_exit_code": 0,
+    "method": "python-sys.monitoring-bytecode-lines",
+    "total_executable_lines": 6396,
+    "total_covered_lines": 4626,
+    "overall_pct": 72.33,
+    "by_package": {
+      "constraints_engine": {
+        "executable": 4115,
+        "covered": 3086,
+        "files": 26,
+        "pct": 74.99
+      },
+      "planner": {
+        "executable": 1358,
+        "covered": 1146,
+        "files": 10,
+        "pct": 84.39
+      },
+      "mvp": {
+        "executable": 621,
+        "covered": 176,
+        "files": 3,
+        "pct": 28.34
+      },
+      "web_app.py": {
+        "executable": 159,
+        "covered": 117,
+        "files": 1,
+        "pct": 73.58
+      },
+      "prechecks.py": {
+        "executable": 143,
+        "covered": 101,
+        "files": 1,
+        "pct": 70.63
+      }
+    }
+  },
+  "pyrefly": {
+    "installed": false,
+    "error_count": null,
+    "note": "pyrefly CLI not found on PATH"
+  }
+}
