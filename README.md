@@ -272,4 +272,23 @@ STT  Mã nhóm          Tên nhóm học phần                                 
 ```
 
 ---
+
+## 4. Giấy Phép Và Lưu Ý Dữ Liệu
+
+### 4.1. Giấy phép mã nguồn
+
+Mã nguồn của dự án được phát hành theo giấy phép **GNU General Public License v3.0**. Xem toàn văn điều khoản trong tệp [LICENSE](LICENSE).
+
+Dự án có sử dụng và kế thừa các thành phần mã nguồn mở sau:
+- [dtrung98/GPABookmarklet](https://github.com/dtrung98/GPABookmarklet) (GPL-3.0): tham khảo nguyên lý ASP.NET PostBack để trích xuất kết quả học tập từ portal trong [frontend/js/importer.js](frontend/js/importer.js).
+- [Three.js](https://threejs.org/) (MIT License): thư viện dựng đồ thị 2D/3D lưu tại [frontend/vendor/three/](frontend/vendor/three/LICENSE).
+- [Google OR-Tools](https://developers.google.com/optimization) (Apache-2.0), [NetworkX](https://networkx.org/) và [NumPy](https://numpy.org/) (BSD-3-Clause).
+
+### 4.2. Phạm vi dữ liệu và miễn trừ trách nhiệm
+
+- Giấy phép GPL-3.0 áp dụng cho mã nguồn phần mềm, không áp dụng làm phát sinh bản quyền của nhóm đối với dữ liệu đào tạo gốc của nhà trường.
+- Các tệp chương trình đào tạo, danh sách môn học, học phần tương đương và kế hoạch mở lớp trong thư mục [Data/](Data/) được tổng hợp phục vụ mục đích học tập và tham khảo theo tài liệu của Khoa Công nghệ Thông tin, Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM.
+- Kế hoạch mở môn và quy chế học vụ có thể thay đổi theo từng khóa và từng học kỳ thực tế; người dùng cần kiểm tra lại thông tin chính thức từ nhà trường trước khi đăng ký học phần.
+
+---
 *© 2026 Nhóm 3 - Môn Tư duy tính toán (CSC10014) - FIT, HCMUS.*

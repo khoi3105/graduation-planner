@@ -308,6 +308,7 @@ export function parseStudiedData(input, coursesCatalog = [], {fileName = ""} = {
 /**
  * Build a 1-click bookmarklet using dtrung98/GPABookmarklet's ASP.NET PostBack principle:
  * fetches SinhVien.aspx?pid=211, submits '--Tất cả--', parses #tbDiemThiGK, and opens the planner.
+ * Adapted from https://github.com/dtrung98/GPABookmarklet (GPL-3.0).
  */
 export function buildBookmarkletHref(appOrigin = window.location.origin, appPath = "/") {
     const code = `(async()=>{
