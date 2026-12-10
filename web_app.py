@@ -5,9 +5,13 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import mimetypes
 import os
 import sys
+import threading
+import time
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import TextIOWrapper
 from pathlib import Path
@@ -25,8 +29,39 @@ FRONTEND_DIR = (Path(__file__).resolve().parent / "frontend").resolve()
 API_RUN_PATH = "/api/run"
 API_TIMING_LOG_PATH = "/api/log-timing"
 MAX_LOG_BODY_BYTES = 65536
+TIMING_RATE_LIMIT = 60
+TIMING_RATE_WINDOW_SECONDS = 60.0
+_MAX_TIMING_CLIENTS = 1024
+_timing_requests: dict[str, deque[float]] = {}
+_timing_rate_lock = threading.Lock()
 # Raw exception text can leak paths and internals, so it is only sent when explicitly enabled.
 EXPOSE_ERRORS = debug_enabled()
+
+
+def _allow_timing_request(client_ip: str, *, now: float | None = None) -> bool:
+    now = time.monotonic() if now is None else now
+    cutoff = now - TIMING_RATE_WINDOW_SECONDS
+    with _timing_rate_lock:
+        for address, timestamps in list(_timing_requests.items()):
+            while timestamps and timestamps[0] <= cutoff:
+                timestamps.popleft()
+            if not timestamps:
+                _timing_requests.pop(address, None)
+
+        timestamps = _timing_requests.get(client_ip)
+        if TIMING_RATE_LIMIT <= 0 or (timestamps is not None and len(timestamps) >= TIMING_RATE_LIMIT):
+            return False
+        if timestamps is None:
+            if len(_timing_requests) >= _MAX_TIMING_CLIENTS:
+                _timing_requests.pop(next(iter(_timing_requests)))
+            timestamps = deque()
+            _timing_requests[client_ip] = timestamps
+        timestamps.append(now)
+        return True
+
+
+def _timing_logging_enabled() -> bool:
+    return debug_enabled()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -39,7 +74,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path.startswith(API_RUN_PATH):
             self._handle_run(url.query)
         elif url.path == API_TIMING_LOG_PATH:
-            self.send_json(summarize_log())
+            if _timing_logging_enabled():
+                self.send_json(summarize_log())
+            else:
+                self.send_json({"ok": True, "disabled": True})
         else:
             self._serve_static(url.path)
 
@@ -51,6 +89,19 @@ class Handler(BaseHTTPRequestHandler):
         self._handle_log_timing()
 
     def _handle_log_timing(self) -> None:
+        if not _timing_logging_enabled():
+            self.send_json({"ok": True, "disabled": True})
+            return
+        client_ip = self.client_address[0] if self.client_address else "unknown"
+        if not _allow_timing_request(client_ip):
+            retry_after = str(max(1, math.ceil(TIMING_RATE_WINDOW_SECONDS)))
+            self.send_json(
+                {"status": "ERROR", "error": "Timing log rate limit exceeded."},
+                429,
+                headers={"Retry-After": retry_after},
+            )
+            return
+
         raw_len = self.headers.get("Content-Length")
         try:
             length = int(raw_len) if raw_len is not None else -1
@@ -117,9 +168,15 @@ class Handler(BaseHTTPRequestHandler):
             mime += "; charset=utf-8"
         self._send(200, file_path.read_bytes(), mime)
 
-    def send_json(self, payload: Any, status: int = 200) -> None:
+    def send_json(self, payload: Any, status: int = 200, *, headers: dict[str, str] | None = None) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self._send(status, body, "application/json; charset=utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
 
     def _send(self, status: int, body: bytes, content_type: str) -> None:
         self.send_response(status)

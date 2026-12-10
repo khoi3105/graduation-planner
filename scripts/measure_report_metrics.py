@@ -2,7 +2,7 @@
 """Automated measurement script for all Group-1 report metrics.
 
 Measures on the local machine without modifying logs/param_timing*:
-  1. P95 / P99 cold latency (computed from existing logs/param_timing.jsonl)
+  1. P95 / P99 cold latency (computed from the newest timestamped timing log)
   2. Warm-cache HTTP latency (cache_hit=True on /api/run)
   3. Process peak RSS & per-solve peak RSS delta (via psutil polling + subprocess isolation)
   4. Concurrency queueing / saturation & observed timeout rate under load
@@ -111,14 +111,22 @@ def collect_machine_info() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# 1. P95 / P99 cold latency from existing logs/param_timing.jsonl
+# 1. P95 / P99 cold latency from the newest available timing log
 # ---------------------------------------------------------------------------
+def latest_timing_log() -> Path | None:
+    timestamped = sorted(LOGS_DIR.glob("param_timing_*.jsonl"))
+    if timestamped:
+        return timestamped[-1]
+    return PARAM_TIMING_RAW if PARAM_TIMING_RAW.exists() else None
+
+
 def measure_cold_percentiles() -> dict[str, Any]:
-    if not PARAM_TIMING_RAW.exists():
-        return {"error": f"Missing {PARAM_TIMING_RAW}"}
+    source_file = latest_timing_log()
+    if source_file is None:
+        return {"error": f"Missing timing logs in {LOGS_DIR}"}
     client_vals: list[float] = []
     solver_vals: list[float] = []
-    for line in PARAM_TIMING_RAW.read_text(encoding="utf-8").splitlines():
+    for line in source_file.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line:
             continue
@@ -130,7 +138,7 @@ def measure_cold_percentiles() -> dict[str, Any]:
         if isinstance(rec.get("solver_elapsed_ms"), (int, float)):
             solver_vals.append(float(rec["solver_elapsed_ms"]))
     return {
-        "source_file": str(PARAM_TIMING_RAW),
+        "source_file": str(source_file),
         "client": summarize_ms(client_vals),
         "solver": summarize_ms(solver_vals),
     }
@@ -551,6 +559,7 @@ def format_summary(report: dict[str, Any]) -> str:
     pyr = report["pyrefly"]
 
     cold_n = cold.get("client", {}).get("count", 0)
+    cold_source = Path(cold["source_file"]).name if "source_file" in cold else "timing logs"
     lines = [
         "=" * 108,
         "  BÁO CÁO ĐO ĐẠC TỰ ĐỘNG CÁC CHỈ SỐ HIỆU NĂNG & KIỂM THỬ CHO REPORT.tex (NHÓM 1)",
@@ -561,7 +570,7 @@ def format_summary(report: dict[str, Any]) -> str:
         f"  RAM               : {m['total_ram_gb']} GB",
         f"  File JSON chi tiết: {OUT_JSON}",
         "",
-        f"1. P95 / P99 COLD LATENCY (từ logs/param_timing.jsonl, n={cold_n} cold solves)",
+        f"1. P95 / P99 COLD LATENCY (từ {cold_source}, n={cold_n} cold solves)",
         "-" * 108,
     ]
     if "client" in cold:

@@ -62,14 +62,6 @@ def _get_json(url: str) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _post_json(url: str, payload: dict) -> dict:
-    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(url, data=data, method="POST")
-    req.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode("utf-8"))
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--majors", default="all", help="comma-separated majors or 'all' (default)")
@@ -123,8 +115,8 @@ def main() -> int:
             cache_hit = bool(plan_payload.get("cache_hit", False))
             status = str(plan_payload.get("status", "UNKNOWN"))
 
-            last_summary = _post_json(
-                f"{base}/api/log-timing",
+            # Recorded directly: the HTTP endpoint is debug-only and rate limited.
+            last_summary = timing_log.record_timing(
                 {
                     "source": "benchmark-http",
                     "trigger": trigger,

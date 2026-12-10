@@ -1,6 +1,9 @@
 // Measure parameter-change -> solver response duration (ms) and persist to backend logs/.
 const TIMING_ENDPOINT = "/api/log-timing";
+const MAX_SESSION_ENTRIES = 500;
 const entries = [];
+// Set once the server says it does not record timings (production): nothing more is collected or sent.
+let loggingDisabled = false;
 
 function statsFor(items) {
     if (!items.length) {
@@ -34,10 +37,27 @@ export function getSessionTimingStats() {
 }
 
 if (typeof window !== "undefined") {
-    window.__paramTiming = {entries, getStats: getSessionTimingStats};
+    window.__paramTiming = {entries, getStats: getSessionTimingStats, maxEntries: MAX_SESSION_ENTRIES};
+}
+
+function remember(payload) {
+    entries.push(payload);
+    if (entries.length > MAX_SESSION_ENTRIES) {
+        entries.splice(0, entries.length - MAX_SESSION_ENTRIES);
+    }
+    const stats = getSessionTimingStats();
+    const cacheTag = payload.cache_hit ? "CACHE" : "COLD";
+    const solverText = payload.solver_elapsed_ms != null ? `${payload.solver_elapsed_ms} ms` : "n/a";
+    console.info(
+        `[ParamTiming] ${payload.trigger} | case=${payload.case} major=${payload.major} | ` +
+        `client=${payload.client_elapsed_ms} ms | solver=${solverText} | ${cacheTag} | ` +
+        `session(cold=${stats.coldCount}/${stats.count}): avg=${stats.avgMs} ms, min=${stats.minMs} ms, max=${stats.maxMs} ms`,
+    );
 }
 
 export function reportParamTiming(record) {
+    if (loggingDisabled || record?.userInitiated !== true) return null;
+
     const clientElapsedMs = Number(Number(record?.client_elapsed_ms ?? 0).toFixed(2));
     const solverElapsedMs =
         typeof record?.solver_elapsed_ms === "number" && Number.isFinite(record.solver_elapsed_ms)
@@ -63,22 +83,22 @@ export function reportParamTiming(record) {
         error: record?.error ?? null,
     };
 
-    entries.push(payload);
-    const stats = getSessionTimingStats();
-    const cacheTag = payload.cache_hit ? "CACHE" : "COLD";
-    const solverText = payload.solver_elapsed_ms != null ? `${payload.solver_elapsed_ms} ms` : "n/a";
-    console.info(
-        `[ParamTiming] ${payload.trigger} | case=${payload.case} major=${payload.major} | ` +
-        `client=${payload.client_elapsed_ms} ms | solver=${solverText} | ${cacheTag} | ` +
-        `session(cold=${stats.coldCount}/${stats.count}): avg=${stats.avgMs} ms, min=${stats.minMs} ms, max=${stats.maxMs} ms`,
-    );
-
     if (typeof fetch === "function") {
         fetch(TIMING_ENDPOINT, {
             method: "POST",
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify(payload),
             keepalive: true,
+        }).then(async (response) => {
+            const reply = response.ok ? await response.json() : null;
+            if (reply?.disabled) {
+                loggingDisabled = true;
+                return;
+            }
+            remember(payload);
+            if (!response.ok) {
+                console.warn(`[ParamTiming] not saved on the server (HTTP ${response.status})`);
+            }
         }).catch(() => {
         });
     }

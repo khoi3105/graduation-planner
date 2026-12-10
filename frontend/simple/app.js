@@ -266,7 +266,7 @@ function handleLoadError(error, rollback) {
     show("error", t("cant_build", {e: error.message}));
 }
 
-async function load(rollback = null, toastKey = null, save = true, timingTrigger = null) {
+async function load(rollback = null, toastKey = null, save = true, timingTrigger = null, timingUserInitiated = false) {
     if (state.busy) return;
     state.busy = true;
     showLoading();
@@ -281,6 +281,7 @@ async function load(rollback = null, toastKey = null, save = true, timingTrigger
             const serverCacheHit = Boolean(data?.cache_hit);
             reportParamTiming({
                 source: "frontend-simple",
+                userInitiated: timingUserInitiated,
                 trigger: timingTrigger,
                 case: hasPersonal() ? "imported" : getEl("case").value || state.savedCase || "2",
                 major: getEl("major").value,
@@ -328,6 +329,7 @@ async function load(rollback = null, toastKey = null, save = true, timingTrigger
             const clientElapsedMs = Number((performance.now() - timingStart).toFixed(2));
             reportParamTiming({
                 source: "frontend-simple",
+                userInitiated: timingUserInitiated,
                 trigger: timingTrigger,
                 case: hasPersonal() ? "imported" : getEl("case").value || state.savedCase || "2",
                 major: getEl("major").value,
@@ -666,7 +668,7 @@ getEl("form").addEventListener("submit", (e) => {
     state.saved = null;
     state.pins = {};
     state.excluded.clear();
-    void load(undefined, "toast_built", true, "simple:form");
+    void load(undefined, "toast_built", true, "simple:form", e.isTrusted);
 });
 getEl("case").addEventListener("change", () => {
     if (getEl("case").value !== "imported") {

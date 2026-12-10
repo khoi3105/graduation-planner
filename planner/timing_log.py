@@ -6,6 +6,8 @@ import math
 import os
 import statistics
 import threading
+from bisect import insort
+from collections import deque
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -13,15 +15,89 @@ from typing import Any
 LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
 RAW_FILENAME = "param_timing.jsonl"
 SUMMARY_FILENAME = "param_timing_summary.log"
+RAW_PREFIX = "param_timing_"
+SUMMARY_PREFIX = "param_timing_summary_"
+MAX_LOG_FILES = 5
+MAX_LOG_ENTRIES = 10000
+SUMMARY_DETAIL_LIMIT = 100
+MAX_ENTRY_BYTES = 8192
+MAX_FIELD_CHARS = 64
+MAX_ERROR_CHARS = 300
+MAX_QUERY_CHARS = 2000
+MAX_PARAMS = 32
+MAX_PARAM_CHARS = 512
 
 _lock = threading.Lock()
+_active_paths: dict[Path, tuple[Path, Path]] = {}
+_states: dict[Path, Any] = {}
 _STAT_KEYS = ("avg_ms", "min_ms", "max_ms", "median_ms", "avg_s", "min_s", "max_s")
 
 
-def _paths(log_dir: Path | None) -> tuple[Path, Path, Path]:
-    """(directory, raw JSONL file, summary report). LOG_DIR is read per call so tests can patch it."""
-    directory = Path(log_dir) if log_dir is not None else Path(LOG_DIR)
-    return directory, directory / RAW_FILENAME, directory / SUMMARY_FILENAME
+def _summary_path(raw_file: Path) -> Path:
+    if raw_file.name == RAW_FILENAME:
+        return raw_file.with_name(SUMMARY_FILENAME)
+    return raw_file.with_name(raw_file.name.replace(RAW_PREFIX, SUMMARY_PREFIX, 1).replace(".jsonl", ".log"))
+
+
+def _new_log_paths(directory: Path) -> tuple[Path, Path]:
+    stamp = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S_%f")
+    raw_file = directory / f"{RAW_PREFIX}{stamp}.jsonl"
+    suffix = 1
+    while raw_file.exists():
+        raw_file = directory / f"{RAW_PREFIX}{stamp}_{suffix}.jsonl"
+        suffix += 1
+    return raw_file, _summary_path(raw_file)
+
+
+def _paths(log_dir: Path | None, *, create: bool = False, fresh: bool = False) -> tuple[Path, Path, Path]:
+    """Return the active log paths, or the latest existing pair.
+
+    With ``create``, the latest file is resumed (so restarts keep their statistics) unless ``fresh``.
+    """
+    directory = (Path(log_dir) if log_dir is not None else Path(LOG_DIR)).resolve()
+    active = _active_paths.get(directory)
+    if active is not None:
+        raw_file, summary_file = active
+    elif create:
+        existing = [] if fresh else sorted(directory.glob(f"{RAW_PREFIX}*.jsonl"))
+        if existing:
+            raw_file, summary_file = existing[-1], _summary_path(existing[-1])
+        else:
+            raw_file, summary_file = _new_log_paths(directory)
+        _active_paths[directory] = (raw_file, summary_file)
+    else:
+        candidates = sorted(directory.glob(f"{RAW_PREFIX}*.jsonl")) if directory.exists() else []
+        legacy = directory / RAW_FILENAME
+        if candidates:
+            raw_file = candidates[-1]
+        else:
+            raw_file = legacy
+        summary_file = _summary_path(raw_file)
+
+    return directory, raw_file, summary_file
+
+
+def _rotate_logs(directory: Path) -> None:
+    """Keep only the five newest timing logs and their paired summary reports."""
+    raw_files = list(directory.glob(f"{RAW_PREFIX}*.jsonl"))
+    legacy = directory / RAW_FILENAME
+    if legacy.exists():
+        raw_files.append(legacy)
+    raw_files.sort(key=lambda path: (path.stat().st_mtime_ns, path.name))
+    retained = raw_files[-MAX_LOG_FILES:]
+    retained_summaries = {_summary_path(raw_file) for raw_file in retained}
+    for raw_file in raw_files[:-MAX_LOG_FILES]:
+        raw_file.unlink(missing_ok=True)
+        _summary_path(raw_file).unlink(missing_ok=True)
+    for summary_file in directory.glob(f"{SUMMARY_PREFIX}*.log"):
+        if summary_file not in retained_summaries:
+            summary_file.unlink(missing_ok=True)
+    legacy_summary = directory / SUMMARY_FILENAME
+    if legacy_summary.exists() and legacy_summary not in retained_summaries:
+        legacy_summary.unlink(missing_ok=True)
+    retained_files = set(retained)
+    for raw_file in [path for path in _states if path.parent == directory and path not in retained_files]:
+        _states.pop(raw_file, None)
 
 
 def _is_valid_nonneg_number(value: Any) -> bool:
@@ -52,13 +128,21 @@ def compute_stats(values: list[float]) -> dict[str, Any]:
     }
 
 
+def _clip(value: Any, limit: int) -> Any:
+    """Return ``value`` unchanged if its text form fits in ``limit`` characters, else the cut text."""
+    if value is None:
+        return None
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    return value if len(text) <= limit else text[:limit]
+
+
 def normalize_entry(raw: dict[str, Any]) -> dict[str, Any]:
-    """Validate and normalize a raw timing payload."""
+    """Validate and normalize a raw timing payload, bounding its stored size."""
     if not isinstance(raw, dict):
         raise ValueError("Timing payload must be a JSON object.")
 
     client_raw = raw.get("client_elapsed_ms")
-    if not _is_valid_nonneg_number(client_raw):
+    if client_raw is None or not _is_valid_nonneg_number(client_raw):
         raise ValueError("'client_elapsed_ms' must be a finite non-negative number.")
 
     solver_raw = raw.get("solver_elapsed_ms")
@@ -68,24 +152,31 @@ def normalize_entry(raw: dict[str, Any]) -> dict[str, Any]:
     client_cache_hit = bool(raw.get("client_cache_hit", False))
     server_cache_hit = bool(raw.get("server_cache_hit", False))
     params = raw.get("params")
-    return {
-        "timestamp": str(raw.get("timestamp") or datetime.now().astimezone().isoformat(timespec="seconds")),
+    entry = {
+        "timestamp": str(raw.get("timestamp") or datetime.now().astimezone().isoformat(timespec="seconds"))[:MAX_FIELD_CHARS],
         "unit": "ms",
-        "source": str(raw.get("source") or "frontend"),
-        "trigger": str(raw.get("trigger") or "param:change"),
-        "case": str(raw.get("case") or ""),
-        "major": str(raw.get("major") or ""),
-        "cohort": raw.get("cohort"),
-        "params": dict(params) if isinstance(params, dict) else {},
-        "status": str(raw.get("status") or "UNKNOWN"),
+        "source": str(raw.get("source") or "frontend")[:MAX_FIELD_CHARS],
+        "trigger": str(raw.get("trigger") or "param:change")[:MAX_FIELD_CHARS],
+        "case": str(raw.get("case") or "")[:MAX_FIELD_CHARS],
+        "major": str(raw.get("major") or "")[:MAX_FIELD_CHARS],
+        "cohort": _clip(raw.get("cohort"), MAX_FIELD_CHARS),
+        "params": {
+            str(key)[:MAX_FIELD_CHARS]: _clip(value, MAX_PARAM_CHARS)
+            for key, value in list(params.items())[:MAX_PARAMS]
+        } if isinstance(params, dict) else {},
+        "status": str(raw.get("status") or "UNKNOWN")[:MAX_FIELD_CHARS],
         "client_elapsed_ms": round(float(client_raw), 2),
         "solver_elapsed_ms": round(float(solver_raw), 2) if solver_raw is not None else None,
         "client_cache_hit": client_cache_hit,
         "server_cache_hit": server_cache_hit,
         "cache_hit": bool(raw.get("cache_hit", False) or client_cache_hit or server_cache_hit),
-        "query": str(raw.get("query") or ""),
-        "error": str(raw["error"]) if raw.get("error") else None,
+        "query": str(raw.get("query") or "")[:MAX_QUERY_CHARS],
+        "error": str(raw["error"])[:MAX_ERROR_CHARS] if raw.get("error") else None,
     }
+    # Hard ceiling per line: drop the two bulky fields if the clipped entry is still too large.
+    if len(json.dumps(entry, ensure_ascii=False).encode("utf-8")) > MAX_ENTRY_BYTES:
+        entry.update(params={}, query="")
+    return entry
 
 
 # --- statistics ---------------------------------------------------------------------------------
@@ -141,6 +232,134 @@ def build_summary(entries: list[dict[str, Any]]) -> dict[str, Any]:
         "by_major": _cold_stats_by(entries, "major"),
         "by_trigger": _cold_stats_by(entries, "trigger"),
     }
+
+
+class _StatsAccumulator:
+    def __init__(self) -> None:
+        self.values: list[float] = []
+        self.total = 0.0
+
+    def add(self, value: float) -> None:
+        value = float(value)
+        insort(self.values, value)
+        self.total += value
+
+    def snapshot(self) -> dict[str, Any]:
+        count = len(self.values)
+        if not count:
+            return compute_stats([])
+        low, high = self.values[0], self.values[-1]
+        median = (
+            self.values[count // 2]
+            if count % 2
+            else (self.values[count // 2 - 1] + self.values[count // 2]) / 2.0
+        )
+        average = self.total / count
+        return {
+            "count": count,
+            "unit": "ms",
+            "avg_ms": round(average, 2),
+            "min_ms": round(low, 2),
+            "max_ms": round(high, 2),
+            "median_ms": round(median, 2),
+            "avg_s": round(average / 1000.0, 4),
+            "min_s": round(low / 1000.0, 4),
+            "max_s": round(high / 1000.0, 4),
+        }
+
+
+def _new_group(*, with_all: bool = False) -> dict[str, _StatsAccumulator]:
+    group = {"cold_client": _StatsAccumulator(), "cold_solver": _StatsAccumulator()}
+    if with_all:
+        group["all_client"] = _StatsAccumulator()
+    return group
+
+
+class _IncrementalSummary:
+    def __init__(self) -> None:
+        self.total_entries = 0
+        self.cold_entries = 0
+        self.cache_hit_entries = 0
+        self.error_entries = 0
+        self.all_client = _StatsAccumulator()
+        self.all_solver = _StatsAccumulator()
+        self.cold_client = _StatsAccumulator()
+        self.cold_solver = _StatsAccumulator()
+        self.by_case: dict[str, dict[str, _StatsAccumulator]] = {}
+        self.by_major: dict[str, dict[str, _StatsAccumulator]] = {}
+        self.by_trigger: dict[str, dict[str, _StatsAccumulator]] = {}
+        self.recent_entries: deque[dict[str, Any]] = deque(maxlen=SUMMARY_DETAIL_LIMIT)
+        self.dirty = False
+
+    def add(self, entry: dict[str, Any]) -> None:
+        client_ms = float(entry["client_elapsed_ms"])
+        solver_ms = entry.get("solver_elapsed_ms")
+        cold = _is_cold(entry)
+        case = str(entry.get("case") or "(none)")
+        self.total_entries += 1
+        self.cache_hit_entries += int(bool(entry.get("cache_hit")))
+        self.error_entries += int(entry.get("status") == "ERROR")
+        self.all_client.add(client_ms)
+        if solver_ms is not None:
+            self.all_solver.add(float(solver_ms))
+        case_group = self.by_case.get(case)
+        if case_group is None:
+            case_group = self.by_case[case] = _new_group(with_all=True)
+        case_group["all_client"].add(client_ms)
+
+        if cold:
+            self.cold_entries += 1
+            self.cold_client.add(client_ms)
+            if solver_ms is not None:
+                self.cold_solver.add(float(solver_ms))
+            self.by_case[case]["cold_client"].add(client_ms)
+            if solver_ms is not None:
+                self.by_case[case]["cold_solver"].add(float(solver_ms))
+            for groups, field in ((self.by_major, "major"), (self.by_trigger, "trigger")):
+                group_key = str(entry.get(field) or "(none)")
+                group = groups.setdefault(group_key, _new_group())
+                group["cold_client"].add(client_ms)
+                if solver_ms is not None:
+                    group["cold_solver"].add(float(solver_ms))
+
+        self.recent_entries.append(entry)
+        self.dirty = True
+
+    @staticmethod
+    def _group_snapshot(
+        groups: dict[str, dict[str, _StatsAccumulator]], *, with_all: bool = False, sort_key=None,
+    ) -> dict[str, Any]:
+        result = {}
+        for key in sorted(groups, key=sort_key):
+            group = groups[key]
+            result[key] = {
+                "cold_client": group["cold_client"].snapshot(),
+                "cold_solver": group["cold_solver"].snapshot(),
+            }
+            if with_all:
+                result[key]["all_client"] = group["all_client"].snapshot()
+        return result
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "unit": "ms",
+            "secondary_unit": "s",
+            "total_entries": self.total_entries,
+            "cold_entries": self.cold_entries,
+            "cache_hit_entries": self.cache_hit_entries,
+            "error_entries": self.error_entries,
+            "cold_solves": {
+                "client": self.cold_client.snapshot(),
+                "solver": self.cold_solver.snapshot(),
+            },
+            "all_runs": {
+                "client": self.all_client.snapshot(),
+                "solver": self.all_solver.snapshot(),
+            },
+            "by_case": self._group_snapshot(self.by_case, with_all=True, sort_key=_natural_key),
+            "by_major": self._group_snapshot(self.by_major),
+            "by_trigger": self._group_snapshot(self.by_trigger),
+        }
 
 
 # --- human-readable report ----------------------------------------------------------------------
@@ -227,7 +446,7 @@ def format_summary_text(
         "5. THỐNG KÊ THEO LOẠI THAY ĐỔI PARAMETER / TRIGGER (COLD SOLVES)", "Trigger", 22, summary["by_trigger"],
     )
     lines += _section(
-        "6. CHI TIẾT TỪNG LƯỢT ĐO",
+        f"6. CHI TIẾT GẦN ĐÂY (tối đa {SUMMARY_DETAIL_LIMIT} lượt đo)",
         f"  {'#':>3} {'Timestamp':<25} {'Source':<15} {'Case':<5} {'Major':<7} {'Trigger':<18} {'Params':<32} "
         f"{'Status':<10} {'Cache':<6} {'Client(ms)':>11} {'Solver(ms)':>11}",
         [
@@ -236,7 +455,7 @@ def format_summary_text(
             f"{_fmt_params(e.get('params') or {}):<32} {str(e.get('status', '')):<10} "
             f"{'HIT' if e.get('cache_hit') else 'COLD':<6} "
             f"{_fmt_num(e.get('client_elapsed_ms')):>11} {_fmt_num(e.get('solver_elapsed_ms')):>11}"
-            for idx, e in enumerate(entries, start=1)
+            for idx, e in enumerate(list(entries)[-SUMMARY_DETAIL_LIMIT:], start=1)
         ],
         width=136,
     )
@@ -246,19 +465,42 @@ def format_summary_text(
 
 # --- log files ----------------------------------------------------------------------------------
 
-def _read_entries_unlocked(raw_file: Path) -> list[dict[str, Any]]:
+def _read_entries_unlocked(raw_file: Path) -> tuple[list[dict[str, Any]], bool]:
     if not raw_file.exists():
-        return []
-    entries: list[dict[str, Any]] = []
+        return [], False
+    entries: deque[dict[str, Any]] = deque(maxlen=MAX_LOG_ENTRIES)
+    truncated = False
     with open(raw_file, "r", encoding="utf-8") as fh:
         for line in fh:
             try:
                 parsed = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if isinstance(parsed, dict):
+            if isinstance(parsed, dict) and _is_valid_nonneg_number(parsed.get("client_elapsed_ms")):
+                if len(entries) == MAX_LOG_ENTRIES:
+                    truncated = True
                 entries.append(parsed)
-    return entries
+    result = list(entries)
+    return result, truncated
+
+
+def _load_state_unlocked(raw_file: Path) -> _IncrementalSummary:
+    state = _states.get(raw_file)
+    if state is not None:
+        return state
+
+    entries, truncated = _read_entries_unlocked(raw_file)
+    state = _IncrementalSummary()
+    for entry in entries:
+        state.add(entry)
+    state.dirty = truncated
+    if truncated:
+        raw_file.write_text(
+            "".join(json.dumps(entry, ensure_ascii=False) + "\n" for entry in entries),
+            encoding="utf-8",
+        )
+    _states[raw_file] = state
+    return state
 
 
 def _write_summary_unlocked(entries: list[dict[str, Any]], summary: dict[str, Any], directory: Path) -> None:
@@ -282,38 +524,56 @@ def _report(directory: Path, summary: dict[str, Any], **extra: Any) -> dict[str,
 
 
 def record_timing(entry: dict[str, Any], *, log_dir: Path | None = None) -> dict[str, Any]:
-    """Append a single timing entry to JSONL and regenerate the summary report."""
+    """Append a timing entry and incrementally update its bounded session summary."""
     normalized = normalize_entry(entry)
-    directory, raw_file, _ = _paths(log_dir)
 
     with _lock:
+        directory, raw_file, _ = _paths(log_dir, create=True)
         directory.mkdir(parents=True, exist_ok=True)
+        state = _load_state_unlocked(raw_file)
+        if state.total_entries >= MAX_LOG_ENTRIES:
+            _active_paths.pop(directory, None)
+            directory, raw_file, _ = _paths(log_dir, create=True, fresh=True)
+            state = _IncrementalSummary()
+            _states[raw_file] = state
         with open(raw_file, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(normalized, ensure_ascii=False) + "\n")
-        entries = _read_entries_unlocked(raw_file)
-        summary = build_summary(entries)
-        _write_summary_unlocked(entries, summary, directory)
+        state.add(normalized)
+        _rotate_logs(directory)
+        summary = state.snapshot()
+        _write_summary_unlocked(list(state.recent_entries), summary, directory)
+        state.dirty = False
 
     return _report(directory, summary, entry=normalized)
 
 
 def summarize_log(*, log_dir: Path | None = None) -> dict[str, Any]:
-    """Read existing JSONL timing logs and return computed summary statistics."""
+    """Return the cached summary, loading the latest bounded log at most once."""
     directory, raw_file, summary_file = _paths(log_dir)
 
     with _lock:
-        entries = _read_entries_unlocked(raw_file)
-        summary = build_summary(entries)
-        if entries and not summary_file.exists():
+        state = _load_state_unlocked(raw_file)
+        summary = state.snapshot()
+        if state.total_entries and (state.dirty or not summary_file.exists()):
             directory.mkdir(parents=True, exist_ok=True)
-            _write_summary_unlocked(entries, summary, directory)
+            _write_summary_unlocked(list(state.recent_entries), summary, directory)
+            state.dirty = False
 
     return _report(directory, summary)
 
 
 def clear_logs(*, log_dir: Path | None = None) -> None:
-    """Remove raw and summary timing log files if present."""
-    _, raw_file, summary_file = _paths(log_dir)
+    """Remove timestamped and legacy timing log files."""
+    directory = (Path(log_dir) if log_dir is not None else Path(LOG_DIR)).resolve()
     with _lock:
-        for path in (raw_file, summary_file):
+        paths = [
+            *directory.glob(f"{RAW_PREFIX}*.jsonl"),
+            *directory.glob(f"{SUMMARY_PREFIX}*.log"),
+            directory / RAW_FILENAME,
+            directory / SUMMARY_FILENAME,
+        ]
+        for path in paths:
             path.unlink(missing_ok=True)
+        _active_paths.pop(directory, None)
+        for raw_file in [path for path in _states if path.parent == directory]:
+            _states.pop(raw_file, None)

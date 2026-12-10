@@ -812,6 +812,7 @@ async function applyPreferences({
             const serverCacheHit = !clientCacheHit && Boolean(data?.cache_hit);
             reportParamTiming({
                 source: "frontend",
+                userInitiated: timingMeta.userInitiated,
                 trigger: timingMeta.trigger,
                 case: String(timingMeta.params?.case ?? data?.case_id ?? ""),
                 major: String(timingMeta.params?.major ?? data?.limits?.major ?? ""),
@@ -878,6 +879,7 @@ async function applyPreferences({
             const clientElapsedMs = Number((performance.now() - timingStart).toFixed(2));
             reportParamTiming({
                 source: "frontend",
+                userInitiated: timingMeta.userInitiated,
                 trigger: timingMeta.trigger,
                 case: String(timingMeta.params?.case ?? ""),
                 major: String(timingMeta.params?.major ?? ""),
