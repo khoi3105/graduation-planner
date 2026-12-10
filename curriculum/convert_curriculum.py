@@ -46,7 +46,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "Data" / "curriculum"
 CN_DIR = DATA_DIR / "cn"
 
 # Thông tin 9 chuyên ngành trong curriculum_full.md
-MAJORS_METADATA = [
+MAJORS_METADATA: List[Dict[str, Any]] = [
     {
         "index": 1,
         "slug": "mmt_vt",
@@ -145,7 +145,7 @@ COURSE_ROW_REGEX = re.compile(
 )
 
 
-def normalize_course(course_id: str, course_name: str, credits: int) -> Dict[str, Any]:
+def normalize_course(course_id: str, course_name: str, credit_count: int) -> Dict[str, Any]:
     """Chuẩn hóa dữ liệu môn học, khắc phục lỗi chính tả / OCR nếu có."""
     cid = course_id.strip()
     cname = course_name.strip()
@@ -155,7 +155,7 @@ def normalize_course(course_id: str, course_name: str, credits: int) -> Dict[str
     return {
         "ma_hoc_phan": cid,
         "ten_hoc_phan": cname,
-        "so_tin_chi": credits,
+        "so_tin_chi": credit_count,
     }
 
 
@@ -166,8 +166,8 @@ def parse_courses_from_markdown_table(table_text: str) -> List[Dict[str, Any]]:
     for m in COURSE_ROW_REGEX.finditer(table_text):
         cid = m.group(2).strip()
         cname = m.group(3).strip()
-        credits = int(m.group(4).strip())
-        course_obj = normalize_course(cid, cname, credits)
+        credit_count = int(m.group(4).strip())
+        course_obj = normalize_course(cid, cname, credit_count)
         # Tránh trùng lặp nếu môn xuất hiện lại trong cùng một bảng phân trang
         if course_obj["ma_hoc_phan"] not in seen:
             seen.add(course_obj["ma_hoc_phan"])
@@ -366,6 +366,7 @@ def build_major_curriculum(
     CN_TD bao gồm:
       - Tự do tự chọn: tổ hợp các môn CN_BB và CN_TC của riêng chuyên ngành này (10 TC yêu cầu).
     """
+    _ = courses_grad  # legacy parameter retained for backward compatibility
     # Bản sao các nhóm đại cương & cơ sở ngành
     groups = [dict(g) for g in common_groups]
 
@@ -415,7 +416,7 @@ def build_major_curriculum(
 
     # Nhóm 10 (tùy chọn): TN_TC nếu bật cờ include_graduation
     if include_graduation:
-        # Hard-code 3 phương án tốt nghiệp giống nhau cho mọi chuyên ngành (không dùng courses_grad đã parse)
+        # Hard-code 3 phương án tốt nghiệp giống nhau cho mọi chuyên ngành.
         grad_options = [dict(c) for c in GRADUATION_OPTIONS]
         group_tn = {
             "ma_nhom": "TN_TC",
@@ -466,20 +467,21 @@ def export_all_curricula(
                 for c in orig_tc:
                     if c["ma_hoc_phan"] == "CSC10121":
                         extra_cntt_courses.append(c)
-        except Exception:
+        except (OSError, ValueError, KeyError, IndexError, TypeError):
             pass
 
     generated_files: Dict[str, Path] = {}
 
     for meta in MAJORS_METADATA:
-        slug = meta["slug"]
-        name = meta["name"]
+        slug: str = meta["slug"]
+        name: str = meta["name"]
+        aliases: List[str] = meta["aliases"]
 
         # Lọc theo chuyên ngành nếu người dùng chỉ định
-        if target_major and target_major not in meta["aliases"] and target_major != slug:
+        if target_major and target_major not in aliases and target_major != slug:
             continue
 
-        courses_bb, courses_tc, courses_grad = extract_major_courses(md_content, meta)
+        courses_bb, courses_tc, _ = extract_major_courses(md_content, meta)
 
         extra = extra_cntt_courses if slug == "cntt" else None
 
@@ -505,8 +507,14 @@ def export_all_curricula(
             {"ma_hoc_phan": "CSC10103", "ten_hoc_phan": "Khởi nghiệp", "so_tin_chi": 3},
         ]
         for ec in td_common_extras:
-            if ec["ma_hoc_phan"] not in major_cn_td_dict:
-                major_cn_td_dict[ec["ma_hoc_phan"]] = dict(ec)
+            course_id = str(ec["ma_hoc_phan"])
+            if course_id not in major_cn_td_dict:
+                course_data: Dict[str, Any] = {
+                    "ma_hoc_phan": course_id,
+                    "ten_hoc_phan": ec["ten_hoc_phan"],
+                    "so_tin_chi": ec["so_tin_chi"],
+                }
+                major_cn_td_dict[course_id] = course_data
 
         major_cn_td_courses = sorted(major_cn_td_dict.values(), key=lambda x: x["ma_hoc_phan"])
 
@@ -514,7 +522,6 @@ def export_all_curricula(
             common_groups=common_groups,
             courses_bb=courses_bb,
             courses_tc=courses_tc,
-            courses_grad=courses_grad,
             include_graduation=include_graduation,
             extra_tc_courses=extra,
             courses_cn_td=major_cn_td_courses,

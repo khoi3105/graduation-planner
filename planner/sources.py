@@ -22,7 +22,7 @@ def resolve_curriculum_path(major: str | None = None, ctdt: str | None = None) -
             if candidate.is_file():
                 return candidate, candidate.stem
     if major:
-        key = str(major).lower().strip()
+        key = major.lower().strip()
         file_key = _MAJOR_FILE_ALIASES.get(key, key)
         candidate = DEFAULT_CURRICULUM if key == DEFAULT_MAJOR else CURRICULUM_DIR / "cn" / f"ctdt_cn_{file_key}.json"
         if candidate.is_file():

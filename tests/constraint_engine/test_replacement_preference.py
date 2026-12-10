@@ -33,6 +33,7 @@ def test_preference_stages_and_score():
     assert [s.name for s in pv.stages] == ["preference", "disruption", "legacy"]
     assert pv.preference_score == 3  # B bắt buộc (hard) -> C không thể cùng B
     assert pv.preference_optimal and pv.lexicographic_optimal
+    assert pv.schedule is not None
     assert dict(pv.schedule).keys() == {"M", "B"}
 
 
@@ -41,6 +42,7 @@ def test_weights_do_not_change_feasible_set():
     base = preview_replacement(snap, request_for(snap))
     w = preview_replacement(snap, request_for(snap, preferred_courses={"M": 5}))
     assert base.status is w.status is PlanStatus.VERIFIED_NO_DELAY
+    assert base.schedule is not None and w.schedule is not None
     assert dict(base.schedule).keys() == dict(w.schedule).keys()
 
 
@@ -63,6 +65,7 @@ class FakeSolver:
     def __init__(self):
         self._real = cp_model.CpSolver()
         self.parameters = self._real.parameters
+        self._forced = False
 
     def solve(self, model):
         FakeSolver.calls += 1

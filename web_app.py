@@ -65,10 +65,12 @@ def _timing_logging_enabled() -> bool:
 
 
 class Handler(BaseHTTPRequestHandler):
+    # noinspection PyShadowingBuiltins
     def log_message(self, format: str, *args: Any) -> None:
         if debug_enabled():
             super().log_message(format, *args)
 
+    # noinspection PyPep8Naming
     def do_GET(self) -> None:
         url = urlparse(self.path)
         if url.path.startswith(API_RUN_PATH):
@@ -81,6 +83,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._serve_static(url.path)
 
+    # noinspection PyPep8Naming
     def do_POST(self) -> None:
         url = urlparse(self.path)
         if url.path != API_TIMING_LOG_PATH:
@@ -102,9 +105,9 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
 
-        raw_len = self.headers.get("Content-Length")
+        raw_len = self.headers.get("Content-Length") or ""
         try:
-            length = int(raw_len) if raw_len is not None else -1
+            length = int(raw_len) if raw_len else -1
         except ValueError:
             self.send_json({"status": "ERROR", "error": "Invalid Content-Length header."}, 400)
             return
@@ -126,6 +129,7 @@ class Handler(BaseHTTPRequestHandler):
             result = record_timing(payload)
         except ValueError as error:
             self.send_json({"status": "ERROR", "error": str(error)}, 400)
+        # noinspection PyBroadException
         except Exception as error:  # noqa: BLE001
             if debug_enabled():
                 log.exception("Timing log request failed: %s", self.path)
@@ -139,6 +143,7 @@ class Handler(BaseHTTPRequestHandler):
             payload = solve_plan(PlanRequest.from_query(parse_qs(query_string)))
         except BadRequest as error:
             self.send_json({"status": "ERROR", "error": str(error)}, 400)
+        # noinspection PyBroadException
         except Exception as error:  # noqa: BLE001 - last line of defence for the API
             if debug_enabled():
                 log.exception("Plan request failed: %s", self.path)

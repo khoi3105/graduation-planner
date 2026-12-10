@@ -8,6 +8,7 @@ import statistics
 import threading
 from bisect import insort
 from collections import deque
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -109,7 +110,7 @@ def _is_valid_nonneg_number(value: Any) -> bool:
     )
 
 
-def compute_stats(values: list[float]) -> dict[str, Any]:
+def compute_stats(values: Sequence[float | int]) -> dict[str, Any]:
     """Compute count, avg, min, max, median in ms and s."""
     if not values:
         return {"count": 0, "unit": "ms", **dict.fromkeys(_STAT_KEYS)}

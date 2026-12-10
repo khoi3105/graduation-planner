@@ -45,7 +45,7 @@ def add_prerequisite_constraints(
         data = settings
         passed = settings["P"]
         failed = settings.get("F")
-        prereq_edges = settings.get("dag_edges", [])
+        prereq_edges = settings.get("dag_edges") or []
         coreq_edges = settings.get("coreq_edges")
         num_terms = settings["Ns"]
     else:

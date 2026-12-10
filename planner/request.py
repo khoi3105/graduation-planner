@@ -167,7 +167,7 @@ def _items(raw_values: Sequence[str] | str | None) -> Iterator[str]:
     if isinstance(raw_values, str):
         raw_values = [raw_values]
     for raw in raw_values or ():
-        for part in str(raw).replace(";", ",").split(","):
+        for part in raw.replace(";", ",").split(","):
             if part.strip():
                 yield part.strip()
 

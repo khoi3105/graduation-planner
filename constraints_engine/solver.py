@@ -439,7 +439,7 @@ def solve_academic_plan(
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = float(time_limit_seconds)
     if num_workers > 0:
-        solver.parameters.num_workers = int(num_workers)
+        solver.parameters.num_workers = num_workers
 
     status_code = solver.solve(model)
     status_name = solver.status_name(status_code)
@@ -629,9 +629,9 @@ def _scheduled_credits(out: Optional[SolverOutput], completed_ids: frozenset = f
     if out is None:
         return 0
     return sum(
-        int(getattr(sc, "credits", 0) or 0)
+        sc.credits
         for ts in (out.schedule or [])
-        for sc in (getattr(ts, "courses", None) or [])
+        for sc in ts.courses
         if sc.course_id not in completed_ids
     )
 
@@ -1089,6 +1089,8 @@ def diagnose_and_relax(
         for extended_terms in extension_range:
             for combo_min, combo_max, combo_text, combo_short in combos:
                 combo_cfg = with_limits(max_credits=combo_max, terms=extended_terms)
+                if combo_cfg is None:
+                    continue
                 combo_cfg.min_credits_per_term = combo_min
                 out_combo = trial(combo_cfg, extended_terms, ConstraintBit.ALL_STRICT)
                 if not rescued(out_combo):

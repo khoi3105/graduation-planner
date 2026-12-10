@@ -228,7 +228,7 @@ def run_stages(model, x, bundle, policy, started, preferred, baseline_map,
         last_name = stage_status
         value = None
         if code in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            value = int(round(solver.objective_value))
+            value = round(solver.objective_value)
             best = _extract(solver, x, bundle)  # copy ngay khi có witness
         bound = solver.best_objective_bound if value is not None else None
         results.append(StageResult(sname, stage_status, value, time.monotonic() - started, bound,

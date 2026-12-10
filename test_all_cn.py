@@ -35,10 +35,12 @@ PLANNER_SCRIPT = ROOT_DIR / "run_planner.py"
 
 # Đặt mã hóa UTF-8 cho Windows Terminal
 if sys.platform == "win32":
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if callable(reconfigure):
+        try:
+            reconfigure(encoding="utf-8")
+        except (OSError, ValueError):
+            pass
 
 
 def get_all_cn_json_files() -> List[Path]:
@@ -65,7 +67,7 @@ def run_single_test(
         "--ctdt",
         str(ctdt_path),
         "--case",
-        str(case_num),
+        case_num,
     ]
 
     t0 = time.perf_counter()

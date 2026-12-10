@@ -48,6 +48,7 @@ def load_curriculum_and_offerings(
         default_terms_offered: Danh sách cặp (term, cohort) mặc định nếu môn không có trong kế hoạch mở (mặc định [])
         default_start_cohort: Khóa bắt đầu mặc định nếu không có trong kế hoạch mở (mặc định 2025)
         filter_no_offerings: True nếu muốn lọc bỏ các môn không có kỳ mở (terms_offered rỗng). Mặc định False.
+        offering_rows: Các dòng kế hoạch mở đã đọc sẵn; khi truyền vào thì không đọc lại tệp JSON.
 
     Returns:
         Tuple[List[Group], List[Course]]
@@ -146,7 +147,7 @@ def load_curriculum_and_offerings(
             seen_cids.add(cid)
 
             c_name = hp.get("ten_hoc_phan", "")
-            credits = hp.get("so_tin_chi", 0)
+            course_credits = hp.get("so_tin_chi", 0)
             prereqs = list(prereqs_map.get(cid, []))
 
             # Xác định thông tin mở môn: danh sách cặp (term, cohort) và type_code
@@ -186,7 +187,7 @@ def load_curriculum_and_offerings(
             course_obj = Course(
                 id=cid,
                 name=c_name,
-                credits=credits,
+                credits=course_credits,
                 prerequisites=prereqs,
                 terms_offered=terms_offered,
                 type_code=type_code,
@@ -228,19 +229,21 @@ if __name__ == "__main__":
     # Thiết lập UTF-8 output cho console trên Windows
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         try:
-            sys.stdout.reconfigure(encoding="utf-8")
-        except Exception:
+            reconfigure = getattr(sys.stdout, "reconfigure", None)
+            if callable(reconfigure):
+                reconfigure(encoding="utf-8")
+        except (OSError, ValueError):
             pass
 
     base_dir = Path(__file__).resolve().parent.parent / "Data" / "curriculum"
-    ctdt_path = base_dir / "ctdt_test_cn_cntt.json"
-    mo_hp_path = base_dir / "ke_hoach_mo_hp.json"
+    main_ctdt_path = base_dir / "ctdt_test_cn_cntt.json"
+    main_mo_hp_path = base_dir / "ke_hoach_mo_hp.json"
     deps_path = base_dir / "dependencies.json"
 
     print("=== ĐANG CHUYỂN ĐỔI DỮ LIỆU SANG SCHEMA OBJECTS ===")
-    groups, all_courses = load_curriculum_and_offerings(
-        ctdt_path=ctdt_path,
-        mo_hp_path=mo_hp_path,
+    all_groups, all_courses = load_curriculum_and_offerings(
+        ctdt_path=main_ctdt_path,
+        mo_hp_path=main_mo_hp_path,
         dependencies_path=deps_path if deps_path.exists() else None,
         unique_by_id=True,
         type_code_style="desc",
@@ -250,16 +253,16 @@ if __name__ == "__main__":
 
     # Lọc các môn không có kỳ mở (terms_offered rỗng)
     unoffered = [c for c in all_courses if not c.terms_offered]
-    courses = [c for c in all_courses if c.terms_offered]
+    offered_courses = [c for c in all_courses if c.terms_offered]
 
     print(f"\n[!] DANH SÁCH {len(unoffered)} MÔN HỌC KHÔNG CÓ KỲ MỞ (terms_offered = []):")
     for u in unoffered:
         print(f"  * [KHÔNG CÓ KỲ MỞ] Mã: {u.id:<8} | Tên: {u.name:<40} | TC: {u.credits} | Loại: {u.type_code} | Nhóm: {u.group.id}")
 
-    print(f"\n[1] DANH SÁCH NHÓM HỌC PHẦN (Tổng cộng: {len(groups)} Group):")
-    for g in groups:
+    print(f"\n[1] DANH SÁCH NHÓM HỌC PHẦN (Tổng cộng: {len(all_groups)} Group):")
+    for g in all_groups:
         print(f"  * [{g.id:15}] | Target: {g.credits_target:2} TC | {len(g.courses):2} môn | {g.description}")
 
-    print(f"\n[2] DANH SÁCH MÔN HỌC ĐÃ LỌC (Tổng cộng: {len(courses)} Course có kế hoạch mở):")
-    for c in courses:
+    print(f"\n[2] DANH SÁCH MÔN HỌC ĐÃ LỌC (Tổng cộng: {len(offered_courses)} Course có kế hoạch mở):")
+    for c in offered_courses:
         print(f"  * Mã: {c.id:<8} | Tên: {c.name:<35} | TC: {c.credits} | Tiên quyết: {str(c.prerequisites):<25} | Kỳ mở (Kỳ, Khóa): {c.terms_offered} | Loại: {c.type_code} | Nhóm: {c.group.id}")

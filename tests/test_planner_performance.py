@@ -7,6 +7,10 @@ from planner import service, sources
 from planner.request import Horizon, PlanRequest
 
 
+def _patch_service(monkeypatch, attribute, replacement):
+    monkeypatch.setattr(service, attribute.__name__, replacement)
+
+
 def test_load_inputs_converts_curriculum_once(monkeypatch):
     calls = 0
     original = service.load_curriculum_and_offerings
@@ -16,7 +20,7 @@ def test_load_inputs_converts_curriculum_once(monkeypatch):
         calls += 1
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(service, "load_curriculum_and_offerings", counted_loader)
+    _patch_service(monkeypatch, original, counted_loader)
     request = PlanRequest.from_query({"case": ["3"], "major": ["cntt"], "cohort": ["2049"]})
     curriculum, major = sources.resolve_curriculum_path(request.major, request.ctdt)
 
@@ -43,7 +47,7 @@ def test_cohort_offerings_are_filtered_and_cached_in_memory(tmp_path, monkeypatc
         loads += 1
         return json_loads(*args, **kwargs)
 
-    def no_serialization(*args, **kwargs):
+    def no_serialization(*_args, **_kwargs):
         raise AssertionError("cohort filtering should not serialize temporary JSON")
 
     monkeypatch.setattr(sources.json, "loads", counted_loads)
@@ -60,14 +64,18 @@ def test_cohort_offerings_are_filtered_and_cached_in_memory(tmp_path, monkeypatc
 def test_run_solver_skips_console_formatting_without_debug(monkeypatch):
     monkeypatch.delenv("PLANNER_DEBUG", raising=False)
     output = SimpleNamespace(schedule=[object()])
-    monkeypatch.setattr(service, "solve_academic_plan", lambda **kwargs: output)
-    monkeypatch.setattr(
-        service, "print_schedule", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("formatted"))
+    _patch_service(monkeypatch, service.solve_academic_plan, lambda **kwargs: output)
+    _patch_service(
+        monkeypatch, service.print_schedule, lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("formatted"))
     )
-    monkeypatch.setattr(
-        service, "print_group_credit_summary", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("formatted"))
+    _patch_service(
+        monkeypatch,
+        service.print_group_credit_summary,
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("formatted")),
     )
-    inputs = SimpleNamespace(groups=[], courses=[], cohort=2025, completed={}, case_name="test")
+    inputs = service.PlanInputs(
+        groups=[], courses=[], all_courses=[], completed={}, case_name="test", cohort=2025, major="cntt"
+    )
 
     result, elapsed, summary = service.run_solver(
         inputs, PlanRequest(), Horizon(terms=4, terms_per_year=2, min_credits=0, max_credits=20), object()
@@ -81,10 +89,14 @@ def test_run_solver_skips_console_formatting_without_debug(monkeypatch):
 def test_run_solver_includes_console_summary_with_debug(monkeypatch):
     monkeypatch.setenv("PLANNER_DEBUG", "1")
     output = SimpleNamespace(schedule=[object()])
-    monkeypatch.setattr(service, "solve_academic_plan", lambda **kwargs: output)
-    monkeypatch.setattr(service, "print_schedule", lambda *args, **kwargs: print("schedule detail"))
-    monkeypatch.setattr(service, "print_group_credit_summary", lambda *args, **kwargs: print("credit summary"))
-    inputs = SimpleNamespace(groups=[], courses=[], cohort=2025, completed={}, case_name="test")
+    _patch_service(monkeypatch, service.solve_academic_plan, lambda **kwargs: output)
+    _patch_service(monkeypatch, service.print_schedule, lambda *args, **kwargs: print("schedule detail"))
+    _patch_service(
+        monkeypatch, service.print_group_credit_summary, lambda *args, **kwargs: print("credit summary")
+    )
+    inputs = service.PlanInputs(
+        groups=[], courses=[], all_courses=[], completed={}, case_name="test", cohort=2025, major="cntt"
+    )
 
     result, elapsed, summary = service.run_solver(
         inputs, PlanRequest(), Horizon(terms=4, terms_per_year=2, min_credits=0, max_credits=20), object()

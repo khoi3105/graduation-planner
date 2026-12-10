@@ -80,7 +80,7 @@ def build_hierarchical_objective(
         alpha_i = int((w1 * int(depths[i]) + w2 * rarity_score) * int(course_credits[i]))
 
         for t in range(num_terms):
-            time_factor = int(t + 1)
+            time_factor = t + 1
             cost = time_factor * alpha_i
             z_main_terms.append(cost * x[i, t])
 
@@ -135,7 +135,7 @@ def build_hierarchical_objective(
     if enable_tie_breaker:
         for i in range(num_courses):
             if passed[i] == 0:
-                z_tie_breaker_terms.append(int(i) * y[i])
+                z_tie_breaker_terms.append(i * y[i])
 
     # =========================================================================
     # TỔNG HỢP TUYẾN TÍNH HIERARCHICAL SCALARIZATION (KÈM SOFT PENALTIES):

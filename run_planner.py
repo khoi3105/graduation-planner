@@ -29,10 +29,12 @@ if str(CURRENT_DIR) not in sys.path:
 
 # Đặt mã hóa UTF-8 cho Windows Terminal
 if sys.platform == "win32":
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if callable(reconfigure):
+        try:
+            reconfigure(encoding="utf-8")
+        except (OSError, ValueError):
+            pass
 
 from curriculum.convert_data import load_curriculum_and_offerings
 from constraints_engine.flags import ConstraintBit

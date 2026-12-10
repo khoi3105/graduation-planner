@@ -8,9 +8,7 @@ from tests.cases import get_test_case
 
 
 def _clear_service_caches():
-    service._results._items.clear()
-    service._inputs_cache._items.clear()
-    service._equiv_cache._items.clear()
+    service.clear_caches()
 
 
 def test_solve_plan_applies_legacy_equivalence_credit_transfer():

@@ -43,7 +43,7 @@ def summarize_error(raw: str | None, report=None) -> dict | None:
             message, fix, _steps(report), apply,
             reasons=list(getattr(report, "user_reasons", None) or []), options=options,
         )
-    text = unicodedata.normalize("NFC", str(raw))
+    text = unicodedata.normalize("NFC", raw)
     # One-line engine statuses (no diagnosis was run): replace the technical wording.
     if "hết thời gian" in text:
         return _short("Hết thời gian tìm lộ trình.", "Hãy thử lại hoặc nới bớt điều kiện.")
@@ -77,7 +77,7 @@ def summarize_error(raw: str | None, report=None) -> dict | None:
         "headline": headline,
         "items": _bullets(factors, "-"),
         "suggestions": _bullets(actions, "+"),
-        "raw": str(raw).strip(),
+        "raw": raw.strip(),
     }
 
 

@@ -88,7 +88,7 @@ def _is_offered(course: Any, term_1based: int, terms_per_year: int = 3) -> bool:
 # 1. TIỀN KIỂM TRA MÔN GHIM (NHIỆM VỤ 2)
 # =============================================================================
 def validate_pinned_courses(
-    pinned_courses: Dict[str, int],
+    pinned_courses: Dict[str, Any],
     courses: List[Any],
     completed_courses: Optional[List[str]] = None,
     num_terms: Optional[int] = None,
@@ -132,7 +132,6 @@ def validate_pinned_courses(
             errors.append(f"Môn {label}: kỳ ghim phải là số nguyên (nhận được {term!r}).")
             continue
         term = int(term)
-
         upper = num_terms if num_terms is not None else term
         if not (1 <= term <= upper):
             errors.append(f"Môn {label}: kỳ ghim {term} nằm ngoài khoảng [1, {num_terms}].")

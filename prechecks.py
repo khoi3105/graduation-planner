@@ -134,24 +134,24 @@ def validate_input(curriculum_data: object, dependencies_data: object) -> Valida
     path = []
     position = {}
 
-    def dfs(course_id):
-        state[course_id] = 1
-        position[course_id] = len(path)
-        path.append(course_id)
+    def dfs(current_course_id):
+        state[current_course_id] = 1
+        position[current_course_id] = len(path)
+        path.append(current_course_id)
 
-        for next_id in graph[course_id]:
+        for next_id in graph[current_course_id]:
             if state[next_id] == 0:
-                cycle = dfs(next_id)
-                if cycle is not None:
-                    return cycle
+                found_cycle = dfs(next_id)
+                if found_cycle is not None:
+                    return found_cycle
 
             elif state[next_id] == 1:
                 start = position[next_id]
                 return path[start:] + [next_id]
 
         path.pop()
-        del position[course_id]
-        state[course_id] = 2
+        del position[current_course_id]
+        state[current_course_id] = 2
         return None
 
     cycle = None

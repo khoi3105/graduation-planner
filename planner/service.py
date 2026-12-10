@@ -15,7 +15,7 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 from constraints_engine import (
     build_availability_matrix,
@@ -52,6 +52,9 @@ _EQUIVALENT_COURSES_FILE = OFFERINGS_FILE.parent / "equivalent_courses.json"
 # PlanRequest field -> solve_academic_plan keyword, for the objective weights a request may override.
 _OBJECTIVE_OPTIONS = {"c_ideal": "C_ideal", "m1": "M1", "m2": "M2", "w1": "w1", "w2": "w2"}
 
+_Key = TypeVar("_Key")
+_Value = TypeVar("_Value")
+
 
 @dataclass(frozen=True)
 class PlanInputs:
@@ -70,43 +73,60 @@ class PlanInputs:
         return max([*self.completed.values(), *self.failed.values()], default=0)
 
 
-class _LruCache:
+class _LruCache(Generic[_Key, _Value]):
     def __init__(self, size: int):
         self._size = size
-        self._items: OrderedDict = OrderedDict()
+        self._items: OrderedDict[_Key, _Value] = OrderedDict()
         self._lock = threading.Lock()
 
-    def get(self, key):
+    def get(self, key: _Key) -> _Value | None:
         with self._lock:
             if key not in self._items:
                 return None
             self._items.move_to_end(key)
             return self._items[key]
 
-    def put(self, key, value) -> None:
+    def put(self, key: _Key, value: _Value) -> None:
         with self._lock:
             self._items[key] = value
             self._items.move_to_end(key)
             while len(self._items) > self._size:
                 self._items.popitem(last=False)
 
+    def clear(self) -> None:
+        with self._lock:
+            self._items.clear()
 
-_results = _LruCache(RESULT_CACHE_SIZE)
-_inputs_cache = _LruCache(16)
-_equiv_cache = _LruCache(4)
+
+_results: _LruCache[Any, dict[str, Any]] = _LruCache(RESULT_CACHE_SIZE)
+_inputs_cache: _LruCache[Any, PlanInputs] = _LruCache(16)
+_equiv_cache: _LruCache[Any, list[Any]] = _LruCache(4)
 _solve_slots = threading.BoundedSemaphore(MAX_CONCURRENT_SOLVES)
 _flight_lock = threading.Lock()
 _inflight: dict[Any, threading.Event] = {}  # request key -> set when its solve has finished
 
 
-def _load_equivalent_groups() -> list:
+def clear_result_cache() -> None:
+    """Clear cached plan responses before an isolated benchmark run."""
+    _results.clear()
+
+
+def clear_caches() -> None:
+    """Clear in-memory planner caches for tests and isolated benchmark runs."""
+    _results.clear()
+    _inputs_cache.clear()
+    _equiv_cache.clear()
+
+
+def _load_equivalent_groups() -> list[Any]:
     key = file_stamp(_EQUIVALENT_COURSES_FILE)
     cached = _equiv_cache.get(key)
     if cached is not None:
         return cached
     try:
         groups = load_equivalent_courses(_EQUIVALENT_COURSES_FILE)
-    except Exception:  # noqa: BLE001 - missing/corrupt optional file must not break /api/run
+    # noinspection PyBroadException
+    except Exception:  # noqa: BLE001 - malformed optional data must not break /api/run
         if debug_enabled():
             log.warning(
                 "Could not load equivalent courses from %s; continuing without equivalence mapping",
@@ -239,7 +259,8 @@ def engine_offered_terms(inputs: PlanInputs, horizon: Horizon, request: PlanRequ
             cid: [t + 1 for t in range(horizon.terms) if matrix[i, t] == 1]
             for cid, i in index.items()
         }
-    except Exception:  # noqa: BLE001 - a diagnostics helper must never break the plan
+    # noinspection PyBroadException
+    except Exception:  # noqa: BLE001 - diagnostics must never break plan serialization
         if debug_enabled():
             log.warning(
                 "Could not read the engine's availability matrix; using slot-based offered terms",

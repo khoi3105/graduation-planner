@@ -101,7 +101,7 @@ def add_credit_load_constraints(
         # 2. Xử lý sàn tín chỉ (Soft hoặc Hard)
         if soft_min_load:
             # Sàn mềm: tạo biến underload và phạt trong hàm mục tiêu
-            underload_t = model.new_int_var(0, int(active_min), f"underload_{t}")
+            underload_t = model.new_int_var(0, active_min, f"underload_{t}")
             if has_senior_for_t:
                 model.add(sem_load + underload_t >= active_min).only_enforce_if([is_active[t], is_senior[t].Not()])
                 model.add(sem_load >= int(senior_min_credits)).only_enforce_if([is_active[t], is_senior[t]])

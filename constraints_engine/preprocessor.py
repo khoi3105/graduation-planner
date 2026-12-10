@@ -25,15 +25,8 @@ _data_dir = _group_root / "Data" / "curriculum"
 if str(_group_root) not in sys.path:
     sys.path.insert(0, str(_group_root))
 
-try:
-    from curriculum.schema import Group, Course, SolverConfig, EquivalentGroup
-    from curriculum.convert_data import load_curriculum_and_offerings
-except ImportError:
-    Group = Any
-    Course = Any
-    SolverConfig = Any
-    EquivalentGroup = Any
-    load_curriculum_and_offerings = None
+from curriculum.schema import Group, Course, SolverConfig, EquivalentGroup
+from curriculum.convert_data import load_curriculum_and_offerings
 
 
 # =============================================================================
@@ -60,9 +53,6 @@ def load_raw_mvp_data(
     # Mặc định không mở nếu môn không có trong kế hoạch mở
     if default_terms_offered is None:
         default_terms_offered = []
-
-    if load_curriculum_and_offerings is None:
-        raise ImportError("Không tìm thấy load_curriculum_and_offerings trong curriculum/convert_data.py")
 
     groups, courses = load_curriculum_and_offerings(
         ctdt_path=ctdt_path,
@@ -249,7 +239,7 @@ def _mark_open_terms(
                     year_idx = max(0, max_cohort - int(c_val))
                     repeat_from(year_idx * terms_per_year + t_in_year)
             elif isinstance(item, int):
-                repeat_from((int(item) - 1) % terms_per_year)
+                repeat_from((item - 1) % terms_per_year)
     elif allowed_terms:
         for term_num in allowed_terms:
             repeat_from((int(term_num) - 1) % terms_per_year)
@@ -692,7 +682,7 @@ def build_graduation_milestones(groups_data, course_to_id: Dict[str, int], min_c
         for item in raw:
             cid = item if isinstance(item, str) else item.get("ma_hoc_phan", item.get("course_id", item.get("id", "")))
             if cid in course_to_id:
-                milestones.append((course_to_id[cid], int(min_credits)))
+                milestones.append((course_to_id[cid], min_credits))
     return milestones
 
 
@@ -841,7 +831,7 @@ def build_equivalent_index_groups(
         if eg.target_group is None:
             target_g = next(
                 (
-                    int(g)
+                    g
                     for i in members
                     for g in range(M_must.shape[0])
                     if M_must[g, i] == 1 or (E_opt is not None and E_opt[g, i] == 1)
@@ -914,10 +904,7 @@ def prepare_academic_data(
         groups, courses = load_raw_mvp_data()
 
     if config is None:
-        if SolverConfig is not None:
-            config = SolverConfig()
-        else:
-            config = type("Config", (), {"completed_courses": [], "min_credits_per_term": 14, "max_credits_per_term": 20, "max_terms": 21})()
+        config = SolverConfig()
 
     cohort = extra_data.get("cohort", getattr(config, "cohort", 2025))
     completed = extra_data.get("completed_courses") or getattr(config, "completed_courses", [])
@@ -944,7 +931,7 @@ def prepare_academic_data(
     missing_cids = [cid for cid in missing_cids if cid not in transferable]
     if missing_cids:
         for mcid in missing_cids:
-            dummy_group = Group(id="NGOAI_CTDT", description="Môn ngoài CTĐT", credits_target=0, courses=[mcid]) if Group is not None else type("G", (), {"id": "NGOAI_CTDT"})()
+            dummy_group = Group(id="NGOAI_CTDT", description="Môn ngoài CTĐT", credits_target=0, courses=[mcid])
             # Môn ngoài CTĐT đã hoàn thành: nạp trực tiếp thành Course object động từ danh mục mở môn (hoàn toàn không hardcode)
             c_name = f"Học phần {mcid}"
             c_credits = 3
@@ -967,7 +954,7 @@ def prepare_academic_data(
                 terms_offered=[(1, cohort)],
                 type_code="Tự chọn",
                 group=dummy_group
-            ) if Course is not None else {"id": mcid, "name": c_name, "credits": c_credits}
+            )
             courses.append(extra_c)
 
     Ns = min(num_terms, getattr(config, "max_terms", num_terms))

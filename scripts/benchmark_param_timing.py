@@ -67,13 +67,14 @@ def main() -> int:
     parser.add_argument("--majors", default="all", help="comma-separated majors or 'all' (default)")
     args = parser.parse_args()
     if sys.platform == "win32":
-        try:
-            sys.stdout.reconfigure(encoding="utf-8")
-        except Exception:
-            pass
+        reconfigure = getattr(sys.stdout, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8")
+            except (OSError, ValueError):
+                pass
 
-    with service._results._lock:
-        service._results._items.clear()
+    service.clear_result_cache()
     timing_log.clear_logs()
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), web_app.Handler)

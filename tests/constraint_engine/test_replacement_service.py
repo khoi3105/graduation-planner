@@ -12,6 +12,9 @@ def test_verified_swap_end_to_end():
     snap = make_snapshot()
     pv = preview_replacement(snap, request_for(snap))
     assert pv.status is PlanStatus.VERIFIED_NO_DELAY, (pv.status, pv.reason_codes)
+    assert pv.schedule is not None
+    assert pv.changes is not None
+    assert pv.validation is not None
     assert dict(pv.schedule).keys() == {"M", "B"}
     assert pv.changes.removed == ("A",) and pv.changes.added == ("B",)
     assert pv.delay_terms == 0 and pv.new_future_credits == pv.baseline_future_credits == 6
@@ -41,6 +44,7 @@ def test_no_mutation_and_repeatable():
     p1 = preview_replacement(snap, req)
     p2 = preview_replacement(snap, req)
     assert snap == before and compute_data_hash(snap) == h
+    assert p1.schedule is not None and p2.schedule is not None
     assert p1.schedule == p2.schedule and p1.status == p2.status
 
 
@@ -55,6 +59,7 @@ def test_pinned_other_course_respected():
     snap = make_snapshot(pins={"M": 0})
     pv = preview_replacement(snap, request_for(snap))
     assert pv.status is PlanStatus.VERIFIED_NO_DELAY
+    assert pv.schedule is not None
     assert dict(pv.schedule)["M"] == 0
 
 
@@ -62,13 +67,17 @@ def test_history_not_in_schedule():
     snap = make_snapshot(history={"M": 0}, current_term=1, baseline_assignment=(("A", 1),))
     pv = preview_replacement(snap, request_for(snap))
     assert pv.status is PlanStatus.VERIFIED_NO_DELAY, (pv.status, pv.reason_codes)
+    assert pv.schedule is not None
     assert dict(pv.schedule) == {"B": 1}
 
 
 def test_rank_replacements_lists_verified_only():
     snap = make_snapshot()
     batch = rank_replacements(snap, "A")
-    assert [p.changes.added for p in batch.previews] == [("B",)]
+    assert len(batch.previews) == 1
+    preview = batch.previews[0]
+    assert preview.changes is not None
+    assert preview.changes.added == ("B",)
     assert "M" in batch.skipped  # M là môn bắt buộc, bị loại ở bước điều kiện cặp
 
 
