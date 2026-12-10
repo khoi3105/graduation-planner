@@ -46,6 +46,7 @@ def test_solve_plan_applies_legacy_equivalence_credit_transfer():
 
 def test_solve_plan_survives_missing_or_corrupt_equivalent_courses_file(tmp_path, monkeypatch, caplog):
     """Missing or malformed equivalent_courses.json must warn and fall back cleanly."""
+    monkeypatch.setenv("PLANNER_DEBUG", "1")
     missing = tmp_path / "does_not_exist.json"
     monkeypatch.setattr(service, "_EQUIVALENT_COURSES_FILE", missing)
     _clear_service_caches()

@@ -1,14 +1,8 @@
 """Locating and preparing the input data files (curricula and the course-offering plan)."""
 from __future__ import annotations
 
-import atexit
-import functools
-import hashlib
 import json
-import os
 import re
-import shutil
-import tempfile
 import threading
 from pathlib import Path
 
@@ -63,19 +57,12 @@ def cohort_year(cohort) -> int | None:
 # --- per-cohort offering plan ---------------------------------------------------------------
 
 _lock = threading.Lock()
-_cache: dict[tuple, Path] = {}
+_offering_rows_cache: dict[tuple[str, int], tuple[dict, ...]] = {}
+_cohort_rows_cache: dict[tuple[str, int | None, int], tuple[dict, ...]] = {}
 
 
-@functools.cache
-def _scratch_dir() -> Path:
-    """Private per-process directory, so concurrent servers never overwrite each other's files."""
-    path = Path(tempfile.mkdtemp(prefix="planner-"))
-    atexit.register(shutil.rmtree, path, ignore_errors=True)
-    return path
-
-
-def cohort_offerings_path(src: Path, cohort) -> Path:
-    """Offerings file restricted to what the plan opens for this student's cohort.
+def cohort_offerings_data(src: Path, cohort) -> tuple[dict, ...]:
+    """Return cached offerings restricted to what the plan opens for this cohort.
 
     ke_hoach_mo_hp.json lists offerings per (cohort, term). Loading it unfiltered merges every
     cohort's slots into one set per course, so a course gets offered in terms that cohort never
@@ -83,29 +70,45 @@ def cohort_offerings_path(src: Path, cohort) -> Path:
     course for no row of that cohort do we fall back to the other cohorts' rows, so the course
     stays schedulable instead of silently disappearing.
 
-    The filtered copy is rebuilt whenever `src` changes on disk.
+    Parsed and filtered rows are cached by file modification time, without writing a temporary
+    JSON file. The cache is invalidated when the source file changes.
     """
+    src = Path(src)
     year = cohort_year(cohort)
-    if year is None:
-        return src
-
-    key = (str(src), year, src.stat().st_mtime_ns)
+    source = str(src)
+    modified = src.stat().st_mtime_ns
+    raw_key = (source, modified)
+    key = (source, year, modified)
     with _lock:
-        cached = _cache.get(key)
-        if cached is not None and cached.exists():
+        for stale_key in tuple(_offering_rows_cache):
+            if stale_key[0] == source and stale_key[1] != modified:
+                del _offering_rows_cache[stale_key]
+        for stale_key in tuple(_cohort_rows_cache):
+            if stale_key[0] == source and stale_key[2] != modified:
+                del _cohort_rows_cache[stale_key]
+
+        cached = _cohort_rows_cache.get(key)
+        if cached is not None:
             return cached
 
-        rows = json.loads(src.read_text(encoding="utf-8"))
-        own = [r for r in rows if r.get("cohort") == year]
-        if not own:
-            return src
-        own_ids = {r["course_id"] for r in own}
-        kept = own + [r for r in rows if r.get("cohort") != year and r["course_id"] not in own_ids]
+        rows = _offering_rows_cache.get(raw_key)
+        if rows is None:
+            rows = tuple(json.loads(src.read_text(encoding="utf-8")))
+            _offering_rows_cache[raw_key] = rows
 
-        digest = hashlib.sha1(str(src).encode()).hexdigest()[:8]
-        out = _scratch_dir() / f"offerings_{digest}_{year}.json"
-        staging = out.with_suffix(f".{os.getpid()}.tmp")
-        staging.write_text(json.dumps(kept, ensure_ascii=False), encoding="utf-8")
-        os.replace(staging, out)  # atomic: readers never see a half-written file
-        _cache[key] = out
-        return out
+        if year is None:
+            filtered = rows
+        else:
+            filtered = _filter_cohort_rows(rows, year)
+
+        _cohort_rows_cache[key] = filtered
+        return filtered
+
+
+def _filter_cohort_rows(rows: tuple[dict, ...], year: int) -> tuple[dict, ...]:
+    own = [row for row in rows if row.get("cohort") == year]
+    if not own:
+        return rows
+    own_ids = {row["course_id"] for row in own}
+    kept = own + [row for row in rows if row.get("cohort") != year and row["course_id"] not in own_ids]
+    return tuple(kept)

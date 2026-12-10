@@ -37,7 +37,7 @@ def schedule_to_dict(
     if not hasattr(output, "schedule") or not output.schedule:
         if as_list:
             return []
-        res = {
+        res: Dict[str, Any] = {
             "so_hoc_ky": 0,
             "tong_tin_chi": 0,
             "lo_trinh_theo_hoc_ky": []

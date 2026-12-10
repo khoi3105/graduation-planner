@@ -131,10 +131,11 @@ class DiagnosticReport:
 
     def to_text_report(self) -> str:
         """Xuất báo cáo định dạng văn bản trực quan cho console hoặc log."""
-        lines = []
-        lines.append("\n" + "!" * 75)
-        lines.append(" [MODULE 4: BÁO CÁO CHẨN ĐOÁN INFEASIBLE & PHƯƠNG ÁN CỨU NGUY (FALLBACK)]")
-        lines.append("!" * 75)
+        lines = [
+            "\n" + "!" * 75,
+            " [MODULE 4: BÁO CÁO CHẨN ĐOÁN INFEASIBLE & PHƯƠNG ÁN CỨU NGUY (FALLBACK)]",
+            "!" * 75,
+        ]
         if self.phase:
             lines.append(f"  * GIAI ĐOẠN CHẨN ĐOÁN     : {self.phase}")
         lines.append(f"  * NGUYÊN NHÂN CHÍNH      : {self.root_cause_title}")
@@ -214,15 +215,15 @@ def _apply_pinned_courses(
     """
     pinned = data.get("pinned_courses") or {}
     course_to_id = data["course_to_id"]
-    Ns = data["Ns"]
+    num_terms = data["Ns"]
 
     applied: List[str] = []
     for course_id, term_num in pinned.items():
         i = course_to_id.get(course_id)
         t = int(term_num) - 1  # 0-indexed
-        if i is not None and 0 <= t < Ns:
-            model.Add(x[i, t] == 1)
-            model.Add(y[i] == 1)
+        if i is not None and 0 <= t < num_terms:
+            model.add(x[i, t] == 1)
+            model.add(y[i] == 1)
             applied.append(f"PIN: {course_id} -> Kỳ {int(term_num)}")
     return applied
 
@@ -240,7 +241,7 @@ def _apply_course_selection_preferences(
       - included_courses (Chọn môn tự do kỳ): y[i] = 1.
     """
     course_to_id = data["course_to_id"]
-    Ns = data["Ns"]
+    num_terms = data["Ns"]
     pinned = data.get("pinned_courses") or {}
     pinned_cids = set(pinned.keys())
     excluded = set(data.get("excluded_courses") or [])
@@ -256,9 +257,9 @@ def _apply_course_selection_preferences(
     for course_id in sorted(excluded):
         i = course_to_id.get(course_id)
         if i is not None:
-            model.Add(y[i] == 0)
-            for t in range(Ns):
-                model.Add(x[i, t] == 0)
+            model.add(y[i] == 0)
+            for t in range(num_terms):
+                model.add(x[i, t] == 0)
             applied.append(f"EXCLUDE: {course_id} (y=0)")
 
     # 2. Loại trừ theo kỳ cụ thể (chỉ ép x[i, t] = 0 tại kỳ chỉ định, không ép y[i] = 0)
@@ -269,19 +270,21 @@ def _apply_course_selection_preferences(
         if i is None:
             continue
         terms = term_excluded[course_id]
-        for term_num in sorted(terms):
+        term_numbers = sorted(int(term) for term in terms)
+        for term_num in term_numbers:
             if pinned.get(course_id) == term_num:
                 continue
-            t = int(term_num) - 1  # 0-indexed
-            if 0 <= t < Ns:
-                model.Add(x[i, t] == 0)
-                applied.append(f"TERM_EXCLUDE: {course_id} at Kỳ {int(term_num)} (x=0)")
+            t = term_num - 1  # 0-indexed
+            if not 0 <= t < num_terms:
+                continue
+            model.add(x[i, t] == 0)
+            applied.append(f"TERM_EXCLUDE: {course_id} at Kỳ {term_num} (x=0)")
 
     # 3. Bắt buộc chọn môn (kỳ tự do)
     for course_id in sorted(included):
         i = course_to_id.get(course_id)
         if i is not None:
-            model.Add(y[i] == 1)
+            model.add(y[i] == 1)
             applied.append(f"INCLUDE: {course_id} (y=1, kỳ tự do)")
 
     return applied
@@ -303,17 +306,17 @@ def build_cpsat_academic_model(
         data.update(options)
 
     model = cp_model.CpModel()
-    Nc, Ns = data["Nc"], data["Ns"]
+    num_courses, num_terms = data["Nc"], data["Ns"]
 
     # 1. Biến quyết định
     x = {}
-    for i in range(Nc):
-        for t in range(Ns):
-            x[i, t] = model.NewBoolVar(f"x_{i}_{t}")
+    for i in range(num_courses):
+        for t in range(num_terms):
+            x[i, t] = model.new_bool_var(f"x_{i}_{t}")
 
     y = {}
-    for i in range(Nc):
-        y[i] = model.NewBoolVar(f"y_{i}")
+    for i in range(num_courses):
+        y[i] = model.new_bool_var(f"y_{i}")
 
     # 2. Áp dụng ràng buộc qua Bitmask Wrapper & Plugin Registry
     applied_rules = apply_constraints_by_bitmask(
@@ -438,13 +441,13 @@ def solve_academic_plan(
     if num_workers > 0:
         solver.parameters.num_workers = int(num_workers)
 
-    status_code = solver.Solve(model)
-    status_name = solver.StatusName(status_code)
+    status_code = solver.solve(model)
+    status_name = solver.status_name(status_code)
 
     course_obj_map = {c.id: c for c in bundle["courses"]}
     id_to_course = bundle["id_to_course"]
-    W = bundle["W"]
-    Nc, Ns = bundle["Nc"], bundle["Ns"]
+    credit_values = bundle["W"]
+    num_courses, num_terms = bundle["Nc"], bundle["Ns"]
 
     # 4. Đóng gói kết quả đầu ra theo schema.py
     # 4.1. Trường hợp tìm thấy nghiệm tối ưu hoặc khả thi
@@ -453,16 +456,16 @@ def solve_academic_plan(
         id_to_group = bundle.get("id_to_group", {})
 
         scheduled_courses_info = []
-        for t in range(Ns):
-            for i in range(Nc):
-                if solver.Value(x[i, t]) == 1:
+        for t in range(num_terms):
+            for i in range(num_courses):
+                if solver.value(x[i, t]) == 1:
                     cid = id_to_course[i]
                     c_obj = course_obj_map.get(cid)
-                    c_cred = int(W[i])
+                    c_cred = int(credit_values[i])
                     g_id = ""
                     if i in alloc_vars:
                         for g_idx, a_var in alloc_vars[i].items():
-                            if solver.Value(a_var) == 1:
+                            if solver.value(a_var) == 1:
                                 g_id = id_to_group.get(g_idx, "")
                                 break
                     if not g_id:
@@ -524,7 +527,7 @@ def solve_academic_plan(
             term_map_courses[item["t"]].append(sc)
 
         schedule_list = []
-        for t in range(Ns):
+        for t in range(num_terms):
             t_courses = term_map_courses.get(t, [])
             t_credits = sum(c.credits for c in t_courses)
             ts = TermSchedule(
@@ -535,8 +538,8 @@ def solve_academic_plan(
             schedule_list.append(ts)
 
         unselected = []
-        for i in range(Nc):
-            if solver.Value(y[i]) == 0:
+        for i in range(num_courses):
+            if solver.value(y[i]) == 0:
                 unselected.append(id_to_course[i])
 
         out = SolverOutput(
@@ -568,7 +571,7 @@ def solve_academic_plan(
             )
             try:
                 out.diagnostic_report = diag
-            except Exception:
+            except AttributeError:
                 pass
             return out
         else:
@@ -716,7 +719,11 @@ def diagnose_and_relax(
 
     def new_load(ts: Any) -> int:
         """Tín chỉ môn mới trong một kỳ (bỏ qua môn đã đỗ nằm ở các kỳ đã qua)."""
-        return sum(int(sc.credits) for sc in (ts.courses or []) if sc.course_id not in completed_ids)
+        return sum(
+            int(scheduled_course.credits)
+            for scheduled_course in (ts.courses or [])
+            if scheduled_course.course_id not in completed_ids
+        )
     current_term = min(int(bundle.get("current_term", 0) or 0), num_terms)
     future_terms = max(num_terms - current_term, 0)
     capacity = sum(_caps_per_term(bundle)[current_term:])
@@ -760,6 +767,10 @@ def diagnose_and_relax(
         ))
 
         chosen = None
+        relaxed_cond = ""
+        user_fix = ""
+        other = ""
+        fix_params: Dict[str, int] = {}
         if rescued(out_a):
             chosen = out_a
             relaxed_cond = f"Nâng trần tín chỉ từ {max_tc} lên {floor_tc} TC/kỳ (giữ nguyên {num_terms} học kỳ)"
@@ -1142,7 +1153,7 @@ def diagnose_and_relax(
 
     if step_offering_ok:
         # Đối chiếu để tìm chính xác môn học nào bị xếp vào kỳ trường không mở
-        O = bundle["O"]
+        offerings = bundle["O"]
         course_id_map = bundle["course_to_id"]
         c_objs = {c.id: c for c in bundle["courses"]}
 
@@ -1152,7 +1163,7 @@ def diagnose_and_relax(
             for sc in ts.courses:
                 i_idx = course_id_map.get(sc.course_id)
                 if i_idx is not None and t_idx < bundle["Ns"]:
-                    if O[i_idx, t_idx] == 0:
+                    if offerings[i_idx, t_idx] == 0:
                         c_name = getattr(c_objs.get(sc.course_id), "name", sc.course_id)
                         blocked_courses.append(f"Môn [{sc.course_id}] {c_name}: xếp Kỳ {ts.term} (nhưng trường ĐÓNG LỚP kỳ này)")
 

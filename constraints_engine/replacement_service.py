@@ -129,15 +129,15 @@ def build_clean_bundle(snapshot: PlanningSnapshot, replacement: Dict[str, Any]) 
     )
     c2i = bundle["course_to_id"]
     # Lịch mở: lấy đúng từ snapshot (không lặp theo năm); None/rỗng = không mở.
-    O = bundle["O"]
-    O[:, :] = 0
+    offerings = bundle["O"]
+    offerings[:, :] = 0
     for rec in snapshot.courses:
         for t in rec.offered_terms or ():
             if 0 <= t < bundle["Ns"]:
-                O[c2i[rec.id], t] = 1
+                offerings[c2i[rec.id], t] = 1
     for cid, t in snapshot.history.items():  # giữ quy ước preprocessor cho môn đã đỗ
         if 0 <= t < bundle["Ns"]:
-            O[c2i[cid], t] = 1
+            offerings[c2i[cid], t] = 1
     bundle["exclusive_groups"] = [[c2i[c] for c in g if c in c2i] for g in snapshot.exclusive_groups]
     bundle["equivalent_index_groups"] = []
     edges = [(c2i[p], c2i[r.id]) for r in snapshot.courses for p in r.corequisites if p in c2i]
@@ -151,7 +151,7 @@ def _extract(solver: cp_model.CpSolver, x, bundle) -> Tuple[Tuple[str, int], ...
         if int(bundle["P"][i]) == 1:
             continue
         for t in range(bundle["Ns"]):
-            if solver.Value(x[i, t]) == 1:
+            if solver.value(x[i, t]) == 1:
                 out.append((bundle["id_to_course"][i], t))
     return tuple(sorted(out, key=lambda a: (a[1], a[0])))
 
@@ -178,8 +178,11 @@ class StagedRun:
 
 def _legacy_expr(model: cp_model.CpModel):
     """Biểu thức mục tiêu legacy đọc lại từ proto (không đổi objective.py)."""
-    obj = model.Proto().objective
-    return sum(int(c) * model.GetIntVarFromProtoIndex(int(v)) for v, c in zip(obj.vars, obj.coeffs))
+    objective = model.proto.objective
+    return sum(
+        int(coefficient) * model.get_int_var_from_proto_index(int(variable_index))
+        for variable_index, coefficient in zip(objective.vars, objective.coeffs)
+    )
 
 
 def run_stages(model, x, bundle, policy, started, preferred, baseline_map,
@@ -217,17 +220,18 @@ def run_stages(model, x, bundle, policy, started, preferred, baseline_map,
         solver.parameters.num_workers = int(policy.workers)
         solver.parameters.random_seed = int(policy.seed)
         if maximize:
-            model.Maximize(expr)
+            model.maximize(expr)
         else:
-            model.Minimize(expr)
-        code = solver.Solve(model)
-        last_name = solver.StatusName(code)
+            model.minimize(expr)
+        code = solver.solve(model)
+        stage_status = solver.status_name(code)
+        last_name = stage_status
         value = None
         if code in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            value = int(round(solver.ObjectiveValue()))
+            value = int(round(solver.objective_value))
             best = _extract(solver, x, bundle)  # copy ngay khi có witness
-        bound = solver.BestObjectiveBound() if value is not None and hasattr(solver, "BestObjectiveBound") else None
-        results.append(StageResult(sname, last_name, value, time.monotonic() - started, bound,
+        bound = solver.best_objective_bound if value is not None else None
+        results.append(StageResult(sname, stage_status, value, time.monotonic() - started, bound,
                                    code == cp_model.OPTIMAL))
         if code == cp_model.MODEL_INVALID:
             return StagedRun("ERROR", last_name, None, tuple(results), reasons=("MODEL_INVALID",))
@@ -247,7 +251,9 @@ def run_stages(model, x, bundle, policy, started, preferred, baseline_map,
         if code == cp_model.FEASIBLE:
             all_optimal = False
             break
-        model.Add(expr == value)  # khóa tối ưu của tầng này
+        if value is None:
+            return StagedRun("ERROR", last_name, None, tuple(results), reasons=("MISSING_OBJECTIVE_VALUE",))
+        model.add(expr == value)  # khóa tối ưu của tầng này
     if best is None:
         return StagedRun("UNKNOWN", last_name, None, tuple(results))
     return StagedRun("OK", last_name, best, tuple(results), pref_value,
@@ -282,13 +288,13 @@ def preview_replacement(snapshot: PlanningSnapshot, request: ReplacementRequest,
 
     active: Tuple[str, ...] = ()
 
-    def make(status: PlanStatus, reasons=(), **kw) -> ReplacementPreview:
+    def make(preview_status: PlanStatus, reason_codes=(), **kw) -> ReplacementPreview:
         return ReplacementPreview(
             preview_id=f"{snapshot.plan_id}:{snapshot.revision}:{request_hash[:12]}",
             baseline_revision=snapshot.revision, data_hash=data_hash, request_hash=request_hash,
             model_version=snapshot.model_version, validator_version=VALIDATOR_VERSION,
             service_version=SERVICE_VERSION, relation_type=RELATION_TYPE,
-            status=status, reason_codes=tuple(reasons), active_constraints=active,
+            status=preview_status, reason_codes=tuple(reason_codes), active_constraints=active,
             metadata_revision=snapshot.metadata_revision,
             assumptions=("SYNTHETIC_METADATA",) if any(m.synthetic for m in snapshot.metadata.values()) else (),
             seed=(request.policy or snapshot.policy).seed, workers=(request.policy or snapshot.policy).workers,
@@ -296,7 +302,8 @@ def preview_replacement(snapshot: PlanningSnapshot, request: ReplacementRequest,
 
     check = validate_request(snapshot, request)
     if not check.ok:
-        return make(check.status, check.reason_codes)
+        status = check.status if check.status is not None else PlanStatus.MODEL_ERROR
+        return make(status, check.reason_codes)
 
     policy = request.policy or snapshot.policy
     a, b = request.source_course_id, request.target_course_id
@@ -304,7 +311,8 @@ def preview_replacement(snapshot: PlanningSnapshot, request: ReplacementRequest,
                        required=[b], excluded=[a])
     try:
         bundle = build_clean_bundle(snapshot, replacement)
-        model, x, _y, rules = build_cpsat_academic_model(bundle, policy.effective_mask)
+        model, x, y_variables, rules = build_cpsat_academic_model(bundle, policy.effective_mask)
+        del y_variables
         active = tuple(rules)
     except Exception as exc:  # lỗi dựng mô hình không phải bằng chứng vô nghiệm
         return make(PlanStatus.MODEL_ERROR, (f"BUILD_ERROR:{type(exc).__name__}",))
@@ -321,6 +329,8 @@ def preview_replacement(snapshot: PlanningSnapshot, request: ReplacementRequest,
     if run.outcome != "OK":
         return make(PlanStatus.MODEL_ERROR, tuple(run.reasons) or (f"SOLVER_STATUS_{name}",),
                     solver_status=name, stages=stages)
+    if schedule is None:
+        return make(PlanStatus.MODEL_ERROR, ("MISSING_WITNESS",), solver_status=name, stages=stages)
 
     ctx = RequestContext(a, b, t_base, c_base, required=(b,), excluded=(a,))
     report = validate_plan(snapshot, schedule, ctx)
@@ -357,6 +367,9 @@ def rank_replacements(snapshot: PlanningSnapshot, source: str, policy=None, limi
             verified.append(pv)
         else:
             skipped[target] = (pv.status.value,) + pv.reason_codes
-    verified.sort(key=lambda p: (len(p.changes.removed) + len(p.changes.added) + len(p.changes.moved),
-                                 p.request_hash))
+    def change_count(preview: ReplacementPreview) -> int:
+        changes = preview.changes or Changes()
+        return len(changes.removed) + len(changes.added) + len(changes.moved)
+
+    verified.sort(key=lambda preview: (change_count(preview), preview.request_hash))
     return CandidateBatch(source, tuple(verified[:limit]), skipped, verified_count=len(verified))

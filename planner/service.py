@@ -24,18 +24,19 @@ from constraints_engine import (
     load_equivalent_courses,
     solve_academic_plan,
 )
-from curriculum.convert_data import load_curriculum_and_offerings
+from curriculum.convert_data import filter_courses_without_offerings, load_curriculum_and_offerings
 from curriculum.schema import SolverConfig
 from tests.cases import get_test_case, get_test_case_failed, list_test_cases
 from tests.cases.display import print_group_credit_summary, print_schedule
 from .diagnostics import summarize_error
+from .debug import debug_enabled
 from .explain import ExplainContext, explain_course
 from .graph import CourseGraph
 from .request import Horizon, PlanRequest, resolve_horizon
 from .sources import (
     DEPENDENCIES_FILE,
     OFFERINGS_FILE,
-    cohort_offerings_path,
+    cohort_offerings_data,
     expand_offered_terms,
     file_stamp,
     resolve_curriculum_path,
@@ -106,10 +107,11 @@ def _load_equivalent_groups() -> list:
     try:
         groups = load_equivalent_courses(_EQUIVALENT_COURSES_FILE)
     except Exception:  # noqa: BLE001 - missing/corrupt optional file must not break /api/run
-        log.warning(
-            "Could not load equivalent courses from %s; continuing without equivalence mapping",
-            _EQUIVALENT_COURSES_FILE, exc_info=True,
-        )
+        if debug_enabled():
+            log.warning(
+                "Could not load equivalent courses from %s; continuing without equivalence mapping",
+                _EQUIVALENT_COURSES_FILE, exc_info=True,
+            )
         return []
     _equiv_cache.put(key, groups)
     return groups
@@ -179,18 +181,20 @@ def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInput
     raw_failed = request.failed_courses if imported or request.failed else get_test_case_failed(request.case)
     failed = {cid: term for cid, term in raw_failed.items() if cid not in completed}
     cohort = request.cohort if request.cohort is not None else default_cohort
-    offerings = cohort_offerings_path(OFFERINGS_FILE, cohort)
+    offerings = cohort_offerings_data(OFFERINGS_FILE, cohort)
 
-    cache_key = (request.case, request.completed, request.failed, cohort, major, _input_stamp(curriculum, offerings))
+    cache_key = (request.case, request.completed, request.failed, cohort, major, _input_stamp(curriculum))
     cached = _inputs_cache.get(cache_key)
     if cached is not None:
         return cached
 
-    paths = dict(ctdt_path=curriculum, mo_hp_path=offerings, dependencies_path=DEPENDENCIES_FILE)
-    # convert_data owns the "has an offering" filter, so it is asked twice rather than
-    # re-implemented here.
-    groups, courses = load_curriculum_and_offerings(**paths, filter_no_offerings=True)
-    _, all_courses = load_curriculum_and_offerings(**paths)
+    groups, all_courses = load_curriculum_and_offerings(
+        ctdt_path=curriculum,
+        mo_hp_path=OFFERINGS_FILE,
+        dependencies_path=DEPENDENCIES_FILE,
+        offering_rows=offerings,
+    )
+    groups, courses = filter_courses_without_offerings(groups, all_courses)
     inputs = PlanInputs(
         groups, courses, all_courses, completed, case_name, cohort, major,
         failed=failed, equivalent_groups=_load_equivalent_groups(),
@@ -236,7 +240,11 @@ def engine_offered_terms(inputs: PlanInputs, horizon: Horizon, request: PlanRequ
             for cid, i in index.items()
         }
     except Exception:  # noqa: BLE001 - a diagnostics helper must never break the plan
-        log.warning("Could not read the engine's availability matrix; using slot-based offered terms", exc_info=True)
+        if debug_enabled():
+            log.warning(
+                "Could not read the engine's availability matrix; using slot-based offered terms",
+                exc_info=True,
+            )
         return None
 
 
@@ -247,8 +255,10 @@ def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon, confi
         if getattr(request, attr) is not None
     }
 
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
+    debug = debug_enabled()
+    buf = io.StringIO() if debug else None
+    output_context = contextlib.redirect_stdout(buf) if buf is not None else contextlib.nullcontext()
+    with output_context:
         started = time.perf_counter()
         output = solve_academic_plan(
             groups=inputs.groups,
@@ -264,11 +274,11 @@ def run_solver(inputs: PlanInputs, request: PlanRequest, horizon: Horizon, confi
             **objective_options,
         )
         elapsed = time.perf_counter() - started
-        if output and output.schedule:
+        if debug and output and output.schedule:
             print_schedule(output.schedule, title=f"LỘ TRÌNH HỌC TẬP - {inputs.case_name}")
             print_group_credit_summary(output.schedule, completed_courses=inputs.completed, groups=inputs.groups)
 
-    summary_text = buf.getvalue()
+    summary_text = buf.getvalue() if buf is not None else ""
     if summary_text:
         print(summary_text)
 

@@ -61,8 +61,8 @@ def validate_plan(
     mask = snapshot.policy.effective_mask
     items = list(assignment)
 
-    def err(code: str, rule: str, course: Optional[str] = None, term: Optional[int] = None, msg: str = ""):
-        errs.append(Issue(code, rule, msg, course, term))
+    def err(code: str, rule: str, course: Optional[str] = None, term_number: Optional[int] = None, msg: str = ""):
+        errs.append(Issue(code, rule, msg, course, term_number))
 
     for bit in range(10):
         if mask >> bit & 1 and not (SUPPORTED_MASK_BITS >> bit & 1):

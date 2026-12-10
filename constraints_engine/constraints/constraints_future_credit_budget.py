@@ -14,13 +14,15 @@ def add_future_credit_budget_constraints(
     y: Dict[int, cp_model.IntVar],
     data: Dict[str, Any],
 ) -> List[str]:
+    del y
     opts = data.get("replacement") or {}
     if opts.get("allow_extra_future_credits"):
         return []
     c_base = int(opts["c_base"])
     if c_base < 0:
         raise ValueError("c_base phải >= 0")
-    Nc, Ns, P, W = data["Nc"], data["Ns"], data["P"], data["W"]
-    future = [(i, t) for i in range(Nc) if int(P[i]) == 0 for t in range(Ns)]
-    model.Add(sum(int(W[i]) * x[i, t] for i, t in future) <= c_base)
+    num_courses, num_terms = data["Nc"], data["Ns"]
+    passed, credit_values = data["P"], data["W"]
+    future = [(i, t) for i in range(num_courses) if int(passed[i]) == 0 for t in range(num_terms)]
+    model.add(sum(int(credit_values[i]) * x[i, t] for i, t in future) <= c_base)
     return [f"BUDGET: tổng TC tương lai <= {c_base}"]
