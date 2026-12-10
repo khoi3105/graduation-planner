@@ -62,7 +62,7 @@ class SolverConfig:
     min_credits_per_term: int = 14
     max_credits_per_term: int = 20
     max_terms: int = 21
-    completed_courses: Union[Dict[str, int], List[str]] = field(default_factory=list)  # {mã môn: kỳ đã học} hoặc danh sách mã môn
+    completed_courses: Union[Dict[str, int], List[Any]] = field(default_factory=list)  # {mã môn: kỳ đã học}, hoặc danh sách mã / (mã, kỳ) / dict
     # Các môn đã từng học trong quá khứ nhưng rớt (chưa đỗ): vẫn mở khóa tiên quyết cho môn sau,
     # nhưng chưa được tính tín chỉ tốt nghiệp và cần học lại ở tương lai.
     failed_courses: Dict[str, int] = field(default_factory=dict)

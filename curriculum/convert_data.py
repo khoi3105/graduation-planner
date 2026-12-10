@@ -24,7 +24,7 @@ from prechecks import validate_input
 def load_curriculum_and_offerings(
     ctdt_path: str | Path,
     mo_hp_path: str | Path,
-    dependencies_path: str | Path,
+    dependencies_path: str | Path | None,
     unique_by_id: bool = True,
     type_code_style: str = "desc",   # "desc" -> "Bắt buộc"/"Tự chọn", "code" -> "BB"/"TC"
     type_code_source: str = "smart", # "smart" (ưu tiên theo nhóm CTĐT), "offering" (theo file mở môn), "ctdt"
