@@ -5,18 +5,20 @@ Chuyển đổi dữ liệu CTĐT (ctdt_test_cn_cntt.json) và kế hoạch mở
 thành các list object theo schema trong schema.py (Group, Course).
 """
 
-import sys
+import copy
 import json
-from pathlib import Path
+import sys
 from collections import defaultdict
-from typing import List, Dict, Tuple, Optional
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
 
 # Gốc dự án phải nằm trong sys.path để import gói `curriculum` và `prechecks`
 project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from curriculum.schema import Group, Course
+from planner.debug import debug_enabled
+from curriculum.schema import Course, Group
 from prechecks import validate_input
 
 def load_curriculum_and_offerings(
@@ -29,6 +31,7 @@ def load_curriculum_and_offerings(
     default_terms_offered: Optional[List[Tuple[int, int]]] = None,
     default_start_cohort: int = 2025,
     filter_no_offerings: bool = False,
+    offering_rows: Sequence[dict] | None = None,
 ) -> Tuple[List[Group], List[Course]]:
     """
     Đọc dữ liệu CTĐT và Kế hoạch mở học phần, chuyển thành List[Group] và List[Course].
@@ -67,10 +70,13 @@ def load_curriculum_and_offerings(
 
     # 2. Đọc file Kế hoạch mở học phần (ke_hoach_mo_hp.json)
     mo_hp_file = Path(mo_hp_path)
-    if not mo_hp_file.exists():
-        raise FileNotFoundError(f"Không tìm thấy file Kế hoạch mở HP: {mo_hp_file}")
-    with open(mo_hp_file, "r", encoding="utf-8") as f:
-        mo_hp_data = json.load(f)
+    if offering_rows is None:
+        if not mo_hp_file.exists():
+            raise FileNotFoundError(f"Không tìm thấy file Kế hoạch mở HP: {mo_hp_file}")
+        with open(mo_hp_file, "r", encoding="utf-8") as f:
+            mo_hp_data = json.load(f)
+    else:
+        mo_hp_data = offering_rows
 
     # Gom nhóm thông tin mở môn theo course_id
     mo_map: Dict[str, list] = defaultdict(list)
@@ -93,8 +99,9 @@ def load_curriculum_and_offerings(
                     "Dữ liệu tiên quyết không hợp lệ:\n" + details
                 )
 
-            for warning in report["warnings"]:
-                print(f"[PRECHECK WARNING] {warning}")
+            if debug_enabled():
+                for warning in report["warnings"]:
+                    print(f"[PRECHECK WARNING] {warning}")
 
             for d in deps_data:
                 # source là môn tiên quyết cần học trước của target
@@ -189,15 +196,32 @@ def load_curriculum_and_offerings(
 
     # 6. Lọc bỏ các môn không có kỳ mở nếu filter_no_offerings=True
     if filter_no_offerings:
-        valid_cids = {c.id for c in courses if c.terms_offered}
-        courses = [c for c in courses if c.id in valid_cids]
-        for grp in groups:
-            dropped = [cid for cid in grp.courses if cid not in valid_cids]
-            if dropped:
-                setattr(grp, "dropped_due_to_no_offering", dropped)
-            grp.courses = [cid for cid in grp.courses if cid in valid_cids]
+        return filter_courses_without_offerings(groups, courses)
 
     return groups, courses
+
+
+def filter_courses_without_offerings(groups: List[Group], courses: List[Course]) -> tuple[List[Group], List[Course]]:
+    """Create the solver view while keeping the full curriculum objects intact."""
+    valid_cids = {course.id for course in courses if course.terms_offered}
+    filtered_groups = [copy.copy(group) for group in groups]
+    groups_by_id = {group.id: group for group in filtered_groups}
+
+    for group in filtered_groups:
+        dropped = [cid for cid in group.courses if cid not in valid_cids]
+        if dropped:
+            setattr(group, "dropped_due_to_no_offering", dropped)
+        group.courses = [cid for cid in group.courses if cid in valid_cids]
+
+    filtered_courses = []
+    for course in courses:
+        if course.id not in valid_cids:
+            continue
+        filtered_course = copy.copy(course)
+        filtered_course.group = groups_by_id[course.group.id]
+        filtered_courses.append(filtered_course)
+
+    return filtered_groups, filtered_courses
 
 
 if __name__ == "__main__":

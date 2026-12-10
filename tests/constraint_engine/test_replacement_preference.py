@@ -64,23 +64,28 @@ class FakeSolver:
         self._real = cp_model.CpSolver()
         self.parameters = self._real.parameters
 
-    def Solve(self, model):
+    def solve(self, model):
         FakeSolver.calls += 1
-        code = self._real.Solve(model)
+        code = self._real.solve(model)
         if FakeSolver.calls == FakeSolver.fail_at:
             self._forced = True
             return FakeSolver.forced
         self._forced = False
         return code
 
-    def StatusName(self, c):
-        return self._real.StatusName(c)
+    def status_name(self, c):
+        return self._real.status_name(c)
 
-    def Value(self, v):
-        return self._real.Value(v)
+    def value(self, v):
+        return self._real.value(v)
 
-    def ObjectiveValue(self):
-        return self._real.ObjectiveValue()
+    @property
+    def objective_value(self):
+        return self._real.objective_value
+
+    @property
+    def best_objective_bound(self):
+        return self._real.best_objective_bound
 
 
 def run_fake(fail_at, forced):

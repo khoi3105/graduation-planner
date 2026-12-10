@@ -143,7 +143,8 @@ def _canonical(obj: Any) -> Any:
     if isinstance(obj, Enum):
         return obj.value
     if hasattr(obj, "__dataclass_fields__"):
-        return {k: _canonical(getattr(obj, k)) for k in sorted(obj.__dataclass_fields__)}
+        field_names: List[str] = sorted(str(name) for name in obj.__dataclass_fields__)
+        return {name: _canonical(getattr(obj, name)) for name in field_names}
     if isinstance(obj, Mapping):
         return {str(k): _canonical(v) for k, v in sorted(obj.items(), key=lambda kv: str(kv[0]))}
     if isinstance(obj, (list, tuple)):
@@ -350,7 +351,7 @@ def list_candidates(snapshot: PlanningSnapshot, source: str) -> CandidateList:
     """
     eligible: List[str] = []
     rejected: Dict[str, Tuple[str, ...]] = {}
-    for c in sorted(snapshot.courses, key=lambda c: c.id):
+    for c in sorted(snapshot.courses, key=lambda course: course.id):
         if c.id == source:
             continue
         issues = _pair_issues(snapshot, source, c.id)

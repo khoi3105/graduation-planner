@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from planner.debug import debug_enabled
 from planner.request import BadRequest, PlanRequest
 from planner.service import solve_plan
 from planner.timing_log import record_timing, summarize_log
@@ -25,10 +26,14 @@ API_RUN_PATH = "/api/run"
 API_TIMING_LOG_PATH = "/api/log-timing"
 MAX_LOG_BODY_BYTES = 65536
 # Raw exception text can leak paths and internals, so it is only sent when explicitly enabled.
-EXPOSE_ERRORS = os.environ.get("PLANNER_DEBUG") == "1"
+EXPOSE_ERRORS = debug_enabled()
 
 
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:
+        if debug_enabled():
+            super().log_message(format, *args)
+
     def do_GET(self) -> None:
         url = urlparse(self.path)
         if url.path.startswith(API_RUN_PATH):
@@ -71,7 +76,8 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as error:
             self.send_json({"status": "ERROR", "error": str(error)}, 400)
         except Exception as error:  # noqa: BLE001
-            log.exception("Timing log request failed: %s", self.path)
+            if debug_enabled():
+                log.exception("Timing log request failed: %s", self.path)
             message = str(error) if EXPOSE_ERRORS else "Internal error while recording timing log."
             self.send_json({"status": "ERROR", "error": message}, 500)
         else:
@@ -83,7 +89,8 @@ class Handler(BaseHTTPRequestHandler):
         except BadRequest as error:
             self.send_json({"status": "ERROR", "error": str(error)}, 400)
         except Exception as error:  # noqa: BLE001 - last line of defence for the API
-            log.exception("Plan request failed: %s", self.path)
+            if debug_enabled():
+                log.exception("Plan request failed: %s", self.path)
             message = str(error) if EXPOSE_ERRORS else "Internal error while building the plan."
             self.send_json({"status": "ERROR", "error": message}, 500)
         else:
@@ -131,7 +138,10 @@ def main() -> None:
     if sys.platform == "win32" and isinstance(sys.stdout, TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
 
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(
+        level=logging.DEBUG if debug_enabled() else logging.CRITICAL,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"Frontend: http://{args.host}:{args.port}")
     try:

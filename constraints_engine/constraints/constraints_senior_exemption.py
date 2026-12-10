@@ -32,41 +32,41 @@ def get_senior_exemption_variables(
         return data["is_senior"]
 
     cfg = data.get("config")
-    C_min = data.get("C_min", getattr(cfg, "min_credits_per_term", 10))
+    min_credits = data.get("C_min", getattr(cfg, "min_credits_per_term", 10))
     senior_threshold = data.get("senior_credit_threshold", 100)
     senior_min_credits = data.get("senior_min_credits", 1)
     enable_senior_flag = data.get("enable_senior_exemption", True)
 
-    enable_senior = (
-        enable_senior_flag and 
-        (senior_threshold is not None) and 
-        (int(C_min) > int(senior_min_credits))
-    )
-
     is_senior: Dict[int, cp_model.IntVar] = {}
+    if senior_threshold is None:
+        data["is_senior"] = is_senior
+        return is_senior
+
+    threshold = int(senior_threshold)
+    enable_senior = enable_senior_flag and int(min_credits) > int(senior_min_credits)
     if not enable_senior:
         data["is_senior"] = is_senior
         return is_senior
 
-    Nc = data["Nc"]
-    Ns = data["Ns"]
-    W = data["W"]
-    P = data.get("P")
+    num_courses = data["Nc"]
+    num_terms = data["Ns"]
+    credit_values = data["W"]
+    passed = data.get("P")
     completed_term_map = data.get("completed_term_map", {})
 
     # Tín chỉ các môn đã hoàn thành nhưng KHÔNG được ghim vào kỳ cụ thể nào trong biến x.
     # Với các môn đã có trong completed_term_map, x[i, t_past] == 1 nên sum_{k<t} W[i]*x[i,k]
     # sẽ tự động tính đúng khi t > t_past (tránh cộng trùng 2 lần).
     passed_without_term = sum(
-        int(W[i]) for i in range(Nc)
-        if P is not None and P[i] == 1 and (i not in completed_term_map or not (0 <= completed_term_map[i] < Ns))
+        int(credit_values[i]) for i in range(num_courses)
+        if passed is not None and passed[i] == 1 and (i not in completed_term_map or not (0 <= completed_term_map[i] < num_terms))
     )
 
-    for t in range(Ns):
-        is_senior[t] = model.NewBoolVar(f"is_senior_{t}")
-        earned_before_t = passed_without_term + sum(int(W[i]) * x[i, k] for i in range(Nc) for k in range(t))
-        model.Add(earned_before_t >= int(senior_threshold)).OnlyEnforceIf(is_senior[t])
-        model.Add(earned_before_t <= int(senior_threshold) - 1).OnlyEnforceIf(is_senior[t].Not())
+    for t in range(num_terms):
+        is_senior[t] = model.new_bool_var(f"is_senior_{t}")
+        earned_before_t = passed_without_term + sum(int(credit_values[i]) * x[i, k] for i in range(num_courses) for k in range(t))
+        model.add(earned_before_t >= threshold).only_enforce_if(is_senior[t])
+        model.add(earned_before_t <= threshold - 1).only_enforce_if(is_senior[t].Not())
 
     data["is_senior"] = is_senior
     return is_senior
