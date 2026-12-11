@@ -11,7 +11,7 @@ Theo Mục 2 trong MATHEMATICAL_FORMULATION.md:
 """
 
 from typing import Dict, Tuple, Any, Optional
-import numpy as np
+
 from ortools.sat.python import cp_model
 
 
@@ -19,39 +19,52 @@ def add_passed_and_uniqueness_constraints(
     model: cp_model.CpModel,
     x: Dict[Tuple[int, int], cp_model.IntVar],
     y: Dict[int, cp_model.IntVar],
-    data_or_P: Any,
-    Nc: Optional[int] = None,
-    Ns: Optional[int] = None
+    data_or_p: Any = None,
+    nc: Optional[int] = None,
+    ns: Optional[int] = None,
+    **legacy_kwargs: Any,
 ):
     """
     Ràng buộc trạng thái đỗ và tính duy nhất của môn học.
     Hỗ trợ chữ ký chuẩn: (model, x, y, data) hoặc (model, x, y, P, Nc, Ns).
     """
     completed_term_map = {}
-    if isinstance(data_or_P, dict):
-        P = data_or_P["P"]
-        Nc = data_or_P["Nc"]
-        Ns = data_or_P["Ns"]
-        completed_term_map = data_or_P.get("completed_term_map", {})
-    else:
-        P = data_or_P
-        Nc = Nc if Nc is not None else len(P)
-        Ns = Ns if Ns is not None else len(x) // Nc
+    if data_or_p is None:
+        data_or_p = legacy_kwargs.pop("data_or_P", None)
+    if nc is None:
+        nc = legacy_kwargs.pop("Nc", None)
+    if ns is None:
+        ns = legacy_kwargs.pop("Ns", None)
+    if legacy_kwargs:
+        unexpected = next(iter(legacy_kwargs))
+        raise TypeError(f"add_passed_and_uniqueness_constraints() got an unexpected keyword argument {unexpected!r}")
+    if data_or_p is None:
+        raise TypeError("add_passed_and_uniqueness_constraints() missing required argument: 'data_or_p'")
 
-    for i in range(Nc):
-        if P[i] == 1:
-            model.Add(y[i] == 1)
+    if isinstance(data_or_p, dict):
+        passed = data_or_p["P"]
+        num_courses = data_or_p["Nc"]
+        num_terms = data_or_p["Ns"]
+        completed_term_map = data_or_p.get("completed_term_map", {})
+    else:
+        passed = data_or_p
+        num_courses = nc if nc is not None else len(passed)
+        num_terms = ns if ns is not None else (len(x) // num_courses if num_courses else 0)
+
+    for i in range(num_courses):
+        if passed[i] == 1:
+            model.add(y[i] == 1)
             # Nếu môn đã hoàn thành có học kỳ cụ thể trong quá khứ -> Ghim đúng vào kỳ đó
-            if i in completed_term_map and 0 <= completed_term_map[i] < Ns:
+            if i in completed_term_map and 0 <= completed_term_map[i] < num_terms:
                 t_past = completed_term_map[i]
-                model.Add(x[i, t_past] == 1)
-                for t in range(Ns):
+                model.add(x[i, t_past] == 1)
+                for t in range(num_terms):
                     if t != t_past:
-                        model.Add(x[i, t] == 0)
+                        model.add(x[i, t] == 0)
             else:
                 # Không ghim vào kỳ nào: x_{i, t} = 0 với mọi t
-                for t in range(Ns):
-                    model.Add(x[i, t] == 0)
+                for t in range(num_terms):
+                    model.add(x[i, t] == 0)
         else:
             # Môn chưa hoàn thành: y_i bằng tổng số lần xuất hiện (tối đa 1 lần)
-            model.Add(sum(x[i, t] for t in range(Ns)) == y[i])
+            model.add(sum(x[i, t] for t in range(num_terms)) == y[i])

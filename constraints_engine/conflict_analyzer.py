@@ -88,7 +88,7 @@ def _is_offered(course: Any, term_1based: int, terms_per_year: int = 3) -> bool:
 # 1. TIỀN KIỂM TRA MÔN GHIM (NHIỆM VỤ 2)
 # =============================================================================
 def validate_pinned_courses(
-    pinned_courses: Dict[str, int],
+    pinned_courses: Dict[str, Any],
     courses: List[Any],
     completed_courses: Optional[List[str]] = None,
     num_terms: Optional[int] = None,
@@ -111,7 +111,8 @@ def validate_pinned_courses(
         completed_courses: các môn đã đỗ.
         num_terms: số học kỳ N_s của bài toán (None = không kiểm tra cận trên).
         terms_per_year: số kỳ mỗi năm (dùng khi không truyền ma trận availability).
-        availability, course_to_id: ma trận O và ánh xạ môn -> chỉ số (nếu có thì dùng thay cho tự tính).
+        availability: ma trận O (nếu có thì dùng thay cho tự tính lịch mở).
+        course_to_id: ánh xạ mã môn sang chỉ số dùng để tra ma trận availability.
 
     Returns:
         (hợp_lệ, danh_sách_lỗi): hợp_lệ = True khi không có lỗi nào.
@@ -131,7 +132,6 @@ def validate_pinned_courses(
             errors.append(f"Môn {label}: kỳ ghim phải là số nguyên (nhận được {term!r}).")
             continue
         term = int(term)
-
         upper = num_terms if num_terms is not None else term
         if not (1 <= term <= upper):
             errors.append(f"Môn {label}: kỳ ghim {term} nằm ngoài khoảng [1, {num_terms}].")
@@ -159,7 +159,7 @@ def _validate_pins_vs_equivalence(data: Dict[str, Any]) -> List[str]:
     errors: List[str] = []
     pins = data.get("pinned_courses") or {}
     c2i = data["course_to_id"]
-    P = data["P"]
+    passed = data["P"]
 
     for eq in data.get("equivalent_index_groups", []) or []:
         members = eq["members"]
@@ -171,7 +171,7 @@ def _validate_pins_vs_equivalence(data: Dict[str, Any]) -> List[str]:
             )
         for cid in pinned_in_group:
             for j in members:
-                if j != c2i[cid] and P[j] == 1:
+                if j != c2i[cid] and passed[j] == 1:
                     errors.append(
                         f"Môn ghim [{cid}] thuộc nhóm tương đương {eq['equivalent_id']} "
                         f"nhưng môn tương đương [{data['id_to_course'][j]}] đã hoàn thành."
@@ -190,19 +190,23 @@ def _required_credits(data: Dict[str, Any]) -> Tuple[int, List[Tuple[str, int]]]
     Trừ phần 'slack' do môn đã đỗ có thể được quy đổi sang nhóm khác bởi học phần tương đương,
     để cận dưới luôn là điều kiện cần.
     """
-    W, P, M_must, E_opt, REQ = data["W"], data["P"], data["M_must"], data["E_opt"], data["REQ"]
-    Nc, Ng = data["Nc"], data["Ng"]
+    credit_values = data["W"]
+    passed = data["P"]
+    required_courses = data["M_must"]
+    elective_courses = data["E_opt"]
+    requirements = data["REQ"]
+    num_courses, num_groups = data["Nc"], data["Ng"]
     id_to_group = data["id_to_group"]
 
     total = 0
     detail: List[Tuple[str, int]] = []
-    for g in range(Ng):
-        must_need = sum(int(W[i]) for i in range(Nc) if M_must[g, i] == 1 and P[i] == 0)
-        opt_idx = [i for i in range(Nc) if E_opt[g, i] == 1]
+    for g in range(num_groups):
+        must_need = sum(int(credit_values[i]) for i in range(num_courses) if required_courses[g, i] == 1 and passed[i] == 0)
+        opt_idx = [i for i in range(num_courses) if elective_courses[g, i] == 1]
         opt_need = 0
-        if opt_idx and REQ[g] > 0:
-            earned = sum(int(W[i]) for i in opt_idx if P[i] == 1)
-            opt_need = max(0, int(REQ[g]) - earned)
+        if opt_idx and requirements[g] > 0:
+            earned = sum(int(credit_values[i]) for i in opt_idx if passed[i] == 1)
+            opt_need = max(0, int(requirements[g]) - earned)
         need = must_need + opt_need
         total += need
         detail.append((id_to_group[g], need))
@@ -211,8 +215,8 @@ def _required_credits(data: Dict[str, Any]) -> Tuple[int, List[Tuple[str, int]]]
     for eq in data.get("equivalent_index_groups", []) or []:
         g_t = eq["target_g"]
         for i in eq["members"]:
-            if P[i] == 1 and M_must[g_t, i] == 0 and E_opt[g_t, i] == 0 and E_opt[:, i].any():
-                slack += int(W[i])
+            if passed[i] == 1 and required_courses[g_t, i] == 0 and elective_courses[g_t, i] == 0 and elective_courses[:, i].any():
+                slack += int(credit_values[i])
     return max(0, total - slack), detail
 
 
@@ -234,12 +238,12 @@ def _short_pin_errors(data: Dict[str, Any]) -> List[str]:
     pins = data.get("pinned_courses") or {}
     c2i = data["course_to_id"]
     completed = set(_completed_ids(data))
-    Ns = data["Ns"]
+    num_terms = data["Ns"]
     out: List[str] = []
     for cid, term in pins.items():
         if cid not in c2i:
             out.append(f"môn {cid} không có trong chương trình")
-        elif isinstance(term, bool) or not isinstance(term, (int, np.integer)) or not 1 <= int(term) <= Ns:
+        elif isinstance(term, bool) or not isinstance(term, (int, np.integer)) or not 1 <= int(term) <= num_terms:
             out.append(f"môn {_course_name(data, cid)}: kỳ {term} không hợp lệ")
         elif cid in completed:
             out.append(f"môn {_course_name(data, cid)} đã học rồi")
@@ -278,23 +282,27 @@ def _excluded_required_courses(data: Dict[str, Any]) -> List[str]:
     Môn BẮT BUỘC (chưa đỗ) mà sinh viên loại trừ: xóa hẳn, hoặc cấm hết mọi kỳ còn mở lớp.
     Môn ghim / chọn (include) được ưu tiên hơn loại trừ nên không tính.
     """
-    pins = set(data.get("pinned_courses") or {})
-    included = set(data.get("included_courses") or [])
-    excluded = set(data.get("excluded_courses") or []) - pins - included
-    term_excluded = data.get("term_excluded_courses") or {}
-    P, M_must, O, c2i, Ns = data["P"], data["M_must"], data["O"], data["course_to_id"], data["Ns"]
-    current = min(int(data.get("current_term", 0) or 0), Ns)
+    pins: set[str] = set(data.get("pinned_courses") or {})
+    included: set[str] = set(data.get("included_courses") or [])
+    excluded: set[str] = set(data.get("excluded_courses") or []) - pins - included
+    term_excluded: Dict[str, Any] = data.get("term_excluded_courses") or {}
+    passed = data["P"]
+    required_courses = data["M_must"]
+    offerings = data["O"]
+    course_to_id = data["course_to_id"]
+    num_terms = data["Ns"]
+    current = min(int(data.get("current_term", 0) or 0), num_terms)
 
     blocked: List[str] = []
     for cid in sorted(excluded | (set(term_excluded) - pins)):
-        i = c2i.get(cid)
-        if i is None or P[i] == 1 or not M_must[:, i].any():
+        i = course_to_id.get(cid)
+        if i is None or passed[i] == 1 or not required_courses[:, i].any():
             continue
         if cid in excluded:
             blocked.append(cid)
             continue
         banned = {int(t) for t in term_excluded.get(cid, [])}
-        if not any(O[i, t] == 1 and (t + 1) not in banned for t in range(current, Ns)):
+        if not any(offerings[i, t] == 1 and (t + 1) not in banned for t in range(current, num_terms)):
             blocked.append(cid)
     return blocked
 
@@ -319,9 +327,9 @@ def _check_excluded_required(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 def _check_capacity(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Check 1: Tổng tín chỉ cần học > sum_t C_max(t) (dung lượng số học)."""
     need, detail = _required_credits(data)
-    Ns = data["Ns"]
+    num_terms = data["Ns"]
     # Kỳ đã qua (t < current_term) không xếp thêm môn mới được nên không tính vào dung lượng.
-    current = min(int(data.get("current_term", 0) or 0), Ns)
+    current = min(int(data.get("current_term", 0) or 0), num_terms)
     caps = _caps_per_term(data)[current:]
     capacity = sum(caps)
     if need <= capacity:
@@ -330,7 +338,7 @@ def _check_capacity(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     future = len(caps)
     c_max = max(caps) if caps else int(data.get("C_max", 0))
     min_cap = math.ceil(need / future) if future else need
-    min_terms = current + math.ceil(need / c_max) if c_max else Ns
+    min_terms = current + math.ceil(need / c_max) if c_max else num_terms
     big_groups = ", ".join(f"{gid}: {n} TC" for gid, n in detail if n > 0)
     return _finding(
         RootCauseType.CAPACITY_OVERFLOW,
@@ -341,7 +349,7 @@ def _check_capacity(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             f"Độ hụt: {need - capacity} TC.",
         ],
         [
-            f"Nâng trần tín chỉ lên tối thiểu {min_cap} TC/kỳ (giữ nguyên {Ns} kỳ).",
+            f"Nâng trần tín chỉ lên tối thiểu {min_cap} TC/kỳ (giữ nguyên {num_terms} kỳ).",
             f"Hoặc kéo dài lộ trình lên tối thiểu {min_terms} kỳ (giữ trần {c_max} TC/kỳ).",
         ],
         user_message=f"Còn {need} TC phải học nhưng {future} kỳ x {c_max} TC chỉ chứa được {capacity} TC.",
@@ -351,16 +359,19 @@ def _check_capacity(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 def _check_forced_term_overload(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Check 2: Các môn BẮT BUỘC chỉ mở duy nhất ở kỳ t có tổng tín chỉ vượt trần C_max."""
-    W, P, M_must, O = data["W"], data["P"], data["M_must"], data["O"]
-    Nc, Ns = data["Nc"], data["Ns"]
+    credit_values = data["W"]
+    passed = data["P"]
+    required_courses = data["M_must"]
+    offerings = data["O"]
+    num_courses, num_terms = data["Nc"], data["Ns"]
     caps = _caps_per_term(data)
 
     forced: Dict[int, List[int]] = {}
     never_open: List[str] = []
-    for i in range(Nc):
-        if P[i] == 1 or not M_must[:, i].any():
+    for i in range(num_courses):
+        if passed[i] == 1 or not required_courses[:, i].any():
             continue
-        open_terms = [t for t in range(Ns) if O[i, t] == 1]
+        open_terms = [t for t in range(num_terms) if offerings[i, t] == 1]
         if not open_terms:
             never_open.append(_course_label(data, i))
         elif len(open_terms) == 1:
@@ -369,9 +380,9 @@ def _check_forced_term_overload(data: Dict[str, Any]) -> Optional[Dict[str, Any]
     culprits: List[str] = []
     recs: List[str] = []
     for c in never_open:
-        culprits.append(f"Môn bắt buộc {c} không mở lớp ở bất kỳ kỳ nào trong {Ns} kỳ xét.")
+        culprits.append(f"Môn bắt buộc {c} không mở lớp ở bất kỳ kỳ nào trong {num_terms} kỳ xét.")
     for t, idxs in sorted(forced.items()):
-        load = sum(int(W[i]) for i in idxs)
+        load = sum(int(credit_values[i]) for i in idxs)
         if load > caps[t]:
             names = ", ".join(_course_label(data, i) for i in idxs)
             culprits.append(
@@ -401,21 +412,23 @@ def _forced_courses(data: Dict[str, Any]) -> set:
     Tập môn BUỘC phải học = môn bắt buộc (chưa đỗ) + môn sinh viên ghim,
     đóng kín theo các môn học trước (tiên quyết) chưa đỗ.
     """
-    P, M_must, G = data["P"], data["M_must"], data["G"]
-    F = data.get("F")
+    passed = data["P"]
+    required_courses = data["M_must"]
+    prerequisite_graph = data["G"]
+    failed = data.get("F")
     c2i = data["course_to_id"]
 
-    forced = {i for i in range(data["Nc"]) if P[i] == 0 and M_must[:, i].any()}
+    forced = {i for i in range(data["Nc"]) if passed[i] == 0 and required_courses[:, i].any()}
     for cid in (data.get("pinned_courses") or {}):
         i = c2i.get(cid)
-        if i is not None and P[i] == 0:
+        if i is not None and passed[i] == 0:
             forced.add(i)
 
     stack = list(forced)
     while stack:
         v = stack.pop()
-        for u in G.predecessors(v):
-            if P[u] == 0 and not (F is not None and F[u] == 1) and u not in forced:
+        for u in prerequisite_graph.predecessors(v):
+            if passed[u] == 0 and not (failed is not None and failed[u] == 1) and u not in forced:
                 forced.add(u)
                 stack.append(u)
     return forced
@@ -427,10 +440,10 @@ def _forced_critical_path(data: Dict[str, Any]) -> List[int]:
     if not forced:
         return []
     sub = data["G"].subgraph(forced)
-    F = data.get("F")
-    if F is not None and np.any(F):
+    failed = data.get("F")
+    if failed is not None and np.any(failed):
         sub = sub.copy()
-        sub.remove_edges_from([(u, v) for u, v in list(sub.edges()) if F[u] == 1])
+        sub.remove_edges_from([(u, v) for u, v in list(sub.edges()) if failed[u] == 1])
     return nx.dag_longest_path(sub)
 
 
@@ -440,15 +453,18 @@ def _earliest_terms(data: Dict[str, Any]) -> Dict[int, Tuple[Optional[int], Opti
     (chưa xét trần tín chỉ, nên đây là cận dưới). Trả về {môn: (kỳ sớm nhất | None, môn học trước gây chờ | None)}.
     None = không mở lớp trong toàn bộ khung kỳ của `data`.
     """
-    G, P, O, Ns = data["G"], data["P"], data["O"], data["Ns"]
-    F = data.get("F")
-    current = min(int(data.get("current_term", 0) or 0), Ns)
+    prerequisite_graph = data["G"]
+    passed = data["P"]
+    offerings = data["O"]
+    num_terms = data["Ns"]
+    failed = data.get("F")
+    current = min(int(data.get("current_term", 0) or 0), num_terms)
     forced = _forced_courses(data)
     result: Dict[int, Tuple[Optional[int], Optional[int]]] = {}
-    for i in nx.topological_sort(G.subgraph(forced)):
+    for i in nx.topological_sort(prerequisite_graph.subgraph(forced)):
         start, gate, blocked = current, None, False
-        for u in G.predecessors(i):
-            if P[u] == 1 or (F is not None and F[u] == 1):
+        for u in prerequisite_graph.predecessors(i):
+            if passed[u] == 1 or (failed is not None and failed[u] == 1):
                 continue
             t_u = result.get(u, (None, None))[0]
             if t_u is None:
@@ -456,7 +472,7 @@ def _earliest_terms(data: Dict[str, Any]) -> Dict[int, Tuple[Optional[int], Opti
                 break
             if t_u + 1 > start:
                 start, gate = t_u + 1, u
-        first_open = None if blocked else next((t for t in range(start, Ns) if O[i, t] == 1), None)
+        first_open = None if blocked else next((t for t in range(start, num_terms) if offerings[i, t] == 1), None)
         result[i] = (first_open, gate)
     return result
 
@@ -481,7 +497,7 @@ def explain_why_no_plan(
     `num_terms`, `max_credits`, `min_credits` là thiết lập gốc của người dùng.
     """
     reasons: List[str] = []
-    current = min(int(data.get("current_term", 0) or 0), data["Ns"])
+    current = min(int(data.get("current_term", 0) or 0), int(data["Ns"]))
     names = lambda i: _course_name(data, data["id_to_course"][i])  # noqa: E731
 
     # 1. Sức chứa: số tín chỉ còn lại không vừa (số kỳ còn lại x trần).
@@ -493,13 +509,16 @@ def explain_why_no_plan(
 
     # 2. Thời gian: môn buộc học có kỳ sớm nhất (theo môn học trước + lịch mở lớp) vượt số kỳ cho phép.
     earliest = _earliest_terms(data)
-    F = data.get("F")
+    failed = data.get("F")
     never = [i for i, (t, _) in earliest.items() if t is None and all(
-        data["P"][u] == 1 or (F is not None and F[u] == 1) or earliest.get(u, (0, None))[0] is not None
+        data["P"][u] == 1 or (failed is not None and failed[u] == 1) or earliest.get(u, (0, None))[0] is not None
         for u in data["G"].predecessors(i))]
-    late = {i: t for i, (t, _) in earliest.items() if t is not None and t + 1 > num_terms}
+    late: Dict[int, int] = {}
+    for course_index, (term, _) in earliest.items():
+        if term is not None and term + 1 > num_terms:
+            late[course_index] = term
     if late:
-        i = max(late, key=late.get)
+        i = max(late, key=late.__getitem__)
         gate = earliest[i][1]
         why = f" vì phải học sau môn {names(gate)}" if gate is not None else " (trường chưa mở lớp sớm hơn)"
         reasons.append(f"Môn {names(i)} sớm nhất chỉ học được ở Kỳ {late[i] + 1}{why}, nên không xong trong {num_terms} kỳ.")
@@ -529,10 +548,10 @@ def _check_critical_path(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     Mỗi cạnh tiên quyết u -> v đòi hỏi u học ở kỳ nghiêm ngặt trước v nên chuỗi k môn cần >= k kỳ,
     và chỉ các kỳ từ current_term trở đi mới xếp được môn mới.
     """
-    Ns = data["Ns"]
-    current = min(int(data.get("current_term", 0) or 0), Ns)
+    num_terms = data["Ns"]
+    current = min(int(data.get("current_term", 0) or 0), num_terms)
     path = _forced_critical_path(data)
-    if current + len(path) <= Ns:
+    if current + len(path) <= num_terms:
         return None
 
     need_terms = current + len(path)
@@ -541,11 +560,11 @@ def _check_critical_path(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         RootCauseType.HORIZON_TOO_SHORT,
         "ĐƯỜNG GĂNG TIÊN QUYẾT DÀI HƠN SỐ HỌC KỲ (CHUỖI DAG > Ns)",
         [
-            f"Chuỗi tiên quyết dài {len(path)} môn (cần >= {need_terms} kỳ) nhưng chỉ có {Ns} kỳ.",
+            f"Chuỗi tiên quyết dài {len(path)} môn (cần >= {need_terms} kỳ) nhưng chỉ có {num_terms} kỳ.",
             f"Chuỗi: {chain}",
         ],
         [f"Kéo dài lộ trình lên tối thiểu {need_terms} kỳ.", "Xin học vượt / học hè để rút ngắn chuỗi tiên quyết."],
-        user_message=f"Chuỗi môn tiên quyết cần ít nhất {need_terms} kỳ, chỉ có {Ns} kỳ.",
+        user_message=f"Chuỗi môn tiên quyết cần ít nhất {need_terms} kỳ, chỉ có {num_terms} kỳ.",
         user_fix=f"Hãy tăng lên {need_terms} kỳ.",
     )
 
@@ -580,17 +599,17 @@ def fast_pre_check(
     if pin_finding:
         findings = [pin_finding]
     else:
-        has = lambda *bits: all(mask & int(b) for b in bits)  # noqa: E731
-        B = ConstraintBit
-        if has(B.CREDIT_LOAD_LIMITS, B.CURRICULUM_REQUIREMENTS):
+        has = lambda *bits: all(mask & int(bit) for bit in bits)  # noqa: E731
+        constraint_bit = ConstraintBit
+        if has(constraint_bit.CREDIT_LOAD_LIMITS, constraint_bit.CURRICULUM_REQUIREMENTS):
             f = _check_capacity(data)
             if f:
                 findings.append(f)
-        if has(B.OFFERING_SCHEDULE, B.CREDIT_LOAD_LIMITS, B.CURRICULUM_REQUIREMENTS, B.PASS_AND_UNIQUENESS):
+        if has(constraint_bit.OFFERING_SCHEDULE, constraint_bit.CREDIT_LOAD_LIMITS, constraint_bit.CURRICULUM_REQUIREMENTS, constraint_bit.PASS_AND_UNIQUENESS):
             f = _check_forced_term_overload(data)
             if f:
                 findings.append(f)
-        if has(B.PREREQUISITE_DAG, B.CURRICULUM_REQUIREMENTS, B.PASS_AND_UNIQUENESS):
+        if has(constraint_bit.PREREQUISITE_DAG, constraint_bit.CURRICULUM_REQUIREMENTS, constraint_bit.PASS_AND_UNIQUENESS):
             f = _check_critical_path(data)
             if f:
                 findings.append(f)
@@ -658,7 +677,7 @@ def _explain_pin(data: Dict[str, Any], cid: str, term: int) -> str:
     """Giải thích bằng số liệu vì sao ghim môn `cid` vào kỳ `term` mâu thuẫn."""
     i = data["course_to_id"][cid]
     pins = data.get("pinned_courses") or {}
-    W, caps = data["W"], _caps_per_term(data)
+    credit_values, caps = data["W"], _caps_per_term(data)
     reasons: List[str] = []
 
     chain = _prereq_chain(data, i, {})
@@ -675,7 +694,7 @@ def _explain_pin(data: Dict[str, Any], cid: str, term: int) -> str:
             reasons.append(f"môn tiên quyết [{u_id}] lại được ghim ở Kỳ {pins[u_id]} (không đứng trước Kỳ {term})")
 
     if 1 <= term <= len(caps):
-        load = sum(int(W[data["course_to_id"][c]]) for c, t in pins.items() if t == term and c in data["course_to_id"])
+        load = sum(int(credit_values[data["course_to_id"][c]]) for c, t in pins.items() if t == term and c in data["course_to_id"])
         if load > caps[term - 1]:
             reasons.append(f"tổng tín chỉ các môn ghim ở Kỳ {term} là {load} TC vượt trần {caps[term - 1]} TC/kỳ")
 
@@ -697,11 +716,11 @@ def _short_pin_reason(data: Dict[str, Any], cid: str, term: int) -> str:
         u_id = data["id_to_course"][u]
         if data["P"][u] == 0 and u_id in pins and pins[u_id] >= term:
             return f"môn học trước {_course_name(data, u_id)} được ghim cùng kỳ hoặc muộn hơn"
-    O = data["O"]
+    offerings = data["O"]
     for u in data["G"].predecessors(i):
         if data["P"][u] == 1:
             continue
-        open_terms = [t + 1 for t in range(data["Ns"]) if O[u, t] == 1]
+        open_terms = [t + 1 for t in range(data["Ns"]) if offerings[u, t] == 1]
         if not open_terms or open_terms[0] >= term:
             u_id = data["id_to_course"][u]
             when = f"chỉ mở từ Kỳ {open_terms[0]}" if open_terms else "không mở lớp"
@@ -734,15 +753,16 @@ class ConflictAnalysisLayer:
         self.time_limit_per_trial = time_limit_per_trial
 
     # ---- Giai đoạn 1 -------------------------------------------------------
+    @staticmethod
     def pre_check(
-        self,
         data_bundle: Dict[str, Any],
         constraint_mask: Union[int, str, ConstraintBit] = ConstraintBit.ALL_STRICT,
     ) -> Optional[DiagnosticReport]:
         """Giai đoạn 1: gọi fast_pre_check (trả None nếu hợp lệ)."""
         return fast_pre_check(data_bundle, constraint_mask=constraint_mask)
 
-    def pins_only_check(self, data_bundle: Dict[str, Any]) -> Optional[DiagnosticReport]:
+    @staticmethod
+    def pins_only_check(data_bundle: Dict[str, Any]) -> Optional[DiagnosticReport]:
         """Chỉ kiểm tra tính hợp lệ của môn ghim (dùng khi tắt pre-check đầy đủ)."""
         # Mask NONE -> chỉ Check 0 (môn ghim) được chạy trong fast_pre_check
         return fast_pre_check(data_bundle, constraint_mask=ConstraintBit.NONE)
@@ -814,18 +834,21 @@ class ConflictAnalysisLayer:
 
         # Cận dưới để không thử những thiết lập chắc chắn vô nghiệm.
         earliest = _earliest_terms(wide)
-        known = [t for t, _ in earliest.values() if t is not None]
-        min_terms_by_time = (max(known) + 1) if known else num_terms
+        known: List[int] = []
+        for term, _ in earliest.values():
+            if term is not None:
+                known.append(term)
+        min_terms_by_time: int = max(known) + 1 if known else num_terms
         need, _ = _required_credits(wide)
-        current = min(int(wide.get("current_term", 0) or 0), wide["Ns"])
+        current = min(int(wide.get("current_term", 0) or 0), int(wide["Ns"]))
 
         found: List[Dict[str, int]] = []
-        floors = [min_tc] + ([0] if min_tc > 0 else [])
+        floors: List[int] = [min_tc] + ([0] if min_tc > 0 else [])
         # (a) Giữ số kỳ, nâng trần — chỉ khi số kỳ đủ về mặt thời gian.
         if min_terms_by_time <= num_terms and num_terms > current:
-            start = max(max_tc + 1, math.ceil(need / (num_terms - current)))
+            start: int = max(max_tc + 1, math.ceil(need / (num_terms - current)))
             for floor in floors:
-                maxes = ([max_tc] if floor != min_tc and max_tc >= start - 1 else []) + list(range(start, start + 10, 2))
+                maxes: List[int] = ([max_tc] if floor != min_tc and max_tc >= start - 1 else []) + list(range(start, start + 10, 2))
                 hit = next((p for p in (dict(base, max_credits=m, min_credits=floor) for m in maxes)
                             if feasible(p)), None)
                 if hit:
@@ -833,7 +856,7 @@ class ConflictAnalysisLayer:
                     break
         # (b) Giữ trần, kéo dài số kỳ.
         if max_tc > 0:
-            start = max(num_terms + 1, min_terms_by_time, current + math.ceil(need / max_tc))
+            start: int = max(num_terms + 1, min_terms_by_time, current + math.ceil(need / max_tc))
             for floor in floors:
                 hit = next((p for p in (dict(base, terms=t, min_credits=floor) for t in range(start, start + 6))
                             if feasible(p)), None)
@@ -936,7 +959,7 @@ class ConflictAnalysisLayer:
                 auto_fallback=False, **options,
             )
 
-        ok = lambda out: out.status in ("OPTIMAL", "FEASIBLE")  # noqa: E731
+        ok = lambda solution: solution.status in ("OPTIMAL", "FEASIBLE")  # noqa: E731
 
         out_no_pin = _solve({})
         history.append(RelaxationStep(

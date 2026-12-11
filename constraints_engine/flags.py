@@ -6,7 +6,7 @@ File: ComputationalThinking_Group3/constraints_engine/flags.py
 """
 
 from enum import IntFlag
-from typing import Union
+from typing import Any
 
 
 class ConstraintBit(IntFlag):
@@ -46,7 +46,7 @@ class ConstraintBit(IntFlag):
     SANDBOX_IDEAL           = 0b00111101   #  61: Lộ trình tự do lý tưởng (không phụ thuộc mở lớp)
 
 
-def parse_mask(mask: Union[int, str, ConstraintBit]) -> int:
+def parse_mask(mask: Any) -> int:
     """
     Chuẩn hóa đầu vào bitmask (chuỗi nhị phân '11111111', int, hex, hoặc ConstraintBit)
     về dạng số nguyên hợp lệ.

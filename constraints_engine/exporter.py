@@ -12,7 +12,7 @@ Chức năng:
 
 import json
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Union
 
 # Thư mục gốc chứa run_planner.py (ComputationalThinking_Group3)
 _PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -37,7 +37,7 @@ def schedule_to_dict(
     if not hasattr(output, "schedule") or not output.schedule:
         if as_list:
             return []
-        res = {
+        res: Dict[str, Any] = {
             "so_hoc_ky": 0,
             "tong_tin_chi": 0,
             "lo_trinh_theo_hoc_ky": []

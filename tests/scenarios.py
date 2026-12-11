@@ -11,10 +11,9 @@ Bao gồm 6 kịch bản kiểm chứng toàn diện năng lực của Hệ th�
   - Kịch bản 6: Fast Pre-Check chặn ngay lập tức (Giai đoạn 1)
 """
 
-import sys
 import time
 from pathlib import Path
-from typing import Optional, List, Dict, Any, Union
+from typing import Optional, Union
 
 from constraints_engine import (
     solve_academic_plan,
@@ -29,15 +28,13 @@ from constraints_engine.preprocessor import (
     detect_past_debt_courses,
     build_availability_matrix,
 )
-from mvp.schema import SolverConfig
-from mvp.convert_data import load_curriculum_and_offerings
-
-from tests.cases import get_test_case, TEST_CASE_1, TEST_CASE_2, TEST_CASE_3
+from curriculum.convert_data import load_curriculum_and_offerings
+from curriculum.schema import SolverConfig
+from tests.cases import get_test_case
 from tests.cases.display import (
     print_banner,
     print_schedule,
     print_group_credit_summary,
-    selected_courses,
     course_term_map,
     check,
 )
@@ -46,8 +43,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 
 
 def get_default_data():
-    """Nạp dữ liệu CTĐT và kế hoạch mở môn mặc định từ mvp/."""
-    base_dir = ROOT_DIR / "mvp"
+    """Nạp dữ liệu CTĐT và kế hoạch mở môn mặc định từ Data/curriculum/."""
+    base_dir = ROOT_DIR / "Data" / "curriculum"
     return load_curriculum_and_offerings(
         ctdt_path=base_dir / "ctdt_test_cn_cntt.json",
         mo_hp_path=base_dir / "ke_hoach_mo_hp.json",
@@ -116,7 +113,7 @@ def _render_plan_output(
             if term_num > current_term:
                 t_idx = term_num - 1
                 sem_map = {f"HK{i+1}": i for i in range(num_terms)}
-                O_matrix = build_availability_matrix(
+                offering_matrix = build_availability_matrix(
                     courses, c_to_id, sem_map,
                     terms_per_year=terms_per_year,
                     cohort=student_cohort,
@@ -127,7 +124,7 @@ def _render_plan_output(
                     if c_obj.id not in scheduled_course_ids or c_obj.id in past_passed:
                         continue
                     c_idx = c_to_id[c_obj.id]
-                    if O_matrix[c_idx, t_idx] == 1 and all(p in past_passed for p in c_obj.prerequisites):
+                    if offering_matrix[c_idx, t_idx] == 1 and all(p in past_passed for p in c_obj.prerequisites):
                         eligible.append(c_obj)
 
                 selected_ids = {c.course_id for c in term.courses}
@@ -225,7 +222,7 @@ def run_scenario_1(
     term_limits = {}
     if not allow_fast_track:
         sem_map = {f"HK{i+1}": i for i in range(num_terms)}
-        O_mat = build_availability_matrix(
+        offering_matrix = build_availability_matrix(
             courses,
             c_to_id,
             sem_map,
@@ -237,7 +234,7 @@ def run_scenario_1(
             avail_cr = sum(
                 c.credits
                 for c in courses
-                if O_mat[c_to_id[c.id], t] == 1 and c.id not in completed_courses
+                if offering_matrix[c_to_id[c.id], t] == 1 and c.id not in completed_courses
             )
             if 0 < avail_cr < min_credits:
                 term_limits[t] = (avail_cr, max_credits)
@@ -351,11 +348,11 @@ def run_scenario_2(groups=None, courses=None):
 # =============================================================================
 # KỊCH BẢN 3: HỌC PHẦN TƯƠNG ĐƯƠNG (EQUIVALENCE MAPPING - NHIỆM VỤ 1)
 # =============================================================================
-def run_scenario_3(groups=None, courses=None):
+def run_scenario_3(_groups=None, _courses=None):
     """KỊCH BẢN 3: HỌC PHẦN TƯƠNG ĐƯƠNG (SOS1 + QUY ĐỔI TÍN CHỈ VÀO NHÓM ĐÍCH)"""
     print_banner("KỊCH BẢN 3: HỌC PHẦN TƯƠNG ĐƯƠNG (SOS1 + QUY ĐỔI TÍN CHỈ VÀO NHÓM ĐÍCH)")
     equivalent_groups = load_equivalent_courses()
-    print(f"Đã nạp {len(equivalent_groups)} nhóm tương đương từ mvp/equivalent_courses.json")
+    print(f"Đã nạp {len(equivalent_groups)} nhóm tương đương từ Data/curriculum/equivalent_courses.json")
     print("Sinh viên đã đỗ 2 mã cũ ngoài danh mục: MTH00003 (Vi tích phân 1B) và CTT101 (Cấu trúc dữ liệu và giải thuật)")
 
     config_eq = SolverConfig(
@@ -394,7 +391,7 @@ def run_scenario_3(groups=None, courses=None):
 # =============================================================================
 # KỊCH BẢN 4: SINH VIÊN GHIM MÔN HỢP LỆ (PINNED COURSES - NHIỆM VỤ 2)
 # =============================================================================
-def run_scenario_4(groups=None, courses=None):
+def run_scenario_4(_groups=None, _courses=None):
     """KỊCH BẢN 4: SINH VIÊN GHIM MÔN CSC14003 (CƠ SỞ AI) VÀO KỲ 3"""
     print_banner("KỊCH BẢN 4: SINH VIÊN GHIM MÔN CSC14003 (CƠ SỞ AI) VÀO KỲ 3")
     config_pin = SolverConfig(
@@ -418,7 +415,7 @@ def run_scenario_4(groups=None, courses=None):
 # =============================================================================
 # KỊCH BẢN 5: GHIM XUNG ĐỘT TIÊN QUYẾT -> POST-SOLVE FALLBACK (NHIỆM VỤ 2 + 3)
 # =============================================================================
-def run_scenario_5(groups=None, courses=None):
+def run_scenario_5(_groups=None, _courses=None):
     """KỊCH BẢN 5: GHIM CSC14003 VÀO KỲ 2 (CHƯA KỊP HỌC XONG CHUỖI TIÊN QUYẾT)"""
     print_banner("KỊCH BẢN 5: GHIM CSC14003 VÀO KỲ 2 (CHƯA KỊP HỌC XONG CHUỖI TIÊN QUYẾT)")
     print("Trường có mở lớp CSC14003 ở Kỳ 2 nên vượt qua Pre-Check; CP-SAT trả INFEASIBLE do tiên quyết")
@@ -442,7 +439,7 @@ def run_scenario_5(groups=None, courses=None):
 # =============================================================================
 # KỊCH BẢN 6: FAST PRE-CHECK CHẶN NGAY - KHÔNG GỌI CP-SAT (NHIỆM VỤ 3, GIAI ĐOẠN 1)
 # =============================================================================
-def run_scenario_6(groups=None, courses=None):
+def run_scenario_6(_groups=None, _courses=None):
     """KỊCH BẢN 6: FAST PRE-CHECK (GIAI ĐOẠN 1) - BÁO LỖI NGHIỆP VỤ TỨC THÌ"""
     print_banner("KỊCH BẢN 6: FAST PRE-CHECK (GIAI ĐOẠN 1) - BÁO LỖI NGHIỆP VỤ TỨC THÌ")
     print("6a) Chỉ có 3 học kỳ: thiếu dung lượng tín chỉ, quá tải kỳ, chuỗi tiên quyết dài hơn 3 kỳ")

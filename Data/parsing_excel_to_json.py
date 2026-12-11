@@ -11,12 +11,13 @@ Tự động thích ứng với cấu trúc file của nhiều khoa/trường kh
   5. Xuất ra 3 định dạng JSON chuẩn phục vụ thuật toán CP-SAT và tra cứu trong thư mục Data.
 """
 
+import argparse
 import io
 import json
 import os
 import re
 import sys
-import argparse
+
 import pandas as pd
 
 # Cấu hình UTF-8 an toàn cho console Windows tránh UnicodeEncodeError
@@ -24,7 +25,7 @@ if sys.platform == "win32":
     try:
         sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
         sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8")
-    except Exception:
+    except (AttributeError, OSError, TypeError, ValueError):
         pass
 
 # =============================================================================
@@ -132,7 +133,7 @@ def normalize_course_type(val):
 # =============================================================================
 # 3. TỰ ĐỘNG DÒ TÌM FILE, SHEET VÀ HEADER BẢNG
 # =============================================================================
-def resolve_excel_path(candidate_path):
+def resolve_excel_path(candidate_path: str) -> str:
     """
     Tìm đường dẫn file Excel linh hoạt nếu người dùng truyền đường dẫn tương đối
     hoặc file nằm cùng thư mục Data, thư mục cha, hoặc thư mục hiện tại.
@@ -145,21 +146,21 @@ def resolve_excel_path(candidate_path):
         os.path.join(base_dir, candidate_path),
         os.path.join(base_dir, "..", candidate_path),
         os.path.join(base_dir, "..", "..", candidate_path),
-        os.path.join(os.getcwd(), candidate_path)
+        os.path.join(os.getcwd(), candidate_path),
     ]
-    for p in candidates:
-        if os.path.exists(p):
-            return os.path.abspath(p)
-            
+    for path in candidates:
+        if os.path.exists(path):
+            return os.path.abspath(path)
+
     # Thử quét tìm file .xlsx bất kỳ trong thư mục chứa script
     for root, _, files in os.walk(base_dir):
-        for f in files:
-            if f.endswith(".xlsx") and not f.startswith("~$"):
-                return os.path.join(root, f)
+        for filename in files:
+            if filename.endswith(".xlsx") and not filename.startswith("~$"):
+                return os.path.join(root, filename)
 
     return candidate_path
 
-def auto_detect_sheet(xl, requested_sheet=None):
+def auto_detect_sheet(xl: pd.ExcelFile, requested_sheet: str | None = None) -> str:
     """
     Tự động chọn sheet có khả năng chứa danh mục mở môn học cao nhất
     """
@@ -168,13 +169,17 @@ def auto_detect_sheet(xl, requested_sheet=None):
 
     preferred_keywords = ["kế hoạch", "ke hoach", "mở hp", "mo hp", "môn", "mon", "course", "schedule"]
     for sheet in xl.sheet_names:
-        sheet_lower = sheet.lower()
+        sheet_name = str(sheet)
+        sheet_lower = sheet_name.lower()
         if any(kw in sheet_lower for kw in preferred_keywords):
-            return sheet
+            return sheet_name
 
-    return xl.sheet_names[0]
+    return str(xl.sheet_names[0])
 
-def auto_detect_header_and_load(excel_path, sheet_name=None):
+def auto_detect_header_and_load(
+    excel_path: str,
+    sheet_name: str | None = None,
+) -> tuple[pd.DataFrame, str, int, dict[str, str]]:
     """
     Dò quét 25 dòng đầu của sheet để tìm dòng chứa tiêu đề cột,
     sau đó đổi tên cột theo chuẩn nội bộ.
@@ -186,8 +191,8 @@ def auto_detect_header_and_load(excel_path, sheet_name=None):
     best_row_idx = -1
     best_match_count = -1
 
-    for row_idx, row in preview_df.iterrows():
-        cells = [str(c).lower().strip() for c in row.dropna() if str(c).strip()]
+    for row_idx, row in enumerate(preview_df.itertuples(index=False, name=None)):
+        cells = [str(c).lower().strip() for c in row if pd.notna(c) and str(c).strip()]
         match_count = 0
         for std_col, keywords in COLUMN_ALIASES.items():
             if any(any(kw in cell for kw in keywords) for cell in cells):
@@ -200,17 +205,18 @@ def auto_detect_header_and_load(excel_path, sheet_name=None):
     skiprows = best_row_idx if best_match_count >= 2 else 0
 
     df = xl.parse(target_sheet, skiprows=skiprows)
-    df.columns = [str(c).strip() for c in df.columns]
+    df.columns = [c.strip() if isinstance(c, str) else str(c).strip() for c in df.columns]
 
-    col_mapping = {}
-    used_std_cols = set()
+    col_mapping: dict[str, str] = {}
+    used_std_cols: set[str] = set()
 
     for col in df.columns:
-        col_clean = col.lower().strip()
+        col_name = col if isinstance(col, str) else str(col)
+        col_clean = col_name.lower().strip()
         for std_col, keywords in COLUMN_ALIASES.items():
             if std_col not in used_std_cols:
                 if any(kw == col_clean or kw in col_clean for kw in keywords):
-                    col_mapping[col] = std_col
+                    col_mapping[col_name] = std_col
                     used_std_cols.add(std_col)
                     break
 
@@ -222,10 +228,10 @@ def auto_detect_header_and_load(excel_path, sheet_name=None):
 # 4. CHỨC NĂNG CHÍNH: CHUYỂN ĐỔI EXCEL -> 3 FILE JSON
 # =============================================================================
 def convert_excel_to_json(
-    excel_path="Ke_hoach_mo_hoc_phan_CLC_TCTA.xlsx",
-    output_dir=None,
-    sheet_name=None
-):
+    excel_path: str = "Ke_hoach_mo_hoc_phan_CLC_TCTA.xlsx",
+    output_dir: str | None = None,
+    sheet_name: str | None = None,
+) -> bool:
     actual_path = resolve_excel_path(excel_path)
     if not os.path.exists(actual_path):
         print(f"\n[LỖI] Không tìm thấy file Excel tại: '{excel_path}' (hoặc các thư mục liên quan)")
@@ -292,7 +298,7 @@ def convert_excel_to_json(
     # =========================================================================
     print(f"\n[1/3] Xuất File 1: Danh sách chi tiết từng lần mở lớp...")
     raw_records = []
-    for _, row in df.iterrows():
+    for row in df.to_dict(orient="records"):
         raw_records.append({
             "cohort": int(row["cohort"]),
             "term": int(row["term"]),
@@ -324,7 +330,7 @@ def convert_excel_to_json(
     }).reset_index()
 
     courses_list = []
-    for _, row in grouped.iterrows():
+    for row in grouped.to_dict(orient="records"):
         k_blocks = row["knowledge_block"]
         primary_block = k_blocks[0] if k_blocks else "Khối kiến thức chung"
 
@@ -368,7 +374,7 @@ def convert_excel_to_json(
             df_term = df_cohort[df_cohort["term"] == term_val]
 
             courses_in_term = []
-            for _, r in df_term.iterrows():
+            for r in df_term.to_dict(orient="records"):
                 courses_in_term.append({
                     "course_id": r["course_id"],
                     "course_name": r["course_name"],

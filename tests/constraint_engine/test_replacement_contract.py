@@ -1,5 +1,6 @@
 """Test MTD-01 (contract/validation) và MTD-02 (validator độc lập). Metadata ở đây là GIẢ LẬP."""
 import dataclasses
+from typing import cast
 
 import pytest
 
@@ -137,8 +138,7 @@ def test_unsupported_policy_never_silently_disabled(policy_kw, code):
     snap = make_snapshot(policy=Policy(**policy_kw))
     r = validate_request(snap, request_for(snap))
     assert not r.ok and code in r.reason_codes
-    if code != "MASK_MISSING_REQUIRED_RULES" or True:
-        assert r.status in (PlanStatus.UNSUPPORTED_POLICY, PlanStatus.INVALID_REQUEST)
+    assert r.status in (PlanStatus.UNSUPPORTED_POLICY, PlanStatus.INVALID_REQUEST)
 
 
 def test_history_must_precede_current_term():
@@ -146,7 +146,7 @@ def test_history_must_precede_current_term():
     assert not validate_snapshot(snap)
     bad = dataclasses.replace(snap, history={"M": 1})  # term == current_term: không phải quá khứ
     assert any(i.code == "HISTORY_TERM_NOT_PAST" for i in validate_snapshot(bad))
-    bad = dataclasses.replace(bad, history={"M": None})
+    bad = dataclasses.replace(bad, history=cast(dict[str, int], {"M": None}))
     assert any(i.code == "HISTORY_TERM_MISSING" for i in validate_snapshot(bad))
 
 

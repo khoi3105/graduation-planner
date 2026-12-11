@@ -4,7 +4,7 @@ import dataclasses
 from ortools.sat.python import cp_model
 
 from constraints_engine.replacement_models import (
-    CourseRecord, GroupRecord, PlanStatus, ReplacementRequest, compute_data_hash,
+    CourseRecord, GroupRecord, PlanStatus,
 )
 from constraints_engine.replacement_service import preview_replacement
 from tests.constraint_engine.test_replacement_contract import make_snapshot, meta, request_for
@@ -33,6 +33,7 @@ def test_preference_stages_and_score():
     assert [s.name for s in pv.stages] == ["preference", "disruption", "legacy"]
     assert pv.preference_score == 3  # B bắt buộc (hard) -> C không thể cùng B
     assert pv.preference_optimal and pv.lexicographic_optimal
+    assert pv.schedule is not None
     assert dict(pv.schedule).keys() == {"M", "B"}
 
 
@@ -41,6 +42,7 @@ def test_weights_do_not_change_feasible_set():
     base = preview_replacement(snap, request_for(snap))
     w = preview_replacement(snap, request_for(snap, preferred_courses={"M": 5}))
     assert base.status is w.status is PlanStatus.VERIFIED_NO_DELAY
+    assert base.schedule is not None and w.schedule is not None
     assert dict(base.schedule).keys() == dict(w.schedule).keys()
 
 
@@ -63,24 +65,30 @@ class FakeSolver:
     def __init__(self):
         self._real = cp_model.CpSolver()
         self.parameters = self._real.parameters
+        self._forced = False
 
-    def Solve(self, model):
+    def solve(self, model):
         FakeSolver.calls += 1
-        code = self._real.Solve(model)
+        code = self._real.solve(model)
         if FakeSolver.calls == FakeSolver.fail_at:
             self._forced = True
             return FakeSolver.forced
         self._forced = False
         return code
 
-    def StatusName(self, c):
-        return self._real.StatusName(c)
+    def status_name(self, c):
+        return self._real.status_name(c)
 
-    def Value(self, v):
-        return self._real.Value(v)
+    def value(self, v):
+        return self._real.value(v)
 
-    def ObjectiveValue(self):
-        return self._real.ObjectiveValue()
+    @property
+    def objective_value(self):
+        return self._real.objective_value
+
+    @property
+    def best_objective_bound(self):
+        return self._real.best_objective_bound
 
 
 def run_fake(fail_at, forced):

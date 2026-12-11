@@ -6,8 +6,7 @@ from ortools.sat.python import cp_model
 from constraints_engine.flags import ConstraintBit
 from constraints_engine.preprocessor import prepare_academic_data
 from constraints_engine.solver import build_cpsat_academic_model
-from mvp.schema import Course, Group, SolverConfig
-
+from curriculum.schema import Course, Group, SolverConfig
 from tests.constraint_engine.support import sample_inputs, solve_sample
 
 

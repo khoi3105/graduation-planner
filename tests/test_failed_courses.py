@@ -5,7 +5,7 @@ from constraints_engine import solve_academic_plan
 from constraints_engine.conflict_analyzer import fast_pre_check
 from constraints_engine.flags import ConstraintBit
 from constraints_engine.preprocessor import prepare_academic_data
-from mvp.schema import Course, Group, SolverConfig
+from curriculum.schema import Course, Group, SolverConfig
 from planner.graph import CourseGraph
 from planner.request import PlanRequest
 from planner.service import solve_plan

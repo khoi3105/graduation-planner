@@ -1,15 +1,14 @@
 """Pipeline-stage integrity tests."""
 
-from copy import deepcopy
 import json
+from copy import deepcopy
 
 from ortools.sat.python import cp_model
 
 from constraints_engine.objective import build_hierarchical_objective
 from constraints_engine.preprocessor import prepare_academic_data
 from constraints_engine.wrapper import ConstraintRegistry, apply_constraints_by_bitmask
-from mvp.convert_data import load_curriculum_and_offerings
-
+from curriculum.convert_data import load_curriculum_and_offerings
 from tests.constraint_engine.support import assert_bundle_equal, sample_inputs
 
 

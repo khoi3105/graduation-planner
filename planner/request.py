@@ -6,7 +6,7 @@ All query handling lives here so the HTTP layer stays thin and bad input becomes
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Mapping, Sequence
+from typing import Iterator, Mapping, Sequence
 
 Query = Mapping[str, Sequence[str]]
 
@@ -64,18 +64,14 @@ class PlanRequest:
 
     @classmethod
     def from_query(cls, query: Query) -> "PlanRequest":
-        raw_exclude = list(query.get("exclude", query.get("excluded", []))) + list(query.get("exclude_term", query.get("term_exclude", [])))
-        g_ex, t_ex = parse_excluded_courses(raw_exclude)
-        t_ex_list = [(cid, t) for cid, terms in t_ex.items() for t in terms]
-        raw_include = list(query.get("include", query.get("included", [])))
-        inc_pins = dict(parse_pins(raw_include))
-        merged_pins = dict(parse_pins(query.get("pin", [])))
-        merged_pins.update(inc_pins)
-        inc = [c for c in parse_course_list(raw_include) if ":" not in c and "=" not in c]
-        raw_completed = list(query.get("completed", query.get("passed", [])))
-        completed = parse_completed_courses(raw_completed)
-        raw_failed = list(query.get("failed", []))
-        failed = parse_completed_courses(raw_failed)
+        excluded, term_excluded = parse_excluded_courses(
+            _values(query, "exclude", "excluded") + _values(query, "exclude_term", "term_exclude")
+        )
+        raw_include = _values(query, "include", "included")
+        # "CSC13003:9" in include means "include and pin to term 9"; a bare id is a plain include.
+        pins = dict(parse_pins(_values(query, "pin")))
+        pins.update(parse_pins(raw_include))
+        included = {cid for cid, term in map(_split_term, _items(raw_include)) if term is None}
 
         return cls(
             case=_first(query, "case") or "2",
@@ -95,12 +91,12 @@ class PlanRequest:
             m2=_int(query, "m2", "M2"),
             w1=_int(query, "w1"),
             w2=_int(query, "w2"),
-            pinned=tuple(sorted(merged_pins.items())),
-            excluded=tuple(sorted(g_ex)),
-            term_excluded=tuple(sorted(t_ex_list)),
-            included=tuple(sorted(inc)),
-            completed=completed,
-            failed=failed,
+            pinned=tuple(sorted(pins.items())),
+            excluded=tuple(sorted(excluded)),
+            term_excluded=tuple(sorted((cid, t) for cid, terms in term_excluded.items() for t in terms)),
+            included=tuple(sorted(included)),
+            completed=parse_completed_courses(_values(query, "completed", "passed")),
+            failed=parse_completed_courses(_values(query, "failed")),
         )
 
     @property
@@ -113,10 +109,10 @@ class PlanRequest:
 
     @property
     def term_excluded_courses(self) -> dict[str, list[int]]:
-        res: dict[str, list[int]] = {}
-        for cid, t in self.term_excluded:
-            res.setdefault(cid, []).append(t)
-        return res
+        by_course: dict[str, list[int]] = {}
+        for cid, term in self.term_excluded:
+            by_course.setdefault(cid, []).append(term)
+        return by_course
 
     @property
     def included_courses(self) -> list[str]:
@@ -164,114 +160,87 @@ def resolve_horizon(request: PlanRequest) -> Horizon:
     return Horizon(terms, per_year, min_credits, max_credits)
 
 
+# --- course lists: "CSC14003:3,CSC10008=2;CSC10004" ---------------------------------------------
+
+def _items(raw_values: Sequence[str] | str | None) -> Iterator[str]:
+    """Non-empty items of values separated by commas, semicolons or repeated params."""
+    if isinstance(raw_values, str):
+        raw_values = [raw_values]
+    for raw in raw_values or ():
+        for part in raw.replace(";", ",").split(","):
+            if part.strip():
+                yield part.strip()
+
+
+def _split_term(item: str) -> tuple[str, str | None]:
+    """'CSC14003:3' / 'CSC14003=3' -> ('CSC14003', '3'); a bare id -> (id, None)."""
+    for separator in (":", "="):
+        if separator in item:
+            course_id, term = item.split(separator, 1)
+            return course_id.strip(), term.strip()
+    return item, None
+
+
+def _term_or_none(text: str | None) -> int | None:
+    if text is None:
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
 def parse_pins(raw_values: Sequence[str]) -> tuple[tuple[str, int], ...]:
-    """Parse 'CSC14003:3,CSC10008=2' style values. Malformed items are skipped."""
+    """Parse 'CSC14003:3,CSC10008=2' into sorted (course_id, term) pairs. Malformed items are skipped."""
     pins: dict[str, int] = {}
-    for raw in raw_values:
-        for part in str(raw).replace(";", ",").split(","):
-            part = part.strip()
-            for separator in (":", "="):
-                if separator in part:
-                    course_id, term = part.split(separator, 1)
-                    break
-            else:
-                continue
-            try:
-                pins[course_id.strip()] = int(term.strip())
-            except ValueError:
-                continue
+    for item in _items(raw_values):
+        course_id, text = _split_term(item)
+        term = _term_or_none(text)
+        if course_id and term is not None:
+            pins[course_id] = term
     return tuple(sorted(pins.items()))
 
 
 def parse_completed_courses(raw_values: Sequence[str]) -> tuple[tuple[str, int], ...]:
     """Parse 'CSC10004:1,MTH00009=2,BAA00101' into sorted (course_id, term) pairs (default term=1)."""
     completed: dict[str, int] = {}
-    for raw in raw_values:
-        for part in str(raw).replace(";", ",").split(","):
-            part = part.strip()
-            if not part:
-                continue
-            term_val = 1
-            course_id = part
-            for separator in (":", "="):
-                if separator in part:
-                    course_id, term_str = part.split(separator, 1)
-                    try:
-                        term_val = max(1, int(term_str.strip()))
-                    except ValueError:
-                        term_val = 1
-                    break
-            cid = course_id.strip()
-            if cid:
-                completed[cid] = term_val
+    for item in _items(raw_values):
+        course_id, text = _split_term(item)
+        if course_id:
+            completed[course_id] = max(1, _term_or_none(text) or 1)
     return tuple(sorted(completed.items()))
 
 
-def parse_course_list(raw_input: Sequence[str] | str | None) -> list[str]:
-    """Phân giải danh sách mã môn từ query (ngăn cách bởi dấu phẩy, chấm phẩy hoặc lặp param)."""
-    courses: list[str] = []
-    if isinstance(raw_input, str):
-        raw_input = [raw_input]
-    for item in (raw_input or []):
-        for part in str(item).replace(";", ",").split(","):
-            c = part.strip()
-            if c and c not in courses:
-                courses.append(c)
-    return courses
+def parse_excluded_courses(raw_values: Sequence[str] | str | None) -> tuple[list[str], dict[str, list[int]]]:
+    """Split excluded courses into (excluded in every term, {course: [terms it is excluded from]}).
 
-
-def parse_excluded_courses(raw_input: Sequence[str] | str | None) -> tuple[list[str], dict[str, list[int]]]:
+    A bare id ('CSC13008') excludes the course everywhere; 'CSC13102:6' or 'CSC13102=6' excludes it
+    from that term only. An unparsable term falls back to excluding the course everywhere.
     """
-    Phân giải danh sách mã môn loại trừ từ query URL (ngăn cách bởi dấu phẩy, chấm phẩy hoặc lặp param).
-    Hỗ trợ 2 cú pháp:
-      - Mã môn đơn thuần: loại trừ toàn bộ các kỳ (global exclude), ví dụ 'CSC13008'
-      - Mã môn kèm kỳ: loại trừ ở một hoặc nhiều kỳ cụ thể (term exclude), ví dụ 'CSC13102:6' hoặc 'CSC13102=6'
-    Trả về:
-      (global_excluded_list, term_excluded_dict)
-    """
-    global_excluded: list[str] = []
-    term_excluded: dict[str, list[int]] = {}
+    everywhere: list[str] = []
+    by_term: dict[str, list[int]] = {}
+    for item in _items(raw_values):
+        course_id, text = _split_term(item)
+        if not course_id:
+            continue
+        term = _term_or_none(text)
+        if term is None:
+            if course_id not in everywhere:
+                everywhere.append(course_id)
+        elif term not in by_term.setdefault(course_id, []):
+            by_term[course_id].append(term)
+    return everywhere, by_term
 
-    if isinstance(raw_input, str):
-        raw_input = [raw_input]
-    for item in (raw_input or []):
-        for part in str(item).replace(";", ",").split(","):
-            part = part.strip()
-            if not part:
-                continue
-            if ":" in part:
-                cid, term_str = part.split(":", 1)
-            elif "=" in part:
-                cid, term_str = part.split("=", 1)
-            else:
-                cid, term_str = part, None
 
-            cid = cid.strip()
-            if not cid:
-                continue
+# --- query helpers ------------------------------------------------------------------------------
 
-            if term_str is not None:
-                try:
-                    t_val = int(term_str.strip())
-                    term_excluded.setdefault(cid, [])
-                    if t_val not in term_excluded[cid]:
-                        term_excluded[cid].append(t_val)
-                except ValueError:
-                    if cid not in global_excluded:
-                        global_excluded.append(cid)
-            else:
-                if cid not in global_excluded:
-                    global_excluded.append(cid)
-
-    return global_excluded, term_excluded
+def _values(query: Query, *names: str) -> list[str]:
+    """All values of the first of `names` that is present (so aliases never double up)."""
+    return next((list(query[name]) for name in names if name in query), [])
 
 
 def _first(query: Query, *names: str) -> str | None:
-    for name in names:
-        values = query.get(name)
-        if values:
-            return values[0]
-    return None
+    return next((query[name][0] for name in names if query.get(name)), None)
 
 
 def _int(query: Query, *names: str) -> int | None:
@@ -285,12 +254,5 @@ def _int(query: Query, *names: str) -> int | None:
 
 
 def _flag(query: Query, names: tuple[str, ...], default: bool) -> bool:
-    raw = _first(query, *names)
-    if raw is None:
-        return default
-    value = raw.strip().lower()
-    if value in _TRUE:
-        return True
-    if value in _FALSE:
-        return False
-    return default
+    value = (_first(query, *names) or "").strip().lower()
+    return True if value in _TRUE else False if value in _FALSE else default

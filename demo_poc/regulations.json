@@ -1,6 +1,0 @@
-{
-  "max_terms": 4,
-  "max_credits_per_term": 8,
-  "min_credits_per_term": 4,
-  "description": "Quy chế mô hình thu nhỏ: tối đa 4 học kỳ, mỗi kỳ 4 - 8 tín chỉ"
-}

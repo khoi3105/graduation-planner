@@ -9,32 +9,24 @@ Hiện thực hóa toàn diện cấu trúc toán học theo MATHEMATICAL_FORMUL
     H = (V, E_{prereq}, W, O, K, P, d)
 """
 
-import os
-import sys
 import json
+import sys
 from pathlib import Path
-from collections import defaultdict, deque
 from typing import List, Dict, Tuple, Optional, Any, Union
-import numpy as np
-import networkx as nx
 
-# Path MVP
+import networkx as nx
+import numpy as np
+
+# Gốc dự án (để import gói `curriculum`) và thư mục dữ liệu CTĐT
 _engine_dir = Path(__file__).resolve().parent
 _group_root = _engine_dir.parent
-_mvp_dir = _group_root / "mvp"
+_data_dir = _group_root / "Data" / "curriculum"
 
-if str(_mvp_dir) not in sys.path:
-    sys.path.insert(0, str(_mvp_dir))
+if str(_group_root) not in sys.path:
+    sys.path.insert(0, str(_group_root))
 
-try:
-    from schema import Group, Course, SolverConfig, ScheduledCourse, TermSchedule, SolverOutput, EquivalentGroup
-    from convert_data import load_curriculum_and_offerings
-except ImportError:
-    Group = Any
-    Course = Any
-    SolverConfig = Any
-    EquivalentGroup = Any
-    load_curriculum_and_offerings = None
+from curriculum.schema import Group, Course, SolverConfig, EquivalentGroup
+from curriculum.convert_data import load_curriculum_and_offerings
 
 
 # =============================================================================
@@ -47,23 +39,20 @@ def load_raw_mvp_data(
     default_terms_offered: Optional[List[Tuple[int, int]]] = None,
 ) -> Tuple[List[Any], List[Any]]:
     """
-    Nạp dữ liệu thô từ mvp/ctdt_test_cn_cntt.json, mvp/ke_hoach_mo_hp.json, mvp/dependencies.json
+    Nạp dữ liệu thô từ Data/curriculum/ctdt_test_cn_cntt.json, Data/curriculum/ke_hoach_mo_hp.json, Data/curriculum/dependencies.json
     và chuyển đổi thành List[Group] và List[Course] theo đúng schema.py.
     """
     if ctdt_path is None:
-        ctdt_path = _mvp_dir / "ctdt_test_cn_cntt.json"
+        ctdt_path = _data_dir / "ctdt_test_cn_cntt.json"
     if mo_hp_path is None:
-        mo_hp_path = _mvp_dir / "ke_hoach_mo_hp.json"
+        mo_hp_path = _data_dir / "ke_hoach_mo_hp.json"
     if dependencies_path is None:
-        deps_file = _mvp_dir / "dependencies.json"
+        deps_file = _data_dir / "dependencies.json"
         dependencies_path = deps_file if deps_file.exists() else None
 
     # Mặc định không mở nếu môn không có trong kế hoạch mở
     if default_terms_offered is None:
         default_terms_offered = []
-
-    if load_curriculum_and_offerings is None:
-        raise ImportError("Không tìm thấy load_curriculum_and_offerings trong mvp/convert_data.py")
 
     groups, courses = load_curriculum_and_offerings(
         ctdt_path=ctdt_path,
@@ -76,6 +65,51 @@ def load_raw_mvp_data(
         filter_no_offerings=True
     )
     return groups, courses
+
+
+# =============================================================================
+# 0.B. HÀM PHỤ TRỢ ĐỌC DỮ LIỆU
+# =============================================================================
+def _term_cohort_pair(item: Any) -> Optional[Tuple[Any, Any]]:
+    """Trả về (học_kỳ, khóa) từ một phần tử terms_offered, hoặc None nếu không phải cặp."""
+    if isinstance(item, (tuple, list)) and len(item) >= 2:
+        return item[0], item[1]
+    return None
+
+
+def _offered_cohorts(courses: Any) -> List[int]:
+    """Mọi khóa (cohort) đọc được từ terms_offered của danh sách môn."""
+    cohorts: List[int] = []
+    for c in courses:
+        t_off: Any = getattr(c, "terms_offered", None) or (c.get("terms_offered") if isinstance(c, dict) else None)
+        for item in t_off or []:
+            pair = _term_cohort_pair(item)
+            if pair is None:
+                continue
+            try:
+                cohorts.append(int(pair[1]))
+            except (ValueError, TypeError):
+                pass
+    return cohorts
+
+
+def _completed_id(entry: Any) -> Any:
+    """Mã môn của một phần tử trong danh sách môn đã học (str, (mã, kỳ) hoặc dict có course_id/id)."""
+    if isinstance(entry, str):
+        return entry
+    if isinstance(entry, (tuple, list)):
+        return entry[0]
+    return entry.get("course_id") or entry.get("id")
+
+
+def _int_list(values: Any) -> List[int]:
+    return [int(v) for v in values]
+
+
+def _zero_based_term(term: Any) -> int:
+    """Đổi học kỳ đánh số từ 1 sang chỉ số từ 0 (giá trị < 1 được giữ nguyên)."""
+    value = int(term)
+    return value - 1 if value >= 1 else value
 
 
 # =============================================================================
@@ -135,7 +169,8 @@ def build_index_mappings(raw_courses, semesters, groups):
 # =============================================================================
 # 2. VECTOR TẢI LƯỢNG MÔN HỌC (W)
 # =============================================================================
-def extract_course_attributes(courses_data, course_to_id):
+# noinspection PyPep8Naming
+def extract_course_attributes(courses_data: List[Any], course_to_id: Dict[str, int]):
     """
     Trích xuất vector tải lượng W in N^{N_c} (hoặc ma trận W in N^{N_c x 3}):
       - W: Vector tín chỉ tích lũy W_i
@@ -148,14 +183,15 @@ def extract_course_attributes(courses_data, course_to_id):
     W_lab = np.zeros(Nc, dtype=int)
     is_mandatory = np.zeros(Nc, dtype=int)
 
+    c: Any
     for c in courses_data:
-        cid = getattr(c, "id", None) or (c.get("course_id") or c.get("id") if isinstance(c, dict) else str(c))
+        cid: Any = getattr(c, "id", None) or (c.get("course_id") or c.get("id") if isinstance(c, dict) else str(c))
         if cid not in course_to_id:
             continue
         idx = course_to_id[cid]
 
-        credits = getattr(c, "credits", None) or (c.get("credits", 0) if isinstance(c, dict) else 0)
-        W[idx] = int(credits)
+        course_credits = getattr(c, "credits", None) or (c.get("credits", 0) if isinstance(c, dict) else 0)
+        W[idx] = int(course_credits)
 
         th = getattr(c, "theory", None) or (c.get("theory", c.get("theory_credits", 0)) if isinstance(c, dict) else 0)
         lb = getattr(c, "lab", None) or (c.get("lab", c.get("lab_credits", 0)) if isinstance(c, dict) else 0)
@@ -165,7 +201,7 @@ def extract_course_attributes(courses_data, course_to_id):
         type_code = getattr(c, "type_code", None) or (c.get("type_code", c.get("type", "")) if isinstance(c, dict) else "")
         if str(type_code).lower() in ("bb", "bắt buộc", "bat buoc", "mandatory"):
             is_mandatory[idx] = 1
-        elif hasattr(c, "group") and hasattr(c.group, "id") and "_bb" in c.group.id.lower():
+        elif "_bb" in str(getattr(getattr(c, "group", None), "id", "")).lower():
             is_mandatory[idx] = 1
         else:
             is_mandatory[idx] = 0
@@ -176,6 +212,42 @@ def extract_course_attributes(courses_data, course_to_id):
 # =============================================================================
 # 3. TOÁN TỬ KHẢ DỤNG MỞ MÔN (MA TRẬN O)
 # =============================================================================
+def _mark_open_terms(
+    row: np.ndarray,
+    terms_offered: Any,
+    allowed_terms: Any,
+    *,
+    max_cohort: int,
+    terms_per_year: int,
+    allow_fast_track: bool,
+    fallback_open_all: bool,
+) -> None:
+    """Đánh dấu các học kỳ mở môn trên một hàng của ma trận O (ghi trực tiếp vào row)."""
+    def repeat_from(first_term: int) -> None:
+        for rep in range(first_term, len(row), terms_per_year):
+            row[rep] = 1
+
+    if terms_offered:
+        for item in terms_offered:
+            pair = _term_cohort_pair(item)
+            if pair is not None:
+                term_num, c_val = pair
+                t_in_year = (int(term_num) - 1) % terms_per_year
+                if allow_fast_track:
+                    repeat_from(t_in_year)
+                else:
+                    year_idx = max(0, max_cohort - int(c_val))
+                    repeat_from(year_idx * terms_per_year + t_in_year)
+            elif isinstance(item, int):
+                repeat_from((item - 1) % terms_per_year)
+    elif allowed_terms:
+        for term_num in allowed_terms:
+            repeat_from((int(term_num) - 1) % terms_per_year)
+    elif fallback_open_all:
+        row[:] = 1
+
+
+# noinspection PyPep8Naming
 def build_availability_matrix(
     courses_or_schedule,
     course_to_id: Dict[str, int],
@@ -201,51 +273,21 @@ def build_availability_matrix(
     O = np.zeros((Nc, Ns), dtype=int)
 
     # Tìm max_cohort từ dữ liệu mở môn để xác định mốc Năm 1 (ví dụ 2026 là Năm 1)
-    cohorts_found = []
-    if courses_or_schedule:
-        for c in courses_or_schedule:
-            t_off = getattr(c, "terms_offered", None) or (c.get("terms_offered") if isinstance(c, dict) else None)
-            if t_off:
-                for item in t_off:
-                    if isinstance(item, (tuple, list)) and len(item) >= 2:
-                        try:
-                            cohorts_found.append(int(item[1]))
-                        except (ValueError, TypeError):
-                            pass
-    max_cohort = max(cohorts_found) if cohorts_found else (cohort or 2026)
+    cohorts_found = _offered_cohorts(courses_or_schedule or [])
+    max_cohort: int = max(cohorts_found) if cohorts_found else (cohort or 2026)
+
+    def mark(row: np.ndarray, terms_offered: Any, allowed_terms: Any) -> None:
+        _mark_open_terms(
+            row, terms_offered, allowed_terms,
+            max_cohort=max_cohort, terms_per_year=terms_per_year,
+            allow_fast_track=allow_fast_track, fallback_open_all=fallback_open_all,
+        )
 
     if courses_or_schedule and hasattr(courses_or_schedule[0], "id"):
         for c in courses_or_schedule:
             if c.id not in course_to_id:
                 continue
-            i = course_to_id[c.id]
-
-            terms_offered = getattr(c, "terms_offered", [])
-            allowed_terms = getattr(c, "terms", [])
-
-            if terms_offered:
-                for item in terms_offered:
-                    if isinstance(item, (tuple, list)) and len(item) >= 2:
-                        term_num, c_val = item[0], item[1]
-                        t_in_year = (int(term_num) - 1) % terms_per_year
-                        if allow_fast_track:
-                            base_term = t_in_year
-                        else:
-                            year_idx = max(0, max_cohort - int(c_val))
-                            base_term = year_idx * terms_per_year + t_in_year
-                        for rep in range(base_term, Ns, terms_per_year):
-                            O[i, rep] = 1
-                    elif isinstance(item, int):
-                        t_in_year = (int(item) - 1) % terms_per_year
-                        for rep in range(t_in_year, Ns, terms_per_year):
-                            O[i, rep] = 1
-            elif allowed_terms:
-                for term_num in allowed_terms:
-                    t_in_year = (int(term_num) - 1) % terms_per_year
-                    for rep in range(t_in_year, Ns, terms_per_year):
-                        O[i, rep] = 1
-            elif fallback_open_all:
-                O[i, :] = 1
+            mark(O[course_to_id[c.id]], getattr(c, "terms_offered", []), getattr(c, "terms", []))
 
     elif courses_or_schedule and isinstance(courses_or_schedule[0], dict):
         first = courses_or_schedule[0]
@@ -257,35 +299,10 @@ def build_availability_matrix(
                     O[c_idx, t_idx] = 1
         else:
             for c_dict in courses_or_schedule:
-                cid = c_dict.get("id") or c_dict.get("course_id")
+                cid: Any = c_dict.get("id") or c_dict.get("course_id")
                 if cid not in course_to_id:
                     continue
-                i = course_to_id[cid]
-                terms_offered = c_dict.get("terms_offered", [])
-                allowed_terms = c_dict.get("terms", [])
-                if terms_offered:
-                    for item in terms_offered:
-                        if isinstance(item, (tuple, list)) and len(item) >= 2:
-                            term_num, c_val = item[0], item[1]
-                            t_in_year = (int(term_num) - 1) % terms_per_year
-                            if allow_fast_track:
-                                base_term = t_in_year
-                            else:
-                                year_idx = max(0, max_cohort - int(c_val))
-                                base_term = year_idx * terms_per_year + t_in_year
-                            for rep in range(base_term, Ns, terms_per_year):
-                                O[i, rep] = 1
-                        elif isinstance(item, int):
-                            t_in_year = (int(item) - 1) % terms_per_year
-                            for rep in range(t_in_year, Ns, terms_per_year):
-                                O[i, rep] = 1
-                elif allowed_terms:
-                    for term_num in allowed_terms:
-                        t_in_year = (int(term_num) - 1) % terms_per_year
-                        for rep in range(t_in_year, Ns, terms_per_year):
-                            O[i, rep] = 1
-                elif fallback_open_all:
-                    O[i, :] = 1
+                mark(O[course_to_id[cid]], c_dict.get("terms_offered", []), c_dict.get("terms", []))
     else:
         O[:, :] = 1
 
@@ -300,11 +317,26 @@ def build_availability_matrix(
 # =============================================================================
 # 4. CẤU TRÚC KHUNG CTĐT (TENSOR K = <M_must, E_opt, REQ>)
 # =============================================================================
+def _listed_course_ids(g_item: Any) -> List[Any]:
+    """Mã các môn được liệt kê trực tiếp trong một nhóm CTĐT."""
+    raw: Any = getattr(g_item, "courses", None) or (
+        g_item.get("courses", g_item.get("danh_sach_hoc_phan", [])) if isinstance(g_item, dict) else []
+    )
+    ids: List[Any] = []
+    for item in raw:
+        if isinstance(item, str):
+            ids.append(item)
+        elif isinstance(item, dict):
+            ids.append(item.get("ma_hoc_phan", item.get("course_id", item.get("id", ""))))
+    return ids
+
+
+# noinspection PyPep8Naming
 def build_curriculum_matrices(
-    groups_data,
-    courses_data,
-    course_to_id,
-    group_to_id,
+    groups_data: List[Any],
+    courses_data: List[Any],
+    course_to_id: Dict[str, int],
+    group_to_id: Dict[str, int],
     dropped_due_to_no_offering: Optional[Dict[str, List[str]]] = None,
     warnings: Optional[List[str]] = None,
 ):
@@ -328,7 +360,7 @@ def build_curriculum_matrices(
         c_credits[cid] = int(cr)
 
     for g_item in groups_data:
-        gid = getattr(g_item, "id", None) or (g_item.get("id") or g_item.get("ma_nhom") or g_item.get("group_id") if isinstance(g_item, dict) else str(g_item))
+        gid: Any = getattr(g_item, "id", None) or (g_item.get("id") or g_item.get("ma_nhom") or g_item.get("group_id") if isinstance(g_item, dict) else str(g_item))
         if gid not in group_to_id:
             continue
         g = group_to_id[gid]
@@ -341,13 +373,7 @@ def build_curriculum_matrices(
         # Lọc danh sách môn thuộc nhóm g
         # Nhóm tự do (CN_TD) lấy trực tiếp toàn bộ danh mục môn quy định trong CTĐT của nhóm
         if gid == "CN_TD" or "_td" in gid.lower():
-            raw_cids = getattr(g_item, "courses", None) or (g_item.get("courses", g_item.get("danh_sach_hoc_phan", [])) if isinstance(g_item, dict) else [])
-            g_cids = []
-            for item in raw_cids:
-                if isinstance(item, str):
-                    g_cids.append(item)
-                elif isinstance(item, dict):
-                    g_cids.append(item.get("ma_hoc_phan", item.get("course_id", item.get("id", ""))))
+            g_cids = _listed_course_ids(g_item)
         else:
             g_cids = [
                 getattr(c, "id", None) or c.get("id")
@@ -355,12 +381,7 @@ def build_curriculum_matrices(
                 if (hasattr(c, "group") and hasattr(c.group, "id") and c.group.id == gid)
             ]
             if not g_cids:
-                raw_cids = getattr(g_item, "courses", None) or (g_item.get("courses", g_item.get("danh_sach_hoc_phan", [])) if isinstance(g_item, dict) else [])
-                for item in raw_cids:
-                    if isinstance(item, str):
-                        g_cids.append(item)
-                    elif isinstance(item, dict):
-                        g_cids.append(item.get("ma_hoc_phan", item.get("course_id", item.get("id", ""))))
+                g_cids = _listed_course_ids(g_item)
 
         total_group_credits = sum(c_credits.get(cid, 0) for cid in g_cids)
         is_strict_mandatory = (total_group_credits <= REQ[g]) or ("_bb" in gid.lower() and total_group_credits == REQ[g])
@@ -385,6 +406,7 @@ def build_curriculum_matrices(
 # =============================================================================
 # 5. TRẠNG THÁI SINH VIÊN (P) & TÍN CHỈ CÒN THIẾU (DELTA REQ)
 # =============================================================================
+# noinspection PyPep8Naming
 def parse_completed_courses(
     completed_input: Any,
     course_to_id: Dict[str, int],
@@ -403,7 +425,9 @@ def parse_completed_courses(
     """
     Nc = len(course_to_id)
     P = np.zeros(Nc, dtype=int)
-    completed_term_map = {}
+    completed_term_map: Dict[int, int] = {}
+    cid: Any
+    t_val: Any
 
     # Xây dựng bảng tra cứu course_obj
     course_obj_map = {}
@@ -430,8 +454,7 @@ def parse_completed_courses(
             if cid in course_to_id:
                 idx = course_to_id[cid]
                 P[idx] = 1
-                t_idx = (int(t_val) - 1) if int(t_val) >= 1 else int(t_val)
-                completed_term_map[idx] = t_idx
+                completed_term_map[idx] = _zero_based_term(t_val)
 
     elif isinstance(completed_input, list):
         for item in completed_input:
@@ -443,7 +466,7 @@ def parse_completed_courses(
                     t_idx = rec_term_map.get(cid, 0)
                     if cohort_offset > 0:
                         c_obj = course_obj_map.get(cid)
-                        open_terms = [min(p[0], p[1]) for p in getattr(c_obj, "terms_offered", [])] if c_obj else [1]
+                        open_terms: List[Any] = [min(p[0], p[1]) for p in getattr(c_obj, "terms_offered", [])] if c_obj else [1]
                         target_mod = ((open_terms[0] if open_terms else 1) - 1) % terms_per_year
                         candidates = [t for t in range(cohort_offset) if (t % terms_per_year) == target_mod]
                         t_idx = candidates[0] if candidates else (cohort_offset - 1)
@@ -453,16 +476,14 @@ def parse_completed_courses(
                 if cid in course_to_id:
                     idx = course_to_id[cid]
                     P[idx] = 1
-                    t_idx = (int(t_val) - 1) if int(t_val) >= 1 else int(t_val)
-                    completed_term_map[idx] = t_idx
+                    completed_term_map[idx] = _zero_based_term(t_val)
             elif isinstance(item, dict):
                 cid = item.get("course_id") or item.get("id")
                 t_val = item.get("term", 1)
                 if cid and cid in course_to_id:
                     idx = course_to_id[cid]
                     P[idx] = 1
-                    t_idx = (int(t_val) - 1) if int(t_val) >= 1 else int(t_val)
-                    completed_term_map[idx] = t_idx
+                    completed_term_map[idx] = _zero_based_term(t_val)
 
     if completed_term_map:
         current_term = max(cohort_offset, max(completed_term_map.values()) + 1)
@@ -472,6 +493,7 @@ def parse_completed_courses(
     return P, completed_term_map, current_term
 
 
+# noinspection PyPep8Naming,PyUnusedParameter
 def build_student_status_and_delta(
     completed_courses: Any,
     course_to_id: Dict[str, int],
@@ -488,12 +510,11 @@ def build_student_status_and_delta(
     Ng = len(REQ)
     P = np.zeros(Nc, dtype=int)
 
+    keys: List[Any] = []
     if isinstance(completed_courses, dict):
-        keys = completed_courses.keys()
+        keys = list(completed_courses.keys())
     elif isinstance(completed_courses, list):
-        keys = [x if isinstance(x, str) else (x[0] if isinstance(x, (tuple, list)) else x.get("course_id")) for x in completed_courses]
-    else:
-        keys = []
+        keys = [_completed_id(x) for x in completed_courses]
 
     for cid in keys:
         if cid and cid in course_to_id:
@@ -510,6 +531,7 @@ def build_student_status_and_delta(
 # =============================================================================
 # 5.B. PHÁT HIỆN MÔN NỢ TỪ CÁC KỲ QUÁ KHỨ & LỊCH HỌC LẠI VỚI KHÓA ĐÀN EM
 # =============================================================================
+# noinspection PyUnusedParameter
 def detect_past_debt_courses(
     courses: List[Any],
     completed_courses: Any,
@@ -534,24 +556,15 @@ def detect_past_debt_courses(
     if isinstance(completed_courses, dict):
         completed_cids = set(completed_courses.keys())
     elif isinstance(completed_courses, list):
-        completed_cids = {x if isinstance(x, str) else (x[0] if isinstance(x, (tuple, list)) else x.get("course_id")) for x in completed_courses}
+        completed_cids = {_completed_id(x) for x in completed_courses}
     else:
         completed_cids = set()
 
-    cohorts_found = []
-    for c in courses:
-        t_off = getattr(c, "terms_offered", None) or (c.get("terms_offered") if isinstance(c, dict) else None)
-        if t_off:
-            for item in t_off:
-                if isinstance(item, (tuple, list)) and len(item) >= 2:
-                    try:
-                        cohorts_found.append(int(item[1]))
-                    except (ValueError, TypeError):
-                        pass
+    cohorts_found = _offered_cohorts(courses)
     max_cohort = max(cohorts_found) if cohorts_found else 2026
 
     for c in courses:
-        cid = getattr(c, "id", None) or (c.get("course_id") or c.get("id") if isinstance(c, dict) else str(c))
+        cid: Any = getattr(c, "id", None) or (c.get("course_id") or c.get("id") if isinstance(c, dict) else str(c))
         if cid in completed_cids or cid not in course_to_id:
             continue
         c_idx = course_to_id[cid]
@@ -563,8 +576,9 @@ def detect_past_debt_courses(
         earliest_base_term = None
         earliest_term_in_year = None
         for item in terms_offered:
-            if isinstance(item, (tuple, list)) and len(item) >= 2:
-                term_num, c_val = item[0], item[1]
+            pair = _term_cohort_pair(item)
+            if pair is not None:
+                term_num, c_val = pair
                 year_idx = max(0, max_cohort - int(c_val))
                 t_in_year = (int(term_num) - 1) % terms_per_year
                 base_term = year_idx * terms_per_year + t_in_year
@@ -572,7 +586,7 @@ def detect_past_debt_courses(
                     earliest_base_term = base_term
                     earliest_term_in_year = t_in_year
 
-        if earliest_base_term is not None and earliest_base_term < current_term:
+        if earliest_base_term is not None and earliest_term_in_year is not None and earliest_base_term < current_term:
             offset = (earliest_term_in_year - (current_term % terms_per_year)) % terms_per_year
             target_term = current_term + offset
             debt_schedule[c_idx] = target_term
@@ -593,6 +607,7 @@ def detect_past_debt_courses(
 # =============================================================================
 # 6. ĐỒ THỊ TIÊN QUYẾT DAG (E_{prereq}) & VECTOR ĐỘ SÂU PHỤ THUỘC (d)
 # =============================================================================
+# noinspection PyPep8Naming
 def parse_prerequisites_dag(courses_or_deps, course_to_id):
     """
     Trích xuất E_{prereq} và tính vector độ sâu phụ thuộc d_i = |Descendants(i)| + 1
@@ -663,11 +678,11 @@ def build_graduation_milestones(groups_data, course_to_id: Dict[str, int], min_c
         gid = getattr(g, "id", None) or (g.get("id") or g.get("ma_nhom", "") if isinstance(g, dict) else str(g))
         if gid != GRADUATION_GROUP_ID:
             continue
-        raw = getattr(g, "courses", None) or (g.get("courses", g.get("danh_sach_hoc_phan", [])) if isinstance(g, dict) else [])
+        raw: Any = getattr(g, "courses", None) or (g.get("courses", g.get("danh_sach_hoc_phan", [])) if isinstance(g, dict) else [])
         for item in raw:
             cid = item if isinstance(item, str) else item.get("ma_hoc_phan", item.get("course_id", item.get("id", "")))
             if cid in course_to_id:
-                milestones.append((course_to_id[cid], int(min_credits)))
+                milestones.append((course_to_id[cid], min_credits))
     return milestones
 
 
@@ -705,7 +720,7 @@ def extract_mutually_exclusive_groups(
 # =============================================================================
 def load_equivalent_courses(json_path: Optional[Union[str, Path]] = None) -> List[Any]:
     """
-    Nạp danh sách nhóm học phần tương đương từ file JSON (mặc định: mvp/equivalent_courses.json).
+    Nạp danh sách nhóm học phần tương đương từ file JSON (mặc định: Data/curriculum/equivalent_courses.json).
 
     Mỗi phần tử JSON có dạng:
       {"equivalent_id", "name", "target_group", "credits", "courses": [...], "description"}
@@ -713,7 +728,7 @@ def load_equivalent_courses(json_path: Optional[Union[str, Path]] = None) -> Lis
     Returns:
         List[EquivalentGroup] theo đúng thứ tự trong file.
     """
-    path = Path(json_path) if json_path else (_mvp_dir / "equivalent_courses.json")
+    path = Path(json_path) if json_path else (_data_dir / "equivalent_courses.json")
     if not path.exists():
         raise FileNotFoundError(f"Không tìm thấy file học phần tương đương: {path}")
 
@@ -733,6 +748,7 @@ def load_equivalent_courses(json_path: Optional[Union[str, Path]] = None) -> Lis
     return groups
 
 
+# noinspection PyPep8Naming
 def apply_equivalent_credit_transfer(
     equivalent_groups: List[Any],
     completed_courses: List[str],
@@ -774,6 +790,7 @@ def apply_equivalent_credit_transfer(
     return extra, notes
 
 
+# noinspection PyPep8Naming
 def build_equivalent_index_groups(
     equivalent_groups: List[Any],
     course_to_id: Dict[str, int],
@@ -814,7 +831,7 @@ def build_equivalent_index_groups(
         if eg.target_group is None:
             target_g = next(
                 (
-                    int(g)
+                    g
                     for i in members
                     for g in range(M_must.shape[0])
                     if M_must[g, i] == 1 or (E_opt is not None and E_opt[g, i] == 1)
@@ -859,6 +876,7 @@ def build_equivalent_index_groups(
 # =============================================================================
 # 8. PIPELINE HỢP NHẤT TOÀN DIỆN (UNIFIED HYPERGRAPH PIPELINE)
 # =============================================================================
+# noinspection PyPep8Naming
 def prepare_academic_data(
     groups: Optional[List[Any]] = None,
     courses: Optional[List[Any]] = None,
@@ -878,25 +896,24 @@ def prepare_academic_data(
         rỗng = không áp dụng quy đổi). Bundle bổ sung "equivalent_groups",
         "equivalent_index_groups", "equivalent_notes".
       - pinned_courses: lấy từ config.pinned_courses -> bundle["pinned_courses"].
+
+    completed_courses nhận {mã: kỳ}, hoặc danh sách gồm mã, (mã, kỳ), {"course_id" | "id": mã, "term": kỳ}.
+    Kỳ đánh số từ 1.
     """
     if groups is None or courses is None:
         groups, courses = load_raw_mvp_data()
 
     if config is None:
-        if SolverConfig is not None:
-            config = SolverConfig()
-        else:
-            config = type("Config", (), {"completed_courses": [], "min_credits_per_term": 14, "max_credits_per_term": 20, "max_terms": 21})()
+        config = SolverConfig()
 
     cohort = extra_data.get("cohort", getattr(config, "cohort", 2025))
     completed = extra_data.get("completed_courses") or getattr(config, "completed_courses", [])
 
     # Tự động nạp các môn đã học nếu môn đó nằm trong ke_hoach_mo_hp nhưng chưa có trong CTĐT
     known_cids = {getattr(c, "id", None) or (c.get("id") if isinstance(c, dict) else None) for c in courses}
-    completed_keys = list(completed.keys()) if isinstance(completed, dict) else [
-        x if isinstance(x, str) else (x[0] if isinstance(x, (tuple, list)) else x.get("course_id"))
-        for x in (completed or [])
-    ]
+    completed_keys: List[Any] = (
+        list(completed.keys()) if isinstance(completed, dict) else [_completed_id(x) for x in (completed or [])]
+    )
     missing_cids = [cid for cid in completed_keys if cid and cid not in known_cids]
 
     # Học phần tương đương: môn đã đỗ NGOÀI danh mục nhưng có môn tương đương TRONG danh mục
@@ -914,22 +931,21 @@ def prepare_academic_data(
     missing_cids = [cid for cid in missing_cids if cid not in transferable]
     if missing_cids:
         for mcid in missing_cids:
-            dummy_group = Group(id="NGOAI_CTDT", description="Môn ngoài CTĐT", credits_target=0, courses=[mcid]) if Group is not None else type("G", (), {"id": "NGOAI_CTDT"})()
+            dummy_group = Group(id="NGOAI_CTDT", description="Môn ngoài CTĐT", credits_target=0, courses=[mcid])
             # Môn ngoài CTĐT đã hoàn thành: nạp trực tiếp thành Course object động từ danh mục mở môn (hoàn toàn không hardcode)
             c_name = f"Học phần {mcid}"
             c_credits = 3
             try:
-                mo_hp_file = _mvp_dir / "ke_hoach_mo_hp.json"
+                mo_hp_file = _data_dir / "ke_hoach_mo_hp.json"
                 if mo_hp_file.exists():
-                    import json as _json
                     with open(mo_hp_file, "r", encoding="utf-8") as _f:
-                        for _row in _json.load(_f):
+                        for _row in json.load(_f):
                             if _row.get("course_id") == mcid:
                                 c_name = _row.get("course_name", c_name)
                                 c_credits = int(_row.get("credits", c_credits))
                                 break
-            except Exception:
-                pass
+            except (OSError, ValueError, TypeError, AttributeError, OverflowError):
+                pass  # File thiếu/hỏng: giữ tên và tín chỉ mặc định
             extra_c = Course(
                 id=mcid,
                 name=c_name,
@@ -938,7 +954,7 @@ def prepare_academic_data(
                 terms_offered=[(1, cohort)],
                 type_code="Tự chọn",
                 group=dummy_group
-            ) if Course is not None else {"id": mcid, "name": c_name, "credits": c_credits}
+            )
             courses.append(extra_c)
 
     Ns = min(num_terms, getattr(config, "max_terms", num_terms))
@@ -996,7 +1012,7 @@ def prepare_academic_data(
     if isinstance(raw_completed, dict):
         completed_list = list(raw_completed.keys())
     else:
-        completed_list = list(raw_completed or [])
+        completed_list = [_completed_id(x) for x in (raw_completed or [])]
 
     # Học phần tương đương: quy đổi môn đã đỗ ngoài danh mục -> môn tương đương trong danh mục
     transferred, transfer_notes = apply_equivalent_credit_transfer(
@@ -1009,7 +1025,8 @@ def prepare_academic_data(
         for t_cid in transferred:
             full_completed_input[t_cid] = raw_completed.get(t_cid, 1)
     else:
-        full_completed_input = full_completed_list
+        # Giữ nguyên phần tử gốc để không mất kỳ đã học của (mã, kỳ) và dict
+        full_completed_input = list(raw_completed or []) + transferred
 
     P, completed_term_map, current_term = parse_completed_courses(
         completed_input=full_completed_input,
@@ -1050,19 +1067,20 @@ def prepare_academic_data(
     # Môn sinh viên tự ghim: {mã_môn: kỳ (từ 1)}
     pinned_courses = dict(getattr(config, "pinned_courses", {}) or {})
     excluded_courses = list(getattr(config, "excluded_courses", []) or [])
-    raw_term_excluded = extra_data.get("term_excluded_courses") or getattr(config, "term_excluded_courses", {}) or {}
+    raw_term_excluded: Any = extra_data.get("term_excluded_courses") or getattr(config, "term_excluded_courses", {}) or {}
     term_excluded_courses: Dict[str, List[int]] = {}
     if isinstance(raw_term_excluded, dict):
         for cid, terms in raw_term_excluded.items():
             if isinstance(terms, (list, tuple, set)):
-                term_excluded_courses[cid] = [int(t) for t in terms]
+                term_excluded_courses[cid] = _int_list(terms)
             elif isinstance(terms, (int, str)):
                 term_excluded_courses[cid] = [int(terms)]
     elif isinstance(raw_term_excluded, (list, tuple)):
+        item: Any
         for item in raw_term_excluded:
             if isinstance(item, (list, tuple)) and len(item) >= 2:
                 cid, t_val = item[0], item[1]
-                term_excluded_courses.setdefault(str(cid), []).append(int(t_val))
+                term_excluded_courses.setdefault(str(cid), []).extend(_int_list([t_val]))
 
     included_courses = list(getattr(config, "included_courses", []) or [])
 

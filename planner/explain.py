@@ -34,17 +34,12 @@ def explain_course(course, ctx: ExplainContext) -> list[Reason]:
         return [{"code": "already_passed", "term": ctx.completed[cid]}]
 
     prereqs = ctx.graph.prerequisites.get(cid, ())
+    retake: list[Reason] = [{"code": "retake_failed", "term": ctx.failed[cid]}] if cid in ctx.failed else []
     term = ctx.placed_term.get(cid)
     if term is None:
-        reasons = _explain_unscheduled(cid, prereqs, ctx)
-        if cid in ctx.failed:
-            reasons.insert(0, {"code": "retake_failed", "term": ctx.failed[cid]})
-        return reasons
+        return retake + _explain_unscheduled(cid, prereqs, ctx)
 
-    reasons = []
-    if cid in ctx.failed:
-        reasons.append({"code": "retake_failed", "term": ctx.failed[cid]})
-    reasons.append(_prerequisite_reason(prereqs, ctx))
+    reasons = retake + [_prerequisite_reason(prereqs, ctx)]
 
     floor = ctx.graph.earliest(cid)
     if term <= floor:

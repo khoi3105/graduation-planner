@@ -5,7 +5,7 @@ import pytest
 
 from planner.explain import ExplainContext, explain_course
 from planner.graph import CourseGraph
-from planner.request import BadRequest, PlanRequest, parse_pins, resolve_horizon
+from planner.request import BadRequest, PlanRequest, resolve_horizon
 from planner.sources import cohort_year, expand_offered_terms
 
 
@@ -122,6 +122,7 @@ SAMPLE_REPORT = (
 def test_summarize_engine_report():
     from planner.diagnostics import summarize_error
     d = summarize_error(SAMPLE_REPORT)
+    assert d is not None
     assert d["headline"] == "MÔN SINH VIÊN GHIM KHÔNG HỢP LỆ"
     assert len(d["items"]) == 2 and d["items"][0].startswith("Môn [CSC11117]")
     assert d["suggestions"] == ["Sửa hoặc bỏ các môn ghim nêu trên"]
@@ -132,6 +133,7 @@ def test_summarize_unknown_format_and_empty():
     from planner.diagnostics import summarize_error
     assert summarize_error(None) is None and summarize_error("") is None
     d = summarize_error("something went wrong " * 40)
+    assert d is not None
     assert d["items"] == [] and d["headline"].endswith("…")
 
 

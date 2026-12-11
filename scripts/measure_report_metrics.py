@@ -2,7 +2,7 @@
 """Automated measurement script for all Group-1 report metrics.
 
 Measures on the local machine without modifying logs/param_timing*:
-  1. P95 / P99 cold latency (computed from existing logs/param_timing.jsonl)
+  1. P95 / P99 cold latency (computed from the newest timestamped timing log)
   2. Warm-cache HTTP latency (cache_hit=True on /api/run)
   3. Process peak RSS & per-solve peak RSS delta (via psutil polling + subprocess isolation)
   4. Concurrency queueing / saturation & observed timeout rate under load
@@ -16,10 +16,8 @@ Outputs (overwritten on each run for a clean, consistent snapshot):
 from __future__ import annotations
 
 import concurrent.futures
-import dis
 import json
 import math
-import os
 import platform
 import shutil
 import statistics
@@ -27,9 +25,10 @@ import subprocess
 import sys
 import threading
 import time
-import types
+import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Sequence
 from datetime import datetime
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -47,7 +46,7 @@ OUT_JSON = LOGS_DIR / "report_metrics.json"
 OUT_SUMMARY = LOGS_DIR / "report_metrics_summary.log"
 
 
-def percentile_linear(values: list[float], p: float) -> float | None:
+def percentile_linear(values: Sequence[float | int], p: float) -> float | None:
     """Linear-interpolation percentile (R-7 / NumPy default), p in [0, 100]."""
     if not values:
         return None
@@ -55,13 +54,13 @@ def percentile_linear(values: list[float], p: float) -> float | None:
     if len(xs) == 1:
         return round(xs[0], 2)
     rank = (p / 100.0) * (len(xs) - 1)
-    lo = int(math.floor(rank))
-    hi = int(math.ceil(rank))
+    lo = math.floor(rank)
+    hi = math.ceil(rank)
     frac = rank - lo
     return round(xs[lo] + frac * (xs[hi] - xs[lo]), 2)
 
 
-def percentile_nearest_rank(values: list[float], p: float) -> float | None:
+def percentile_nearest_rank(values: Sequence[float | int], p: float) -> float | None:
     """Nearest-rank percentile, p in (0, 100]."""
     if not values:
         return None
@@ -70,7 +69,7 @@ def percentile_nearest_rank(values: list[float], p: float) -> float | None:
     return round(xs[idx], 2)
 
 
-def summarize_ms(values: list[float]) -> dict[str, Any]:
+def summarize_ms(values: Sequence[float | int]) -> dict[str, Any]:
     if not values:
         return {"count": 0}
     xs = [float(v) for v in values]
@@ -99,7 +98,7 @@ def collect_machine_info() -> dict[str, Any]:
             )
             if proc.returncode == 0 and proc.stdout.strip():
                 cpu_name = proc.stdout.strip().splitlines()[0].strip()
-        except Exception:
+        except (OSError, subprocess.SubprocessError):
             pass
     mem = psutil.virtual_memory()
     return {
@@ -114,14 +113,22 @@ def collect_machine_info() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# 1. P95 / P99 cold latency from existing logs/param_timing.jsonl
+# 1. P95 / P99 cold latency from the newest available timing log
 # ---------------------------------------------------------------------------
+def latest_timing_log() -> Path | None:
+    timestamped = sorted(LOGS_DIR.glob("param_timing_*.jsonl"))
+    if timestamped:
+        return timestamped[-1]
+    return PARAM_TIMING_RAW if PARAM_TIMING_RAW.exists() else None
+
+
 def measure_cold_percentiles() -> dict[str, Any]:
-    if not PARAM_TIMING_RAW.exists():
-        return {"error": f"Missing {PARAM_TIMING_RAW}"}
+    source_file = latest_timing_log()
+    if source_file is None:
+        return {"error": f"Missing timing logs in {LOGS_DIR}"}
     client_vals: list[float] = []
     solver_vals: list[float] = []
-    for line in PARAM_TIMING_RAW.read_text(encoding="utf-8").splitlines():
+    for line in source_file.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line:
             continue
@@ -133,7 +140,7 @@ def measure_cold_percentiles() -> dict[str, Any]:
         if isinstance(rec.get("solver_elapsed_ms"), (int, float)):
             solver_vals.append(float(rec["solver_elapsed_ms"]))
     return {
-        "source_file": str(PARAM_TIMING_RAW),
+        "source_file": str(source_file),
         "client": summarize_ms(client_vals),
         "solver": summarize_ms(solver_vals),
     }
@@ -152,7 +159,7 @@ def _get_json(url: str, timeout: float = 60.0) -> tuple[int, dict[str, Any], flo
         status = err.code
         try:
             body = json.loads(err.read().decode("utf-8"))
-        except Exception:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
             body = {"status": "HTTP_ERROR"}
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     return status, body, elapsed_ms
@@ -326,8 +333,7 @@ def measure_concurrency_and_timeouts(base_url: str, service_mod: Any) -> dict[st
 
     # Distinct weight tweaks ensure every concurrent request is a true cold solve (no coalescing/cache hit)
     for conc in levels:
-        with service_mod._results._lock:
-            service_mod._results._items.clear()
+        service_mod.clear_result_cache()
 
         urls = []
         for i in range(conc):
@@ -410,7 +416,7 @@ sys.path.insert(0, str(ROOT))
 TARGET_DIRS = [
     ROOT / "constraints_engine",
     ROOT / "planner",
-    ROOT / "mvp",
+    ROOT / "curriculum",
 ]
 TARGET_FILES = [
     ROOT / "web_app.py",
@@ -554,6 +560,7 @@ def format_summary(report: dict[str, Any]) -> str:
     pyr = report["pyrefly"]
 
     cold_n = cold.get("client", {}).get("count", 0)
+    cold_source = Path(cold["source_file"]).name if "source_file" in cold else "timing logs"
     lines = [
         "=" * 108,
         "  BÁO CÁO ĐO ĐẠC TỰ ĐỘNG CÁC CHỈ SỐ HIỆU NĂNG & KIỂM THỬ CHO REPORT.tex (NHÓM 1)",
@@ -564,7 +571,7 @@ def format_summary(report: dict[str, Any]) -> str:
         f"  RAM               : {m['total_ram_gb']} GB",
         f"  File JSON chi tiết: {OUT_JSON}",
         "",
-        f"1. P95 / P99 COLD LATENCY (từ logs/param_timing.jsonl, n={cold_n} cold solves)",
+        f"1. P95 / P99 COLD LATENCY (từ {cold_source}, n={cold_n} cold solves)",
         "-" * 108,
     ]
     if "client" in cold:
@@ -637,7 +644,7 @@ def format_summary(report: dict[str, Any]) -> str:
             f"  Overall ({cov['method']}): {cov['overall_pct']}% "
             f"({cov['total_covered_lines']}/{cov['total_executable_lines']} executable lines)"
         )
-        for pkg, b in sorted(cov["by_package"].items()):
+        for pkg, b in sorted(cov["by_package"].items(), key=lambda item: str(item[0])):
             lines.append(
                 f"    - {pkg:<22}: {b['pct']:>6.2f}% ({b['covered']}/{b['executable']} lines, {b['files']} files)"
             )
@@ -656,10 +663,12 @@ def format_summary(report: dict[str, Any]) -> str:
 
 def main() -> int:
     if sys.platform == "win32":
-        try:
-            sys.stdout.reconfigure(encoding="utf-8")
-        except Exception:
-            pass
+        reconfigure = getattr(sys.stdout, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8")
+            except (OSError, ValueError):
+                pass
 
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
     import web_app
@@ -670,8 +679,7 @@ def main() -> int:
     cold_pct = measure_cold_percentiles()
 
     # Spin up isolated local HTTP server for warm-cache + concurrency measurements
-    with service._results._lock:
-        service._results._items.clear()
+    service.clear_result_cache()
     server = ThreadingHTTPServer(("127.0.0.1", 0), web_app.Handler)
     port = server.server_port
     thread = threading.Thread(target=server.serve_forever, daemon=True)

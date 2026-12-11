@@ -1,6 +1,7 @@
 """MTD-07: oracle vét cạn độc lập (không dùng solver/validator) so với preview CP-SAT. Dữ liệu GIẢ LẬP."""
 import itertools
 import random
+from typing import Any
 
 import pytest
 
@@ -13,7 +14,17 @@ from tests.constraint_engine.test_replacement_contract import make_snapshot, met
 CAP = 6
 
 
-def oracle_feasible(courses, groups, horizon, cap, t_base, c_base, required, excluded, cur=0):
+def oracle_feasible(
+    courses: dict[str, dict[str, Any]],
+    groups: list[dict[str, Any]],
+    horizon: int,
+    cap: int,
+    t_base: int,
+    c_base: int,
+    required: list[str],
+    excluded: list[str],
+    cur: int = 0,
+) -> list[dict[str, int]]:
     """Tập mọi gán (dict course->term) thỏa luật; viết lại độc lập từ đặc tả."""
     ids = sorted(courses)
     out = []
@@ -44,7 +55,10 @@ def build(seed):
     rnd = random.Random(seed)
     horizon = 3
     names = ["A", "B", "C", "M"]
-    spec = {n: dict(cr=3, open=set(rnd.sample(range(horizon), rnd.randint(1, 3))), pre=[]) for n in names}
+    spec: dict[str, dict[str, Any]] = {
+        n: dict(cr=3, open=set(rnd.sample(range(horizon), rnd.randint(1, 3))), pre=[])
+        for n in names
+    }
     if rnd.random() < 0.5:
         spec["C"]["pre"] = ["M"]
     spec["M"]["open"] = {0, 1, 2}
@@ -70,6 +84,7 @@ def test_preview_matches_exhaustive_oracle(seed):
         assert pv.status is PlanStatus.INFEASIBLE_UNDER_POLICY, (pv.status, pv.reason_codes)
         return
     assert pv.status is PlanStatus.VERIFIED_NO_DELAY, (pv.status, pv.reason_codes)
+    assert pv.schedule is not None
     got = dict(pv.schedule)
     assert got in feas  # witness thuộc tập khả thi của oracle
     best_pref = max(4 * ("C" in f) for f in feas)

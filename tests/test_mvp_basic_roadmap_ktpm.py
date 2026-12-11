@@ -9,8 +9,8 @@ Chạy:
   python -m pytest -s tests/test_mvp_basic_roadmap_ktpm.py
 """
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -18,14 +18,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from constraints_engine.preprocessor import load_raw_mvp_data
 from constraints_engine.solver import solve_academic_plan
-from mvp.schema import SolverConfig
+from curriculum.schema import SolverConfig
 
 
 # =============================================================================
 # Cấu hình: chuyên ngành
 # =============================================================================
 MAJOR = "Kỹ thuật phần mềm (KTPM)"
-CTDT_PATH = Path(__file__).resolve().parents[1] / "mvp" / "cn" / "ctdt_cn_ktpm.json"
+CTDT_PATH = Path(__file__).resolve().parents[1] / "Data" / "curriculum" / "cn" / "ctdt_cn_ktpm.json"
 
 
 # =============================================================================
@@ -126,7 +126,7 @@ def print_bitmask():
         print(f"   bit {bit} = {'1' if on else '0'}  {'BẬT' if on else 'TẮT'}  {BIT_NAMES[bit]}")
 
 
-def print_roadmap(courses, output):
+def print_roadmap(output):
     """In lộ trình từng kỳ kèm tín chỉ tích lũy."""
     passed = sum(t.total_credits for t in output.schedule if t.term <= LAST_PASSED_TERM)
     planned = sum(t.total_credits for t in planned_terms(output))
@@ -157,7 +157,7 @@ def print_roadmap(courses, output):
 @pytest.fixture(scope="module")
 def roadmap():
     groups, courses, output = solve_basic_roadmap()
-    print_roadmap(courses, output)
+    print_roadmap(output)
     return groups, courses, output
 
 
@@ -222,10 +222,10 @@ def test_roadmap_has_one_graduation_option_after_110_credits(roadmap):
     assert len(picked) == 1
 
     earned = sum(by_id[cid].credits for cid in COMPLETED if cid in by_id)
-    for t in sorted(planned_terms(output), key=lambda t: t.term):
-        if {c.course_id for c in t.courses} & GRADUATION_OPTIONS:
+    for term in sorted(planned_terms(output), key=lambda scheduled_term: scheduled_term.term):
+        if {c.course_id for c in term.courses} & GRADUATION_OPTIONS:
             assert earned >= GRADUATION_MIN_CREDITS
-        earned += t.total_credits
+        earned += term.total_credits
 
 
 # =============================================================================
@@ -233,4 +233,4 @@ def test_roadmap_has_one_graduation_option_after_110_credits(roadmap):
 # =============================================================================
 if __name__ == "__main__":
     _, _courses, _output = solve_basic_roadmap()
-    print_roadmap(_courses, _output)
+    print_roadmap(_output)

@@ -1,51 +1,33 @@
 """Locating and preparing the input data files (curricula and the course-offering plan)."""
 from __future__ import annotations
 
-import atexit
-import hashlib
 import json
-import os
 import re
-import shutil
-import tempfile
 import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MVP_DIR = ROOT / "mvp"
-OFFERINGS_FILE = MVP_DIR / "ke_hoach_mo_hp.json"
-DEPENDENCIES_FILE = MVP_DIR / "dependencies.json"
-DEFAULT_CURRICULUM = MVP_DIR / "ctdt_test_cn_cntt.json"
-
-MAJOR_MAP = {
-    "cntt": "ctdt_test_cn_cntt.json",
-    "ktpm": "cn/ctdt_cn_ktpm.json",
-    "khmt": "cn/ctdt_cn_khmt.json",
-    "attt": "cn/ctdt_cn_attt.json",
-    "httt": "cn/ctdt_cn_httt.json",
-    "khdl": "cn/ctdt_cn_khdl.json",
-    "cngt": "cn/ctdt_cn_cngt.json",
-    "mmt": "cn/ctdt_cn_mmt_vt.json",
-    "mmt_vt": "cn/ctdt_cn_mmt_vt.json",
-    "tgmt": "cn/ctdt_cn_tgmt.json",
-}
+CURRICULUM_DIR = ROOT / "Data" / "curriculum"
+OFFERINGS_FILE = CURRICULUM_DIR / "ke_hoach_mo_hp.json"
+DEPENDENCIES_FILE = CURRICULUM_DIR / "dependencies.json"
+DEFAULT_CURRICULUM = CURRICULUM_DIR / "ctdt_test_cn_cntt.json"
+DEFAULT_MAJOR = "cntt"  # its curriculum is DEFAULT_CURRICULUM; every other major is Data/curriculum/cn/ctdt_cn_<major>.json
+_MAJOR_FILE_ALIASES = {"mmt": "mmt_vt"}
 
 
 def resolve_curriculum_path(major: str | None = None, ctdt: str | None = None) -> tuple[Path, str]:
     """Resolve the curriculum JSON from an explicit path/name or a major alias."""
     if ctdt:
-        for candidate in (Path(ctdt), MVP_DIR / ctdt, MVP_DIR / "cn" / ctdt):
+        for candidate in (Path(ctdt), CURRICULUM_DIR / ctdt, CURRICULUM_DIR / "cn" / ctdt):
             if candidate.is_file():
                 return candidate, candidate.stem
     if major:
-        key = str(major).lower().strip()
-        for candidate in (
-            MVP_DIR / MAJOR_MAP[key] if key in MAJOR_MAP else None,
-            MVP_DIR / "cn" / f"ctdt_cn_{key}.json",
-        ):
-            if candidate is not None and candidate.is_file():
-                return candidate, key
-    return DEFAULT_CURRICULUM, "cntt"
+        key = major.lower().strip()
+        file_key = _MAJOR_FILE_ALIASES.get(key, key)
+        candidate = DEFAULT_CURRICULUM if key == DEFAULT_MAJOR else CURRICULUM_DIR / "cn" / f"ctdt_cn_{file_key}.json"
+        if candidate.is_file():
+            return candidate, key
+    return DEFAULT_CURRICULUM, DEFAULT_MAJOR
 
 
 def file_stamp(*paths: Path) -> tuple:
@@ -75,21 +57,12 @@ def cohort_year(cohort) -> int | None:
 # --- per-cohort offering plan ---------------------------------------------------------------
 
 _lock = threading.Lock()
-_cache: dict[tuple, Path] = {}
-_tmp_dir: Path | None = None
+_offering_rows_cache: dict[tuple[str, int], tuple[dict, ...]] = {}
+_cohort_rows_cache: dict[tuple[str, int | None, int], tuple[dict, ...]] = {}
 
 
-def _scratch_dir() -> Path:
-    """Private per-process directory, so concurrent servers never overwrite each other's files."""
-    global _tmp_dir
-    if _tmp_dir is None:
-        _tmp_dir = Path(tempfile.mkdtemp(prefix="planner-"))
-        atexit.register(shutil.rmtree, _tmp_dir, ignore_errors=True)
-    return _tmp_dir
-
-
-def cohort_offerings_path(src: Path, cohort) -> Path:
-    """Offerings file restricted to what the plan opens for this student's cohort.
+def cohort_offerings_data(src: Path, cohort) -> tuple[dict, ...]:
+    """Return cached offerings restricted to what the plan opens for this cohort.
 
     ke_hoach_mo_hp.json lists offerings per (cohort, term). Loading it unfiltered merges every
     cohort's slots into one set per course, so a course gets offered in terms that cohort never
@@ -97,29 +70,45 @@ def cohort_offerings_path(src: Path, cohort) -> Path:
     course for no row of that cohort do we fall back to the other cohorts' rows, so the course
     stays schedulable instead of silently disappearing.
 
-    The filtered copy is rebuilt whenever `src` changes on disk.
+    Parsed and filtered rows are cached by file modification time, without writing a temporary
+    JSON file. The cache is invalidated when the source file changes.
     """
+    src = Path(src)
     year = cohort_year(cohort)
-    if year is None:
-        return src
-
-    key = (str(src), year, src.stat().st_mtime_ns)
+    source = str(src)
+    modified = src.stat().st_mtime_ns
+    raw_key = (source, modified)
+    key = (source, year, modified)
     with _lock:
-        cached = _cache.get(key)
-        if cached is not None and cached.exists():
+        for stale_key in tuple(_offering_rows_cache):
+            if stale_key[0] == source and stale_key[1] != modified:
+                del _offering_rows_cache[stale_key]
+        for stale_key in tuple(_cohort_rows_cache):
+            if stale_key[0] == source and stale_key[2] != modified:
+                del _cohort_rows_cache[stale_key]
+
+        cached = _cohort_rows_cache.get(key)
+        if cached is not None:
             return cached
 
-        rows = json.loads(src.read_text(encoding="utf-8"))
-        own = [r for r in rows if r.get("cohort") == year]
-        if not own:
-            return src
-        own_ids = {r["course_id"] for r in own}
-        kept = own + [r for r in rows if r.get("cohort") != year and r["course_id"] not in own_ids]
+        rows = _offering_rows_cache.get(raw_key)
+        if rows is None:
+            rows = tuple(json.loads(src.read_text(encoding="utf-8")))
+            _offering_rows_cache[raw_key] = rows
 
-        digest = hashlib.sha1(str(src).encode()).hexdigest()[:8]
-        out = _scratch_dir() / f"offerings_{digest}_{year}.json"
-        staging = out.with_suffix(f".{os.getpid()}.tmp")
-        staging.write_text(json.dumps(kept, ensure_ascii=False), encoding="utf-8")
-        os.replace(staging, out)  # atomic: readers never see a half-written file
-        _cache[key] = out
-        return out
+        if year is None:
+            filtered = rows
+        else:
+            filtered = _filter_cohort_rows(rows, year)
+
+        _cohort_rows_cache[key] = filtered
+        return filtered
+
+
+def _filter_cohort_rows(rows: tuple[dict, ...], year: int) -> tuple[dict, ...]:
+    own = [row for row in rows if row.get("cohort") == year]
+    if not own:
+        return rows
+    own_ids = {row["course_id"] for row in own}
+    kept = own + [row for row in rows if row.get("cohort") != year and row["course_id"] not in own_ids]
+    return tuple(kept)

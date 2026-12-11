@@ -10,7 +10,7 @@ Dữ liệu được nạp 100% từ các file JSON tương ứng trong thư m�
 
 import json
 from pathlib import Path
-from typing import Dict, Any, Tuple
+from typing import Any, Dict, Tuple
 
 CASES_DIR = Path(__file__).resolve().parent
 
@@ -80,7 +80,7 @@ def list_test_cases() -> list[Dict[str, Any]]:
 
 
 def _load_case_meta_and_data(case_num: str = "2") -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    case_key = str(case_num)
+    case_key = case_num
     meta = TEST_CASES.get(case_key)
     if meta is None:
         for item in list_test_cases():
@@ -98,8 +98,11 @@ def get_test_case(case_num: str = "2") -> Tuple[Dict[str, int], str, int]:
     """
     meta, data = _load_case_meta_and_data(case_num)
     completed = data.get("completed_courses", {})
-    name = data.get("name", meta["name"])
-    cohort = data.get("cohort", meta.get("default_cohort", meta.get("cohort", DEFAULT_COHORT)))
+    name = str(data.get("name", meta["name"]))
+    cohort_value = data.get("cohort")
+    if cohort_value is None:
+        cohort_value = meta.get("default_cohort", meta.get("cohort", DEFAULT_COHORT))
+    cohort = int(cohort_value) if cohort_value is not None else DEFAULT_COHORT
     return completed, name, cohort
 
 

@@ -2,8 +2,11 @@
    The panel is a native [popover]: the browser handles open, close, Escape and click-outside. */
 #settingsBtn { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; anchor-name: --settings-btn; }
 #settingsBtn svg { display: block; }
-.settings-panel { position: fixed; inset: 60px 8px auto auto; margin: 0; z-index: 200; display: flex; flex-direction: column; gap: 12px; width: min(240px, calc(100vw - 16px)); max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); padding: 16px; background: #fff; color: #111; border: 1px solid #d5dbe8; border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); font-size: 14px; overflow-y: auto; overscroll-behavior: contain; }
+.settings-panel { position: fixed; inset: 60px 8px auto auto; margin: 0; z-index: 200; display: flex; flex-direction: column; gap: 12px; width: min(240px, calc(100vw - 16px)); max-height: calc(100vh - 80px); padding: 16px; background: #fff; color: #111; border: 1px solid #d5dbe8; border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); font-size: 14px; overflow-y: auto; overscroll-behavior: contain; }
 .settings-panel:not(:popover-open) { display: none; }
+@supports (height: 100dvh) {
+  .settings-panel { max-height: calc(100dvh - 80px); }
+}
 @supports (position-anchor: --a) {
   .settings-panel { position-anchor: --settings-btn; inset: auto; top: calc(anchor(bottom) + 8px); right: anchor(right); position-try-fallbacks: flip-block, flip-inline; }
 }
@@ -13,7 +16,7 @@
 :root[lang="vi"] .settings-panel [lang="en"], :root[lang="en"] .settings-panel [lang="vi"] { display: none; }
 :root[data-theme="bauhaus"] .settings-panel { border: 2px solid #111; border-radius: 0; box-shadow: 6px 6px 0 #111; }
 :root[data-theme="bauhaus"] .settings-panel select { border: 2px solid #111; border-radius: 0; }
-.param-advanced > summary { padding: 4px 0; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; cursor: pointer; }
+.param-advanced > summary { padding: 4px 0; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; }
 .param-advanced > summary:focus-visible { outline: 2px solid var(--blue, #3157d5); outline-offset: 1px; }
 .param-advanced > :not(summary) { margin-top: 8px; }
 .portal-prompt { padding: 10px 12px; border: 2px solid var(--ink, #111); background: #ffd65a; color: #111; font-weight: 700; }
@@ -26,7 +29,10 @@ dialog.import-dialog, dialog.add-course-modal { margin: auto; color: inherit; }
 dialog.import-dialog { max-width: calc(100vw - 16px); }
 dialog.add-course-modal { max-width: min(580px, calc(100vw - 16px)); }
 dialog.import-dialog:not([open]), dialog.add-course-modal:not([open]) { display: none; }
-dialog.import-dialog { max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+dialog.import-dialog { max-height: calc(100vh - 40px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+@supports (height: 100dvh) {
+  dialog.import-dialog { max-height: calc(100dvh - 40px); }
+}
 
 /* "By term" / "By category": both labels are in the markup, the phase picks one. */
 body[data-phase="terms"] .when-categories, body:not([data-phase="terms"]) .when-terms { display: none; }
@@ -42,7 +48,7 @@ label.param-toggle-btn::before { content: "+"; }
 
 /* Overscroll pull (see gestures.js): script only sets --pull (0..1) and --pull-dir (+1/-1).
    Keep 140px and .04 in step with GESTURE.maxOffsetPx / maxShrink in config.js. */
-.course-canvas { transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+.course-canvas { --pull: 0; --pull-dir: 1; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
 .course-canvas.pulling { transition: none; transform: translateY(calc(var(--pull, 0) * 140px * var(--pull-dir, 1))) scale(calc(1 - var(--pull, 0) * .04)); }
 .print-plan { display: none; }
 @media print {
@@ -123,7 +129,10 @@ body #courseCount, body[data-phase="terms"] .canvas-heading #courseCount { visib
   .course-canvas { padding-bottom: 12px; }
   body[data-phase="graph"] .bottom-dock { padding: 6px 0 0; }
   body[data-phase="graph"] #graphActions { bottom: 16px; }
-  .param-body { max-height: 60vh; max-height: 60dvh; }
+  .param-body { max-height: 60vh; }
+  @supports (height: 100dvh) {
+    .param-body { max-height: 60dvh; }
+  }
 }
 
 /* ---- touch devices: 44px targets, 16px form text (iOS zooms the page into smaller fields) ---------- */

@@ -16,17 +16,18 @@ def add_future_term_boundary_constraints(
     y: Dict[int, cp_model.IntVar],
     data: Dict[str, Any],
 ) -> List[str]:
+    del y
     opts = data.get("replacement") or {}
     s = int(opts["current_term"])
     if s < 0:
         raise ValueError("current_term phải >= 0")
-    Nc, Ns, P = data["Nc"], data["Ns"], data["P"]
+    num_courses, num_terms, passed = data["Nc"], data["Ns"], data["P"]
     count = 0
-    for i in range(Nc):
-        if int(P[i]) == 1:
+    for i in range(num_courses):
+        if int(passed[i]) == 1:
             continue
-        for t in range(min(s, Ns)):
-            model.Add(x[i, t] == 0)
+        for t in range(min(s, num_terms)):
+            model.add(x[i, t] == 0)
             count += 1
     return [f"FUTURE_BOUNDARY: môn tương lai chỉ từ kỳ {s} ({count} cấm)"]
 
@@ -37,17 +38,18 @@ def add_finish_deadline_constraints(
     y: Dict[int, cp_model.IntVar],
     data: Dict[str, Any],
 ) -> List[str]:
+    del y
     opts = data.get("replacement") or {}
     t_base = int(opts["t_base"])
     if t_base < 0:
         raise ValueError("t_base phải >= 0")
-    Nc, Ns, P = data["Nc"], data["Ns"], data["P"]
+    num_courses, num_terms, passed = data["Nc"], data["Ns"], data["P"]
     count = 0
-    for i in range(Nc):
-        if int(P[i]) == 1:
+    for i in range(num_courses):
+        if int(passed[i]) == 1:
             continue
-        for t in range(Ns):
+        for t in range(num_terms):
             if t + 1 > t_base:
-                model.Add(x[i, t] == 0)
+                model.add(x[i, t] == 0)
                 count += 1
     return [f"DEADLINE: môn tương lai chỉ trong các kỳ <= {t_base} ({count} cấm)"]

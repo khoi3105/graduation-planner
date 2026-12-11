@@ -14,7 +14,7 @@
   - `ortools>=9.10` (`ortools.sat.python.cp_model` — CP-SAT solver).
   - `networkx>=3.4.2` (DAG validation, cycle detection, topological sorting, longest path & descendant counts).
   - `numpy>=2.2.6` (Hypergraph matrices and vectors: `W`, `O`, `M_must`, `E_opt`, `REQ`, `P`, `F`, `d`).
-  - `cython` & `setuptools` (listed in `requirements.txt` for Render builds and `pyproject.toml` `dev` group: `cython>=3.3.2`, `setuptools>=84.2.1`; `setup.py` compiles `constraints_engine/**/*.py` and `planner/**/*.py` with `boundscheck=False, wraparound=False`).
+  - `cython` & `setuptools` (listed in `requirements.txt` for Render builds and `pyproject.toml` `dev` group: `cython>=3.3.2`, `setuptools>=84.2.1`; `setup.py` compiles `constraints_engine/**/*.py` and `planner/**/*.py` with `boundscheck=False, wraparound=False`). In a local checkout, in-place `.so` builds take precedence over the `.py` sources, so rerun `python setup.py build_ext --inplace` after editing `planner/` or `constraints_engine/`.
 - **Testing, Static Analysis & ETL:**
   - `pytest>=9.2.0`, `hypothesis==6.170.26`, `pyrefly==1.5.0` (`pyproject.toml`).
   - `pandas` (+ `openpyxl`, used by `Data/parsing_excel_to_json.py`, undeclared in `pyproject.toml` / `requirements.txt`).
@@ -27,7 +27,7 @@
   - Read-only flat JSON catalogs (`mvp/*.json`, `mvp/cn/*.json`, `tests/cases/*.json`).
   - Process-private temp JSON files via `tempfile.mkdtemp(prefix="planner-")` (`planner/sources.py`).
   - Thread-safe in-memory `_LruCache` stores (`planner/service.py`) and `InMemoryPlanRepository` with Compare-And-Swap (`constraints_engine/replacement_apply.py`).
-  - Telemetry logs: append-only `logs/param_timing.jsonl` + atomically replaced `logs/param_timing_summary.log` (`planner/timing_log.py`).
+  - Telemetry logs (debug mode only): rotating `logs/param_timing_<timestamp>.jsonl` + atomically replaced `logs/param_timing_summary_<timestamp>.log`, at most 5 files of 10,000 entries, 8 KB per entry (`planner/timing_log.py`).
   - Browser `localStorage` (`ctplanner.lastPlan.v1`, `ctplanner.solveMs`, `ctplanner.theme`, `ctplanner.v1`, `lang`), `sessionStorage["ctplanner.settingsOpen"]`, URL query string state, versioned JSON plan exports (`hcmus-ct-planner-plan` v1), and CLI export (`lo_trinh_tot_nghiep.json`).
 
 ---
@@ -62,7 +62,7 @@
 - **`frontend/`:** Static web client:
   - Main UI (`index.html`, `settings.css`, `themes/{bauhaus,regular}.css`, `js/{main,api,guess,cards,model,params,importer,plan_export,print_view,reasons,settings,status,solving,gestures,dom,config,theme,timing,translate}.js`, `js/graph/{view,three-renderer,layout,focus-layout,gpu,warmup}.js`, `js/graph/graph-actions.css`).
   - Simple UI (`simple/{index.html,app.js,i18n.js,style.css}`), `vendor/` (Three.js, Cytoscape), and orphaned legacy files (`app.js`, `styles.css`, `js/graph/{floating,style}.js`).
-- **`scripts/` & `logs/`:** HTTP parameter-timing benchmark runner (`scripts/benchmark_param_timing.py`) and generated JSONL/text timing telemetry (`logs/param_timing.jsonl`, `logs/param_timing_summary.log`).
+- **`scripts/` & `logs/`:** HTTP parameter-timing benchmark runner (`scripts/benchmark_param_timing.py`) and generated JSONL/text timing telemetry (`logs/param_timing_*.jsonl`, `logs/param_timing_summary_*.log`).
 - **`Data/` & `demo_poc/`:** Excel-to-JSON ETL (`parsing_excel_to_json.py`, source `.xlsx`, intermediate JSONs) and early 9-course PoC (`demo_poc/`) + legacy archive.
 - **`tests/`:** Pytest & unittest suites — `cases/` (`test_case_1..5.json`, `test_cases.py`, `display.py`), `scenarios.py`, `constraint_engine/` (19 modules incl. continuity, cohort pin-diagnosis, dropped-offering warnings, Tier-2 milestone, equivalence, property, replacement, and oracle suites), and 8 top-level test modules (`test_planner.py`, `test_service_equivalence.py`, `test_timing_log.py`, etc.).
 - **`docs/` & `.agents/`:** Architectural baseline (`docs/INFO.md`), NP-hardness & algorithm selection proof (`docs/PROVE_NPHARD.md`), List-Scheduling $\rho$-approximation outlines (`docs/PLANAPPROX.md`), equivalence spec (`docs/EQUIVALENT_COURSES_SPEC.md`), audit task cards (`docs/TASK_CARDS_INFO_AUDIT.md`), and multi-agent specs/reviews/reports (`.agents/`).
@@ -103,7 +103,7 @@
   3. `load_inputs()` builds `cohort_offerings_path`, loads `filter_no_offerings=True` `courses` + unfiltered `all_courses`, and loads cached `equivalent_courses.json` (`_load_equivalent_groups`).
   4. `solve_academic_plan()` runs `ConflictAnalysisLayer.pre_check`, builds 9-bit CP-SAT model (`mask="111111111"`), solves (`15s` cap, `4` workers), and normalizes shared-group labels chronologically (`CN_BB -> CN_TC -> CN_TD`).
   5. `without_rescue_plan()` clears non-solved schedules; `serialize_plan()` enriches `CourseGraph` metrics (`es`, `ls`, `slack`, `critical`), structured `warnings` (`prerequisite_cycle`, `group_mandatory_due_to_no_offering`), and `diagnostics`.
-- **Response & Telemetry:** Returns HTTP `200` JSON with `cache_hit: False`; `timing.js` records client wall-clock duration and `POST`s metrics to `POST /api/log-timing`, updating `logs/param_timing.jsonl` and `logs/param_timing_summary.log` (`GET /api/log-timing` returns aggregated stats).
+- **Response & Telemetry:** Returns HTTP `200` JSON with `cache_hit: False`. With `PLANNER_DEBUG=1`, `timing.js` `POST`s the client wall-clock duration of user-initiated changes to `/api/log-timing`, which updates the active JSONL log and its summary (`GET` returns aggregated stats). Otherwise both methods return `{"ok": true, "disabled": true}` without touching log files, and the browser stops sending after the first such reply.
 
 ### 2) Two-Stage Conflict Analysis & Fallback Relaxation (`ConflictAnalysisLayer`)
 - **Stage 1 — Fast Pre-Check (`conflict_analyzer.py:fast_pre_check`):** Bitmask-aware $O(N_c N_s + |E|)$ checks for pin validity/equivalences (`PINNED_COURSE_CONFLICT`), mandatory exclusions (`EXCLUDED_REQUIRED`), remaining credit capacity (`CAPACITY_OVERFLOW`), single-term overload (`OFFERING_CONFLICT`), and critical-path length (`HORIZON_TOO_SHORT`). Skips base solve (`solver_skipped=True`) and triggers `rescue_after_pre_check` when `auto_fallback=True`.
@@ -116,7 +116,7 @@
 - **Export / Overlay / Print Flow:** `savePlanFile()` downloads versioned JSON (`hcmus-ct-planner-plan` v1). Importing a saved plan runs `applySavedScheduleOverlay()` over a fresh `/api/run` payload and calls `meetsCurrentRules()` to verify pins/rules—flagging `stale` plans with a one-click `"Re-solve with current rules"` action. `print_view.js` builds term tables cleanly on `window.beforeprint`.
 
 ### Authentication & Authorization (Auth)
-- **No Auth / Public Stateless Access:** Zero user accounts, sessions, tokens, RBAC, CORS headers, or per-client rate limiting on `web_app.py`, `/api/run`, or `/api/log-timing`.
+- **No Auth / Public Stateless Access:** Zero user accounts, sessions, tokens, RBAC, or CORS headers. `/api/run` has no per-client rate limit; `POST /api/log-timing` (debug mode only) allows 60 requests per 60 s per IP (`429`).
 - **Active Security Boundaries:**
   - Static path-traversal guard: `candidate.resolve().is_relative_to(FRONTEND_DIR)`.
   - `POST /api/log-timing` body size cap (`MAX_LOG_BODY_BYTES = 65536` $\to$ `413`), missing `Content-Length`/JSON checks (`400`), and error redaction (`PLANNER_DEBUG=1` required for raw stack errors).
@@ -139,22 +139,22 @@
 
 #### High-Risk Logic, Data & Telemetry Debt
 - **`filter_no_offerings=True` Silently Drops Mandatory Courses:** Although `dropped_due_to_no_offering` now emits `group_mandatory_due_to_no_offering` warnings, `load_curriculum_and_offerings(..., filter_no_offerings=True)` still strips unoffered `CN_BB` courses in **KHMT** (`CSC18101..18104`), **CNGT** (`CSC14007`, `CSC15009`, `CSC15109`), and **ATTT** (`CSC15109`), and `build_curriculum_matrices()` still flips groups with `total_group_credits <= REQ[g]` to `M_must = 1`.
-- **Over-Broad Past-Debt Forcing on Electives (`detect_past_debt_courses` + Bit 8):** `preprocessor.py:detect_past_debt_courses` (lines 540–576) marks all uncompleted courses (including optional electives) with `earliest_base_term < current_term` into `debt_schedule`, which `constraints_cohort_schedule.py` forces (`sum(x[c_idx, 0..target_t]) == 1`) unless excluded.
+- **Over-Broad Past-Debt Forcing on Electives (`detect_past_debt_courses` + Bit 8):** `preprocessor.py:detect_past_debt_courses` marks all uncompleted courses (including optional electives) with `earliest_base_term < current_term` into `debt_schedule`, which `constraints_cohort_schedule.py` forces (`sum(x[c_idx, 0..target_t]) == 1`) unless excluded.
 - **8-Bit Preset Masks Strip Bit 8 (`COHORT_SCHEDULE`):** While `_diagnose_pinned_courses` now uses `ALL_STRICT_WITH_COHORT`, `flags.py` presets `ALL_STRICT` (`255`) and `WITHOUT_*` (`253`, `251`, `247`, `239`) remain 8-bit (`diagnose_and_relax` manually ORs in `COHORT_SCHEDULE`).
 - **Worst-Case Fallback Latency (~225s) & `UNKNOWN` Misclassification:** Base `15s` + `6s` trials across $1+k$ pin trials + ~10 relaxation tiers + up to ~24 option sweeps can block a solve semaphore slot for ~3.5 minutes; `UNKNOWN` timeouts are treated as `_is_rescue == False`.
 - **Remaining Superset Group Check in `tests/test_mvp_basic_roadmap_ktpm.py`:** Line 214 still computes raw set intersection `set(g.courses) & taken` instead of `ScheduledCourse.group_id` exclusive allocation (unlike `tests/constraint_engine/test_mvp_solution.py`, which was fixed).
-- **`POST /api/log-timing` Unauthenticated Write Amplification & Global Lock:** Any client can append up to 64 KB payloads to `logs/param_timing.jsonl` without rate limiting; every `record_timing()` call re-reads the entire JSONL file and rewrites `param_timing_summary.log` under a process-global `threading.Lock`. `scripts/benchmark_param_timing.py` also directly mutates private `service._results._items`.
+- **Debug-Only Timing Telemetry Limits:** With `PLANNER_DEBUG=1`, `/api/log-timing` is still unauthenticated, the rate limit is per source IP (shared behind a reverse proxy), and each `record_timing()` rewrites the summary file under a process-global `threading.Lock`. Production must leave `PLANNER_DEBUG` unset. `scripts/benchmark_param_timing.py` clears existing timing logs and directly mutates private `service._results._items`.
 
 #### Data & Generator Footguns
 - **`mvp/convert_curriculum.py`:** `--include-graduation` defaults to `False` (stripping `TN_TC` from 138 $\to$ 128 TC); `build_major_curriculum` omits `courses_bb` from `CN_TC` (diverging from `ctdt_test_cn_cntt.json`), `CN_TD` drops cross-major/`7.2.2.9.3`/`7.2.3` courses while injecting unoffered `CSC10102`, and hardcodes `CSC10204` as `12 TC`.
 - **`mvp/equivalent_courses.json` Duplicates & Stale Metadata:** `CTT005` is duplicated in `EQ_014`/`EQ_015` (and `CSC15001` in `EQ_052`/`EQ_114`), K2023 credits (`3 TC` for `MTH00005..00008`) lag K2025 (`4 TC`), and 1-to-many equivalences (`BAA00001`, `CSC00004`) are unmodeled.
-- **Fragile `mvp/schema.py` Tuple & Type Contracts:** `Course.start_cohort`/`terms` assume `term < cohort` via `min/max` (`_oldest = 0` swaps them when offerings are empty); `SolverConfig.completed_courses` is typed `List[str]` despite `Dict[str, int]` callers.
+- **Fragile `mvp/schema.py` Tuple & Type Contracts:** `Course.start_cohort`/`terms` assume `term < cohort` via `min/max` (`_oldest = 0` swaps them when offerings are empty).
 
 #### Frontend, Integration & Documentation Debt
 - **String-Matching i18n Gaps (`frontend/js/translate.js`):** Relies on fragile exact phrase/regex matching; `"Hide not open"`, its tooltip, and several `aria-label`s (`"Pinned courses"`, `"Excluded courses"`, `"Course status color guide"`, `"Solver parameters"`) currently lack Vietnamese entries.
 - **Frontend Edge Cases & Browser API Requirements:**
   - Relies on modern Chromium/Safari features (`command`/`commandfor` Invoker Commands, CSS Anchor Positioning, CSS `:has()`).
-  - `meetsCurrentRules()` (`plan_export.js`) lacks an `AbortController` timeout; `timing.js` `window.__paramTiming.entries` grows unbounded over long sessions; `main.js` sets `state.importing` without declaring it on initial `state`.
+  - `meetsCurrentRules()` (`plan_export.js`) lacks an `AbortController` timeout; `main.js` sets `state.importing` without declaring it on initial `state`.
   - `simple/app.js` passes unguarded `() => state.data` to `initPrintView` (unlike Main's `confirmedPlan`) and passes an obsolete `themes: THEMES` argument to `initSettings()`.
   - Manual cross-file constant coupling: `.course-canvas.pulling` (`140px`, `.04`) in `settings.css` must match `GESTURE` in `config.js`; `FOCUS.fontSize = 38` in `focus-layout.js` must match `NAME_FONT` in `three-renderer.js` (`arrangeRings()` also assumes 600 rings suffice).
 - **Broken & Orphaned Legacy Frontend Files:** `layoutCategories()` in `frontend/js/graph/layout.js` (lines 32–78) references undeclared identifiers (`block.radius`, `titleMargin`, `gap`, `groups`, `positions`, `bounds`) and throws `ReferenceError` if called; `frontend/app.js`, `frontend/styles.css`, `frontend/vendor/cytoscape.min.js`, and `frontend/js/graph/{floating,style}.js` remain unused dead code.

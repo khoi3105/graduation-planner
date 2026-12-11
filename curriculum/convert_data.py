@@ -5,36 +5,33 @@ Chuyển đổi dữ liệu CTĐT (ctdt_test_cn_cntt.json) và kế hoạch mở
 thành các list object theo schema trong schema.py (Group, Course).
 """
 
-import os
-import sys
+import copy
 import json
-from pathlib import Path
+import sys
 from collections import defaultdict
-from typing import List, Dict, Tuple, Optional
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
 
-# Đảm bảo import được schema.py trong cùng thư mục
-current_dir = Path(__file__).resolve().parent
-if str(current_dir) not in sys.path:
-    sys.path.insert(0, str(current_dir))
-
-from schema import Group, Course
-
+# Gốc dự án phải nằm trong sys.path để import gói `curriculum` và `prechecks`
 project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
+from planner.debug import debug_enabled
+from curriculum.schema import Course, Group
 from prechecks import validate_input
 
 def load_curriculum_and_offerings(
     ctdt_path: str | Path,
     mo_hp_path: str | Path,
-    dependencies_path: str | Path,
+    dependencies_path: str | Path | None,
     unique_by_id: bool = True,
     type_code_style: str = "desc",   # "desc" -> "Bắt buộc"/"Tự chọn", "code" -> "BB"/"TC"
     type_code_source: str = "smart", # "smart" (ưu tiên theo nhóm CTĐT), "offering" (theo file mở môn), "ctdt"
     default_terms_offered: Optional[List[Tuple[int, int]]] = None,
     default_start_cohort: int = 2025,
     filter_no_offerings: bool = False,
+    offering_rows: Sequence[dict] | None = None,
 ) -> Tuple[List[Group], List[Course]]:
     """
     Đọc dữ liệu CTĐT và Kế hoạch mở học phần, chuyển thành List[Group] và List[Course].
@@ -51,6 +48,7 @@ def load_curriculum_and_offerings(
         default_terms_offered: Danh sách cặp (term, cohort) mặc định nếu môn không có trong kế hoạch mở (mặc định [])
         default_start_cohort: Khóa bắt đầu mặc định nếu không có trong kế hoạch mở (mặc định 2025)
         filter_no_offerings: True nếu muốn lọc bỏ các môn không có kỳ mở (terms_offered rỗng). Mặc định False.
+        offering_rows: Các dòng kế hoạch mở đã đọc sẵn; khi truyền vào thì không đọc lại tệp JSON.
 
     Returns:
         Tuple[List[Group], List[Course]]
@@ -73,10 +71,13 @@ def load_curriculum_and_offerings(
 
     # 2. Đọc file Kế hoạch mở học phần (ke_hoach_mo_hp.json)
     mo_hp_file = Path(mo_hp_path)
-    if not mo_hp_file.exists():
-        raise FileNotFoundError(f"Không tìm thấy file Kế hoạch mở HP: {mo_hp_file}")
-    with open(mo_hp_file, "r", encoding="utf-8") as f:
-        mo_hp_data = json.load(f)
+    if offering_rows is None:
+        if not mo_hp_file.exists():
+            raise FileNotFoundError(f"Không tìm thấy file Kế hoạch mở HP: {mo_hp_file}")
+        with open(mo_hp_file, "r", encoding="utf-8") as f:
+            mo_hp_data = json.load(f)
+    else:
+        mo_hp_data = offering_rows
 
     # Gom nhóm thông tin mở môn theo course_id
     mo_map: Dict[str, list] = defaultdict(list)
@@ -99,8 +100,9 @@ def load_curriculum_and_offerings(
                     "Dữ liệu tiên quyết không hợp lệ:\n" + details
                 )
 
-            for warning in report["warnings"]:
-                print(f"[PRECHECK WARNING] {warning}")
+            if debug_enabled():
+                for warning in report["warnings"]:
+                    print(f"[PRECHECK WARNING] {warning}")
 
             for d in deps_data:
                 # source là môn tiên quyết cần học trước của target
@@ -145,7 +147,7 @@ def load_curriculum_and_offerings(
             seen_cids.add(cid)
 
             c_name = hp.get("ten_hoc_phan", "")
-            credits = hp.get("so_tin_chi", 0)
+            course_credits = hp.get("so_tin_chi", 0)
             prereqs = list(prereqs_map.get(cid, []))
 
             # Xác định thông tin mở môn: danh sách cặp (term, cohort) và type_code
@@ -163,7 +165,6 @@ def load_curriculum_and_offerings(
                     key=lambda p: (p[0], p[1]),
                 )
                 offering_type_code = rows[0].get("course_type", "BB")
-                offering_type_desc = rows[0].get("course_type_desc", "Bắt buộc")
             elif grp.id == "TN_TC":
                 # Khối tốt nghiệp (hard-code, không có trong ke_hoach_mo_hp.json): coi như mở ở mọi kỳ,
                 # việc "đủ 110 TC mới được đăng ký" do ràng buộc mốc tín chỉ (Bit 6) đảm nhiệm.
@@ -172,11 +173,9 @@ def load_curriculum_and_offerings(
                 _oldest = min(int(r["cohort"]) for r in _all) if _all else 0
                 terms_offered = sorted({(int(r["term"]), _oldest) for r in _all}) if _all else []
                 offering_type_code = "TC"
-                offering_type_desc = "Tự chọn"
             else:
                 terms_offered = list(default_offerings)
                 offering_type_code = "BB" if "_BB" in grp.id else "TC"
-                offering_type_desc = "Bắt buộc" if "_BB" in grp.id else "Tự chọn"
 
             # Xác định type_code ('Bắt buộc' / 'Tự chọn' hoặc 'BB' / 'TC')
             is_bb = ("_BB" in grp.id) if type_code_source in ("smart", "ctdt") else (offering_type_code == "BB")
@@ -188,7 +187,7 @@ def load_curriculum_and_offerings(
             course_obj = Course(
                 id=cid,
                 name=c_name,
-                credits=credits,
+                credits=course_credits,
                 prerequisites=prereqs,
                 terms_offered=terms_offered,
                 type_code=type_code,
@@ -198,34 +197,53 @@ def load_curriculum_and_offerings(
 
     # 6. Lọc bỏ các môn không có kỳ mở nếu filter_no_offerings=True
     if filter_no_offerings:
-        valid_cids = {c.id for c in courses if c.terms_offered}
-        courses = [c for c in courses if c.id in valid_cids]
-        for grp in groups:
-            dropped = [cid for cid in grp.courses if cid not in valid_cids]
-            if dropped:
-                setattr(grp, "dropped_due_to_no_offering", dropped)
-            grp.courses = [cid for cid in grp.courses if cid in valid_cids]
+        return filter_courses_without_offerings(groups, courses)
 
     return groups, courses
+
+
+def filter_courses_without_offerings(groups: List[Group], courses: List[Course]) -> tuple[List[Group], List[Course]]:
+    """Create the solver view while keeping the full curriculum objects intact."""
+    valid_cids = {course.id for course in courses if course.terms_offered}
+    filtered_groups = [copy.copy(group) for group in groups]
+    groups_by_id = {group.id: group for group in filtered_groups}
+
+    for group in filtered_groups:
+        dropped = [cid for cid in group.courses if cid not in valid_cids]
+        if dropped:
+            setattr(group, "dropped_due_to_no_offering", dropped)
+        group.courses = [cid for cid in group.courses if cid in valid_cids]
+
+    filtered_courses = []
+    for course in courses:
+        if course.id not in valid_cids:
+            continue
+        filtered_course = copy.copy(course)
+        filtered_course.group = groups_by_id[course.group.id]
+        filtered_courses.append(filtered_course)
+
+    return filtered_groups, filtered_courses
 
 
 if __name__ == "__main__":
     # Thiết lập UTF-8 output cho console trên Windows
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         try:
-            sys.stdout.reconfigure(encoding="utf-8")
-        except Exception:
+            reconfigure = getattr(sys.stdout, "reconfigure", None)
+            if callable(reconfigure):
+                reconfigure(encoding="utf-8")
+        except (OSError, ValueError):
             pass
 
-    base_dir = Path(__file__).resolve().parent
-    ctdt_path = base_dir / "ctdt_test_cn_cntt.json"
-    mo_hp_path = base_dir / "ke_hoach_mo_hp.json"
+    base_dir = Path(__file__).resolve().parent.parent / "Data" / "curriculum"
+    main_ctdt_path = base_dir / "ctdt_test_cn_cntt.json"
+    main_mo_hp_path = base_dir / "ke_hoach_mo_hp.json"
     deps_path = base_dir / "dependencies.json"
 
     print("=== ĐANG CHUYỂN ĐỔI DỮ LIỆU SANG SCHEMA OBJECTS ===")
-    groups, all_courses = load_curriculum_and_offerings(
-        ctdt_path=ctdt_path,
-        mo_hp_path=mo_hp_path,
+    all_groups, all_courses = load_curriculum_and_offerings(
+        ctdt_path=main_ctdt_path,
+        mo_hp_path=main_mo_hp_path,
         dependencies_path=deps_path if deps_path.exists() else None,
         unique_by_id=True,
         type_code_style="desc",
@@ -235,16 +253,16 @@ if __name__ == "__main__":
 
     # Lọc các môn không có kỳ mở (terms_offered rỗng)
     unoffered = [c for c in all_courses if not c.terms_offered]
-    courses = [c for c in all_courses if c.terms_offered]
+    offered_courses = [c for c in all_courses if c.terms_offered]
 
     print(f"\n[!] DANH SÁCH {len(unoffered)} MÔN HỌC KHÔNG CÓ KỲ MỞ (terms_offered = []):")
     for u in unoffered:
         print(f"  * [KHÔNG CÓ KỲ MỞ] Mã: {u.id:<8} | Tên: {u.name:<40} | TC: {u.credits} | Loại: {u.type_code} | Nhóm: {u.group.id}")
 
-    print(f"\n[1] DANH SÁCH NHÓM HỌC PHẦN (Tổng cộng: {len(groups)} Group):")
-    for g in groups:
+    print(f"\n[1] DANH SÁCH NHÓM HỌC PHẦN (Tổng cộng: {len(all_groups)} Group):")
+    for g in all_groups:
         print(f"  * [{g.id:15}] | Target: {g.credits_target:2} TC | {len(g.courses):2} môn | {g.description}")
 
-    print(f"\n[2] DANH SÁCH MÔN HỌC ĐÃ LỌC (Tổng cộng: {len(courses)} Course có kế hoạch mở):")
-    for c in courses:
+    print(f"\n[2] DANH SÁCH MÔN HỌC ĐÃ LỌC (Tổng cộng: {len(offered_courses)} Course có kế hoạch mở):")
+    for c in offered_courses:
         print(f"  * Mã: {c.id:<8} | Tên: {c.name:<35} | TC: {c.credits} | Tiên quyết: {str(c.prerequisites):<25} | Kỳ mở (Kỳ, Khóa): {c.terms_offered} | Loại: {c.type_code} | Nhóm: {c.group.id}")

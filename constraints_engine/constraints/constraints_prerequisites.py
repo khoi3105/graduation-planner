@@ -21,30 +21,41 @@ def add_prerequisite_constraints(
     model: cp_model.CpModel,
     x: Dict[Tuple[int, int], cp_model.IntVar],
     y: Dict[int, cp_model.IntVar],
-    data_or_P: Any,
+    data_or_p: Any = None,
     prereq_edges: Optional[List[Tuple[int, int]]] = None,
     coreq_edges: Optional[List[Tuple[int, int]]] = None,
-    Ns: Optional[int] = None,
+    ns: Optional[int] = None,
     **kwargs
 ):
     """
     Ràng buộc trật tự tiên quyết DAG và song hành.
     Hỗ trợ chữ ký chuẩn: (model, x, y, data) hoặc (model, x, y, P, prereq_edges, ...).
     """
-    data = None
-    if isinstance(data_or_P, dict):
-        data = data_or_P
-        P = data["P"]
-        F = data.get("F")
-        prereq_edges = data.get("dag_edges", [])
-        coreq_edges = data.get("coreq_edges")
-        Ns = data["Ns"]
+    if data_or_p is None:
+        data_or_p = kwargs.pop("data_or_P", None)
+    if ns is None:
+        ns = kwargs.pop("Ns", None)
+    if data_or_p is None:
+        raise TypeError("add_prerequisite_constraints() missing required argument: 'data_or_p'")
+
+    data: Optional[Dict[str, Any]] = None
+    failed: Any = None
+    if isinstance(data_or_p, dict):
+        settings = data_or_p
+        data = settings
+        passed = settings["P"]
+        failed = settings.get("F")
+        prereq_edges = settings.get("dag_edges") or []
+        coreq_edges = settings.get("coreq_edges")
+        num_terms = settings["Ns"]
     else:
-        P = data_or_P
-        F = kwargs.get("F")
+        passed = data_or_p
+        failed = kwargs.get("F")
         prereq_edges = prereq_edges or []
-        if Ns is None:
-            Ns = len(x) // len(P) if len(P) > 0 else 0
+        if ns is None:
+            num_terms = len(x) // len(passed) if len(passed) > 0 else 0
+        else:
+            num_terms = ns
 
     allow_prereq_retake = (
         data.get("allow_prereq_retake", False) if data is not None else kwargs.get("allow_prereq_retake", False)
@@ -61,13 +72,13 @@ def add_prerequisite_constraints(
         if "elective_course_indices" in data:
             elective_indices = set(data["elective_course_indices"])
         elif "M_must" in data:
-            M_must = data["M_must"]
+            required_matrix = data["M_must"]
             for i in range(data["Nc"]):
-                if np.sum(M_must[:, i]) == 0:
+                if np.sum(required_matrix[:, i]) == 0:
                     elective_indices.add(i)
 
-    def _prereq_satisfied_in_past(u: int) -> bool:
-        return bool(P[u] == 1 or (F is not None and F[u] == 1))
+    def _prereq_satisfied_in_past(prereq_index: int) -> bool:
+        return bool(passed[prereq_index] == 1 or (failed is not None and failed[prereq_index] == 1))
 
     # 1. Ràng buộc tiên quyết (u -> v): u phải xong TRƯỚC kỳ học môn v
     for u, v in prereq_edges:
@@ -79,25 +90,25 @@ def add_prerequisite_constraints(
             continue
 
         # Điều kiện chọn: Nếu học v thì bắt buộc phải tích lũy u
-        model.Add(y[u] >= y[v])
+        model.add(y[u] >= y[v])
 
         # Ràng buộc trật tự thời gian
-        for t in range(Ns):
+        for t in range(num_terms):
             if allow_prereq_retake:
                 # Nới lỏng mềm: cho phép đăng ký nếu có bù trừ slack và phạt vào hàm mục tiêu
-                slack = model.NewBoolVar(f"prereq_slack_{u}_{v}_{t}")
-                model.Add(x[v, t] <= sum(x[u, k] for k in range(t)) + slack)
+                slack = model.new_bool_var(f"prereq_slack_{u}_{v}_{t}")
+                model.add(x[v, t] <= sum(x[u, k] for k in range(t)) + slack)
                 if data is not None and isinstance(data, dict):
                     data.setdefault("soft_penalties", []).append(slack * int(prereq_penalty_weight))
             else:
                 # Trật tự chặt chuẩn: x_{v, t} <= sum_{k=0}^{t-1} x_{u, k}
-                model.Add(x[v, t] <= sum(x[u, k] for k in range(t)))
+                model.add(x[v, t] <= sum(x[u, k] for k in range(t)))
 
     # 2. Ràng buộc song hành (u song hành v): u có thể học cùng kỳ hoặc trước kỳ v
     if coreq_edges:
         for u, v in coreq_edges:
             if _prereq_satisfied_in_past(u):
                 continue
-            model.Add(y[u] >= y[v])
-            for t in range(Ns):
-                model.Add(x[v, t] <= sum(x[u, k] for k in range(t + 1)))
+            model.add(y[u] >= y[v])
+            for t in range(num_terms):
+                model.add(x[v, t] <= sum(x[u, k] for k in range(t + 1)))

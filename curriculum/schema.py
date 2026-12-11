@@ -1,6 +1,5 @@
 from dataclasses import dataclass, field
-from enum import Enum
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 # class RuleType(str, Enum):
 #   REQUIRE_ALL = "REQUIRE_ALL"
@@ -48,7 +47,7 @@ class EquivalentGroup:
     Nhóm học phần tương đương (có thể thay thế cho nhau, chỉ được tích lũy 1 lần).
 
     Ví dụ: Vi tích phân 1 (MTH00005) thay thế Vi tích phân 1B (MTH00003) và Giải tích B1 (TTH026).
-    Dữ liệu nguồn: mvp/equivalent_courses.json.
+    Dữ liệu nguồn: Data/curriculum/equivalent_courses.json.
     """
     equivalent_id: str       # Mã nhóm tương đương (vd: "EQ_008")
     name: str                # Tên nhóm
@@ -63,7 +62,7 @@ class SolverConfig:
     min_credits_per_term: int = 14
     max_credits_per_term: int = 20
     max_terms: int = 21
-    completed_courses: List[str] = field(default_factory=list)
+    completed_courses: Union[Dict[str, int], List[Any]] = field(default_factory=list)  # {mã môn: kỳ đã học}, hoặc danh sách mã / (mã, kỳ) / dict
     # Các môn đã từng học trong quá khứ nhưng rớt (chưa đỗ): vẫn mở khóa tiên quyết cho môn sau,
     # nhưng chưa được tính tín chỉ tốt nghiệp và cần học lại ở tương lai.
     failed_courses: Dict[str, int] = field(default_factory=dict)
@@ -103,4 +102,4 @@ class SolverOutput:
     unselected_courses: List[str] = field(default_factory=list)
     error_message: Optional[str] = None  # Nguyên nhân nếu INFEASIBLE
     # Báo cáo chẩn đoán có cấu trúc (DiagnosticReport) do ConflictAnalysisLayer sinh ra (nếu có)
-    diagnostic_report: Optional[object] = None
+    diagnostic_report: Optional[Any] = None

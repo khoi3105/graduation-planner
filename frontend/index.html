@@ -6,11 +6,11 @@
          makes Chrome Android resize the layout (not just overlay it) when the keyboard opens. Zoom stays enabled. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>CP-SAT Course Planner</title>
-    <link rel="icon" type="image/jpeg" href="/assets/huy.jpg" />
+    <link rel="icon" type="image/jpeg" href="assets/huy.jpg" />
     <script type="importmap">
       {
         "imports": {
-          "three": "/vendor/three/three.module.js"
+          "three": "./vendor/three/three.module.js"
         }
       }
     </script>
@@ -23,18 +23,20 @@
         } catch (e) {}
         t = t === "regular" ? "regular" : "bauhaus";
         document.documentElement.setAttribute("data-theme", t);
-        document.write(
-          '<link id="themeCss" rel="stylesheet" href="/themes/' + t + '.css">',
-        );
+        const link = document.createElement("link");
+        link.id = "themeCss";
+        link.rel = "stylesheet";
+        link.href = `themes/${t}.css`;
+        document.head.append(link);
       })();
     </script>
-    <link rel="modulepreload" href="/vendor/three/three.module.js" />
-    <link rel="modulepreload" href="/js/graph/three-renderer.js" />
-    <link rel="modulepreload" href="/js/graph/layout.js" />
-    <link rel="modulepreload" href="/js/graph/gpu.js" />
-    <link rel="modulepreload" href="/vendor/three/three.core.js" />
-    <noscript><link rel="stylesheet" href="/themes/bauhaus.css" /></noscript>
-    <link rel="stylesheet" href="/settings.css" />
+    <link rel="modulepreload" href="vendor/three/three.module.js" />
+    <link rel="modulepreload" href="js/graph/three-renderer.js" />
+    <link rel="modulepreload" href="js/graph/layout.js" />
+    <link rel="modulepreload" href="js/graph/gpu.js" />
+    <link rel="modulepreload" href="vendor/three/three.core.js" />
+    <noscript><link rel="stylesheet" href="themes/bauhaus.css" /></noscript>
+    <link rel="stylesheet" href="settings.css" />
   </head>
   <body data-phase="categories">
     <div id="solveStrip" class="solve-strip" role="status" hidden>
@@ -238,7 +240,7 @@
         <form method="dialog"><button class="modal-close-btn" aria-label="Đóng">&times;</button></form>
       </div>
       <div class="modal-search-wrapper">
-        <input type="text" id="addCourseSearch" class="modal-search-input" placeholder="Tìm kiếm theo mã môn hoặc tên môn..." autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+        <input type="text" id="addCourseSearch" class="modal-search-input" aria-label="Tìm kiếm theo mã môn hoặc tên môn..." placeholder="Tìm kiếm theo mã môn hoặc tên môn..." autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
       </div>
       <div class="modal-course-list" id="addCourseList"></div>
     </dialog>
@@ -256,6 +258,6 @@
         <select id="themeSelect"><option value="bauhaus">Bauhaus</option><option value="regular">Regular</option><option value="simple">Simple</option></select></label>
     </div>
 
-    <script type="module" src="/js/main.js"></script>
+    <script type="module" src="js/main.js"></script>
   </body>
 </html>

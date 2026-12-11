@@ -62,27 +62,26 @@ def _get_json(url: str) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _post_json(url: str, payload: dict) -> dict:
-    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(url, data=data, method="POST")
-    req.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode("utf-8"))
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--majors", default="all", help="comma-separated majors or 'all' (default)")
     args = parser.parse_args()
     if sys.platform == "win32":
-        try:
-            sys.stdout.reconfigure(encoding="utf-8")
-        except Exception:
-            pass
+        reconfigure = getattr(sys.stdout, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8")
+            except (OSError, ValueError):
+                pass
 
-    with service._results._lock:
-        service._results._items.clear()
+    service.clear_result_cache()
     timing_log.clear_logs()
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), web_app.Handler)
+    port = server.server_port
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{port}"
 
     majors = ALL_MAJORS if args.majors == "all" else [m.strip() for m in args.majors.split(",") if m.strip()]
     unknown = [m for m in majors if m not in ALL_MAJORS]
@@ -99,16 +98,7 @@ def main() -> int:
 
     total = len(runs)
     last_summary = None
-    prev_timing_enabled = web_app.ENABLE_TIMING_LOG
-    web_app.ENABLE_TIMING_LOG = True
-    server = None
-    thread = None
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", 0), web_app.Handler)
-        port = server.server_port
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        base = f"http://127.0.0.1:{port}"
         for idx, (case_id, cohort, major, trigger, params) in enumerate(runs, start=1):
             query_dict = {
                 "case": case_id,
@@ -126,8 +116,8 @@ def main() -> int:
             cache_hit = bool(plan_payload.get("cache_hit", False))
             status = str(plan_payload.get("status", "UNKNOWN"))
 
-            last_summary = _post_json(
-                f"{base}/api/log-timing",
+            # Recorded directly: the HTTP endpoint is debug-only and rate limited.
+            last_summary = timing_log.record_timing(
                 {
                     "source": "benchmark-http",
                     "trigger": trigger,
@@ -149,12 +139,9 @@ def main() -> int:
                 f"status={status:<10} client={client_ms:>7.2f} ms | solver={solver_ms} ms"
             )
     finally:
-        if server is not None:
-            server.shutdown()
-            server.server_close()
-        if thread is not None:
-            thread.join(timeout=5)
-        web_app.ENABLE_TIMING_LOG = prev_timing_enabled
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
 
     if last_summary:
         cold_c = last_summary["summary"]["cold_solves"]["client"]

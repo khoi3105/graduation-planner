@@ -12,7 +12,8 @@ MỞ RỘNG (Nhiệm vụ 1 - Học phần tương đương, xem docs/EQUIVALENT
   Sinh viên chỉ được tích lũy tối đa 1 môn trong nhóm tương đương, tránh tính trùng tín chỉ 2 lần.
 """
 
-from typing import Dict, List, Optional, Any
+from typing import Dict, Any
+
 from ortools.sat.python import cp_model
 
 
@@ -47,10 +48,10 @@ def add_mutually_exclusive_constraints(
 
     for group in mutually_exclusive_groups or []:
         if group and len(group) > 1:
-            model.Add(sum(y[i] for i in group) <= max_courses)
+            model.add(sum(y[i] for i in group) <= max_courses)
 
     # SOS1 cho các nhóm học phần tương đương (chỉ khi có dữ liệu từ preprocessor)
     for eq in data.get("equivalent_index_groups", []) or []:
         members = eq["members"]
         if len(members) > 1:
-            model.Add(sum(y[i] for i in members) <= 1)
+            model.add(sum(y[i] for i in members) <= 1)

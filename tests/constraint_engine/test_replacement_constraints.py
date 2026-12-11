@@ -1,24 +1,28 @@
 """MTD-03: helper + hook solver (feature-gated). Dữ liệu giả lập, đối chiếu bằng brute force độc lập."""
-import itertools
 
 import pytest
 from ortools.sat.python import cp_model
 
-from constraints_engine.flags import ConstraintBit
-from constraints_engine.solver import build_cpsat_academic_model, solve_academic_plan
 from constraints_engine.preprocessor import prepare_academic_data
-from mvp.schema import Course, Group, SolverConfig
+from constraints_engine.solver import build_cpsat_academic_model, solve_academic_plan
+from curriculum.schema import Course, Group, SolverConfig
 
 MASK = 0b11111  # bit 0..4
 
 
-def fixture(b_terms=(1,), a_terms=(1,), horizon=2, cmax=6):
+def fixture(
+    b_terms: tuple[int, ...] = (1,),
+    a_terms: tuple[int, ...] = (1,),
+    horizon: int = 2,
+    cmax: int = 6,
+):
+    cohort_year: int = 2025
     g_m = Group("REQ", "bắt buộc", 3, ["M"])
     g_e = Group("ELEC", "tự chọn", 3, ["A", "B"])
     courses = [
         Course("M", "Bắt buộc", 3, [], [(1, 2025)], "Bắt buộc", g_m),
-        Course("A", "Tự chọn A", 3, [], [(t + 1, 2025) for t in a_terms], "Tự chọn", g_e),
-        Course("B", "Tự chọn B", 3, [], [(t + 1, 2025) for t in b_terms], "Tự chọn", g_e),
+        Course("A", "Tự chọn A", 3, [], [(t + 1, cohort_year) for t in a_terms], "Tự chọn", g_e),
+        Course("B", "Tự chọn B", 3, [], [(t + 1, cohort_year) for t in b_terms], "Tự chọn", g_e),
     ]
     cfg = SolverConfig(min_credits_per_term=0, max_credits_per_term=cmax, max_terms=horizon)
     return [g_m, g_e], courses, cfg
@@ -40,14 +44,14 @@ def placed(out):
 BASE = dict(current_term=0, t_base=2, c_base=6, required=["B"], excluded=["A"])
 
 
-def test_swap_ok_when_B_open_in_deadline():
+def test_swap_ok_when_b_open_in_deadline():
     out = run(BASE, b_terms=(1,))
     assert out.status in ("OPTIMAL", "FEASIBLE")
     p = placed(out)
     assert "A" not in p and "B" in p and p["B"] + 1 <= BASE["t_base"]
 
 
-def test_deadline_blocks_B_only_open_after_deadline():
+def test_deadline_blocks_b_only_open_after_deadline():
     # B chỉ mở ở kỳ index 2 nhưng horizon 3, T_base=2 -> INFEASIBLE dù horizon rộng.
     assert run(dict(BASE), b_terms=(2,), horizon=3).status == "INFEASIBLE"
     # Đối chứng: nới hạn chót lên 3 thì khả thi và B nằm ở kỳ 2.
@@ -114,14 +118,12 @@ def test_boundary_and_deadline_are_separate_helpers():
     groups, courses, cfg = fixture()
     data = prepare_academic_data(groups, courses, cfg, num_terms=2, terms_per_year=2, cohort=2025,
                                  replacement=dict(BASE, current_term=1))
-    from ortools.sat.python import cp_model
     m = cp_model.CpModel()
-    x = {(i, t): m.NewBoolVar(f"x{i}{t}") for i in range(data["Nc"]) for t in range(data["Ns"])}
-    y = {i: m.NewBoolVar(f"y{i}") for i in range(data["Nc"])}
+    x = {(i, t): m.new_bool_var(f"x{i}{t}") for i in range(data["Nc"]) for t in range(data["Ns"])}
+    y = {i: m.new_bool_var(f"y{i}") for i in range(data["Nc"])}
     assert add_future_term_boundary_constraints(m, x, y, data)[0].startswith("FUTURE_BOUNDARY")
     assert add_finish_deadline_constraints(m, x, y, data)[0].startswith("DEADLINE")
 
 
 def test_t_base_zero_forbids_all_future_without_moving_current_term():
-    groups, courses, cfg = fixture()
     assert run(dict(BASE, t_base=0, c_base=0)).status == "INFEASIBLE"

@@ -7,7 +7,7 @@ from constraints_engine.exporter import (
 )
 from constraints_engine.solver import DiagnosticReport, RelaxationStep, RootCauseType
 from constraints_engine.wrapper import ConstraintRegistry
-from mvp.schema import ScheduledCourse, SolverOutput, TermSchedule
+from curriculum.schema import ScheduledCourse, SolverOutput, TermSchedule
 
 
 def sample_output():
