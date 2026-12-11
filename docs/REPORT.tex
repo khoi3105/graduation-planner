@@ -46,6 +46,8 @@
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\footrulewidth}{0.4pt}
 \renewcommand{\arraystretch}{1.2}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash\hyphenpenalty=10000\exhyphenpenalty=10000}p{#1}}
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash\hyphenpenalty=10000\exhyphenpenalty=10000}p{#1}}
 \captionsetup[table]{justification=centering,singlelinecheck=false,labelfont={bf,color=blue!80!black},textfont={bf,color=blue!80!black},skip=6pt}
 
 % Section formatting (Report_Socket style)
@@ -229,7 +231,7 @@ Table~\ref{tab:abs} states what each raw item becomes and what is deliberately d
 
 \begin{table}[H]
 \centering\small
-\begin{tabularx}{\textwidth}{@{}p{3.3cm}p{3.2cm}X@{}}
+\begin{tabularx}{\textwidth}{@{}L{3.3cm}L{3.2cm}X@{}}
 \toprule
 Raw input & Abstract object & Discarded (why it is safe) \\ \midrule
 Course code, name, credit text & $i\in V$, $W_i$ & Names and descriptions do not affect feasibility. \\
@@ -314,7 +316,7 @@ The prototype is a working web application rather than a Streamlit script: a Pyt
 \subsection{Testing, Reflection and Improvement}\label{sec:ct-test}
 \begin{table}[H]
 \centering\small
-\begin{tabularx}{\textwidth}{@{}p{4.3cm}Xc@{}}
+\begin{tabularx}{\textwidth}{@{}L{4.3cm}Xc@{}}
 \toprule
 Scenario / edge case & Expected behaviour & Covered by \\ \midrule
 All nine majors, two student profiles & \code{OPTIMAL} plan, $138$ credits (18/18 runs) & runner \\
@@ -438,7 +440,7 @@ Hence an exact solver with strong pruning is a necessity, not a convenience. Tab
 
 \begin{table}[H]
 \centering\small
-\begin{tabularx}{\textwidth}{@{}p{3.3cm}XX@{}}
+\begin{tabularx}{\textwidth}{@{}L{3.3cm}XX@{}}
 \toprule
 Alternative & Problem & Compared with CP-SAT \\ \midrule
 Greedy / heuristics (DAG depth, course rarity, Bin Packing heuristics~\cite{coffman1996}, list scheduling~\cite{graham1966}) & Fast, but not optimal, and by consequence~3 not guaranteed to find a valid plan on a fixed horizon; ignores offerings, selection and floors & Returns \code{OPTIMAL} or \emph{proves} \code{INFEASIBLE}, which feeds the fallback relaxation \\
@@ -571,7 +573,7 @@ Table~\ref{tab:theory-vs-obs} contrasts the worst-case theoretical complexity of
 
 \begin{table}[H]
 \centering\small
-\begin{tabularx}{\textwidth}{@{}p{3.0cm}p{3.6cm}p{2.5cm}X@{}}
+\begin{tabularx}{\textwidth}{@{}L{3.0cm}L{3.6cm}L{2.5cm}X@{}}
 \toprule
 Stage & Theoretical worst-case & Configured cap & Observed runtime ($n=270$ / $100$) \\ \midrule
 Warm-cache lookup & $O(1)$ (LRU hash map) & --- & Mean $5.20$\,ms, median $4.18$\,ms, P95 $14.40$\,ms ($n=100$, incl.\ HTTP) \\

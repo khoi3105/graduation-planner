@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import urllib.error
 import urllib.request
@@ -137,7 +138,42 @@ def _http_request(url: str, *, method: str = "GET", body: bytes | None = None):
         return err.code, err.headers.get("Content-Type", ""), err.read()
 
 
+def test_http_timing_endpoints_disabled_by_default(tmp_path, monkeypatch):
+    if os.environ.get("PLANNER_TIMING_LOG") != "1":
+        assert web_app.ENABLE_TIMING_LOG is False
+
+    monkeypatch.setattr(web_app, "ENABLE_TIMING_LOG", False)
+    monkeypatch.setattr(timing_log, "LOG_DIR", tmp_path)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), web_app.Handler)
+    port = server.server_port
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{port}"
+
+    try:
+        post_status, _, post_body = _http_request(
+            f"{base}/api/log-timing",
+            method="POST",
+            body=json.dumps({"client_elapsed_ms": 50}).encode("utf-8"),
+        )
+        assert post_status == 404
+        assert json.loads(post_body.decode("utf-8"))["status"] == "ERROR"
+
+        get_status, _, get_body = _http_request(f"{base}/api/log-timing")
+        assert get_status == 404
+        assert json.loads(get_body.decode("utf-8"))["status"] == "ERROR"
+
+        assert not (tmp_path / timing_log.RAW_FILENAME).exists()
+        assert not (tmp_path / timing_log.SUMMARY_FILENAME).exists()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
 def test_http_timing_endpoints_and_cache_hit(tmp_path, monkeypatch):
+    monkeypatch.setattr(web_app, "ENABLE_TIMING_LOG", True)
     monkeypatch.setattr(timing_log, "LOG_DIR", tmp_path)
     with service._results._lock:
         service._results._items.clear()

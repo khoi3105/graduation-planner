@@ -35,6 +35,9 @@ API_TIMING_LOG_PATH = "/api/log-timing"
 MAX_LOG_BODY_BYTES = 65536
 # Raw exception text can leak paths and internals, so it is only sent when explicitly enabled.
 EXPOSE_ERRORS = os.environ.get("PLANNER_DEBUG") == "1"
+# Timing telemetry re-reads the JSONL file and rewrites the summary on every POST, so keep it opt-in.
+ENABLE_TIMING_LOG = os.environ.get("PLANNER_TIMING_LOG") == "1"
+TIMING_DISABLED_MSG = "Timing log is disabled. Set PLANNER_TIMING_LOG=1 or pass --enable-timing-log to enable."
 
 
 # --- backwards-compatible names -------------------------------------------------------------
@@ -102,6 +105,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == API_RUN_PATH or url.path.startswith("/api/run"):
             self._handle_run(url.query)
         elif url.path == API_TIMING_LOG_PATH:
+            if not ENABLE_TIMING_LOG:
+                self.send_json({"status": "ERROR", "error": TIMING_DISABLED_MSG}, 404)
+                return
             self.send_json(summarize_log())
         else:
             self._serve_static(url.path)
@@ -110,6 +116,9 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path != API_TIMING_LOG_PATH:
             self.send_json({"status": "ERROR", "error": "Not found"}, 404)
+            return
+        if not ENABLE_TIMING_LOG:
+            self.send_json({"status": "ERROR", "error": TIMING_DISABLED_MSG}, 404)
             return
         self._handle_log_timing()
 
@@ -191,10 +200,18 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    global ENABLE_TIMING_LOG
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument(
+        "--enable-timing-log",
+        action="store_true",
+        default=ENABLE_TIMING_LOG,
+        help="Enable /api/log-timing endpoints (or set PLANNER_TIMING_LOG=1).",
+    )
     args = parser.parse_args()
+    ENABLE_TIMING_LOG = args.enable_timing_log
 
     if sys.platform == "win32" and isinstance(sys.stdout, TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")

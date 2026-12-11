@@ -1,6 +1,33 @@
 // Measure parameter-change -> solver response duration (ms) and persist to backend logs/.
 const TIMING_ENDPOINT = "/api/log-timing";
+const TIMING_STORAGE_KEY = "ctplanner.paramTiming";
 const entries = [];
+
+export function isParamTimingEnabled() {
+  if (typeof window === "undefined") return false;
+  try {
+    const param = new URLSearchParams(window.location?.search || "").get("timing");
+    if (param === "1") return true;
+    if (param === "0") return false;
+  } catch { /* ignore invalid location */ }
+  try {
+    return localStorage.getItem(TIMING_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setParamTimingEnabled(enabled) {
+  if (typeof window === "undefined") return false;
+  const flag = Boolean(enabled);
+  try {
+    if (flag) localStorage.setItem(TIMING_STORAGE_KEY, "1");
+    else localStorage.removeItem(TIMING_STORAGE_KEY);
+    return flag;
+  } catch {
+    return false;
+  }
+}
 
 function statsFor(items) {
   if (!items.length) {
@@ -34,10 +61,17 @@ export function getSessionTimingStats() {
 }
 
 if (typeof window !== "undefined") {
-  window.__paramTiming = { entries, getStats: getSessionTimingStats };
+  window.__paramTiming = {
+    entries,
+    getStats: getSessionTimingStats,
+    isEnabled: isParamTimingEnabled,
+    enable: () => setParamTimingEnabled(true),
+    disable: () => setParamTimingEnabled(false),
+  };
 }
 
 export function reportParamTiming(record) {
+  if (!isParamTimingEnabled()) return null;
   const clientElapsedMs = Number(Number(record?.client_elapsed_ms ?? 0).toFixed(2));
   const solverElapsedMs =
     typeof record?.solver_elapsed_ms === "number" && Number.isFinite(record.solver_elapsed_ms)

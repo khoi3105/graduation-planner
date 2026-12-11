@@ -84,12 +84,6 @@ def main() -> int:
         service._results._items.clear()
     timing_log.clear_logs()
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), web_app.Handler)
-    port = server.server_port
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    base = f"http://127.0.0.1:{port}"
-
     majors = ALL_MAJORS if args.majors == "all" else [m.strip() for m in args.majors.split(",") if m.strip()]
     unknown = [m for m in majors if m not in ALL_MAJORS]
     if unknown:
@@ -105,7 +99,16 @@ def main() -> int:
 
     total = len(runs)
     last_summary = None
+    prev_timing_enabled = web_app.ENABLE_TIMING_LOG
+    web_app.ENABLE_TIMING_LOG = True
+    server = None
+    thread = None
     try:
+        server = ThreadingHTTPServer(("127.0.0.1", 0), web_app.Handler)
+        port = server.server_port
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{port}"
         for idx, (case_id, cohort, major, trigger, params) in enumerate(runs, start=1):
             query_dict = {
                 "case": case_id,
@@ -146,9 +149,12 @@ def main() -> int:
                 f"status={status:<10} client={client_ms:>7.2f} ms | solver={solver_ms} ms"
             )
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=5)
+        if server is not None:
+            server.shutdown()
+            server.server_close()
+        if thread is not None:
+            thread.join(timeout=5)
+        web_app.ENABLE_TIMING_LOG = prev_timing_enabled
 
     if last_summary:
         cold_c = last_summary["summary"]["cold_solves"]["client"]
