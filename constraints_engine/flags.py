@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 MODULE ĐỊNH NGHĨA CỜ RÀNG BUỘC NHỊ PHÂN (BITMASK CONSTRAINT FLAGS)
-File: ComputationalThinking_Group3/constraints_engine/flags.py
+File: graduation-planner/constraints_engine/flags.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 """
 

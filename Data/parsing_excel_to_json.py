@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 MODULE PARSER TỔNG QUÁT: CHUYỂN ĐỔI EXCEL KẾ HOẠCH MỞ HỌC PHẦN SANG JSON
-Vị trí: ComputationalThinking_Group3/Data/parsing_excel_to_json.py
+Vị trí: graduation-planner/Data/parsing_excel_to_json.py
 
 Tự động thích ứng với cấu trúc file của nhiều khoa/trường khác nhau:
   1. Tự động tìm kiếm file Excel và tự dò Sheet chứa dữ liệu phù hợp.

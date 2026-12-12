@@ -2,7 +2,7 @@
 """
 TRÌNH ĐIỀU PHỐI & GIẢI TOÁN TOÀN DIỆN (OR-TOOLS CP-SAT SOLVER ORCHESTRATOR)
 MODULE 4: SOLVER ENGINE & FALLBACK RELAXATION
-File: ComputationalThinking_Group3/constraints_engine/solver.py
+File: graduation-planner/constraints_engine/solver.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 Thành viên phụ trách: Ngọc (Module 4) + Nhân (Module 3)
 

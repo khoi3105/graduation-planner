@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 RÀNG BUỘC 9 (BIT 8): LỘ TRÌNH KHÓA ĐÀO TẠO & TIẾN ĐỘ THỜI GIAN (COHORT & TIMELINE SCHEDULE)
-File: ComputationalThinking_Group3/constraints_engine/constraints/constraints_cohort_schedule.py
+File: graduation-planner/constraints_engine/constraints/constraints_cohort_schedule.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 
 Mô tả & Cải tiến:

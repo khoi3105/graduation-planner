@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 MODULE TIỀN XỬ LÝ & BIỂU DIỄN DỮ LIỆU SIÊU ĐỒ THỊ (DATA PREPROCESSOR & HYPERGRAPH BUILDER)
-File: ComputationalThinking_Group3/constraints_engine/preprocessor.py
+File: graduation-planner/constraints_engine/preprocessor.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 
 Hiện thực hóa toàn diện cấu trúc toán học theo MATHEMATICAL_FORMULATION.md:

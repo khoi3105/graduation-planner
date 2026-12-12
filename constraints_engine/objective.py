@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 HÀM MỤC TIÊU ĐA TẦNG & GIẢI HÒA (HIERARCHICAL OBJECTIVE WITH TIE-BREAKING)
-File: ComputationalThinking_Group3/constraints_engine/objective.py
+File: graduation-planner/constraints_engine/objective.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 
 Hiện thực hóa toàn diện Mục "HÀM MỤC TIÊU ĐA TẦNG & GIẢI HÒA" trong MATHEMATICAL_FORMULATION.md:

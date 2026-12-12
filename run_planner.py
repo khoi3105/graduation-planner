@@ -1,6 +1,6 @@
 """
 TỆP THỰC THI CHÍNH: QUY HOẠCH LỘ TRÌNH TỐT NGHIỆP BẰNG CONSTRAINTS_ENGINE (CP-SAT)
-File: ComputationalThinking_Group3/run_planner.py
+File: graduation-planner/run_planner.py
 
 Cách sử dụng:
     # 1. Chế độ MVP (Mặc định: chỉ chạy 1 kết quả tối ưu cho sinh viên, không chạy kịch bản phụ)

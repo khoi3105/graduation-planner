@@ -147,8 +147,8 @@ flowchart TB
 
 ```bash
 # 1. Clone repository
-git clone https://github.com/khoi3105/ComputationalThinking_Group3.git
-cd ComputationalThinking_Group3
+git clone https://github.com/khoi3105/graduation-planner.git
+cd graduation-planner
 
 # 2. Cài đặt thư viện với uv (Khuyến nghị)
 uv sync
@@ -215,7 +215,7 @@ Trên giao diện web có sẵn 3 preset cấu hình nhanh (**Default** `10–20
 <summary>Xem chi tiết cấu trúc thư mục dự án</summary>
 
 ```text
-ComputationalThinking_Group3/
+graduation-planner/
 ├── constraints_engine/          # Lõi giải toán CP-SAT, 9-Bitmask constraints & Fallback Relaxation
 │   ├── constraints/             # Các module ràng buộc độc lập (uniqueness, offering, DAG, ...)
 │   ├── CONSTRAINTS_ARCHITECTURE.md

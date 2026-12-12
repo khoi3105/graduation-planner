@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 HÀM WRAPPER & BỘ ĐĂNG KÝ RÀNG BUỘC THEO MÔ HÌNH PLUGIN (DYNAMIC RULE REGISTRY)
-File: ComputationalThinking_Group3/constraints_engine/wrapper.py
+File: graduation-planner/constraints_engine/wrapper.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 
 Kiến trúc mở rộng Plug-and-Play:

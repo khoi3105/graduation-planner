@@ -1,6 +1,6 @@
 """
 GÓI RÀNG BUỘC TOÁN HỌC (CONSTRAINTS MODULE)
-File: ComputationalThinking_Group3/constraints_engine/constraints/__init__.py
+File: graduation-planner/constraints_engine/constraints/__init__.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 """
 

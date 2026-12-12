@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 TẦNG PHÂN TÍCH XUNG ĐỘT TOÀN DIỆN (CONFLICT ANALYSIS LAYER)
-File: ComputationalThinking_Group3/constraints_engine/conflict_analyzer.py
+File: graduation-planner/constraints_engine/conflict_analyzer.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 Thành viên phụ trách: Ngọc (Module 4 - Nhiệm vụ 2 & 3)
 

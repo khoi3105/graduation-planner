@@ -1,6 +1,6 @@
 """
 GÓI RÀNG BUỘC & BỘ GIẢI QUY HOẠCH HỌC TẬP (CONSTRAINTS ENGINE PACKAGE)
-File: ComputationalThinking_Group3/constraints_engine/__init__.py
+File: graduation-planner/constraints_engine/__init__.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 
 Package này cung cấp toàn bộ các công cụ:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 MÔ-ĐUN TRỢ GIÚP: DIỆN MIỄN GIẢM SINH VIÊN NĂM CUỐI (SENIOR EXEMPTION HELPER)
-File: ComputationalThinking_Group3/constraints_engine/constraints/constraints_senior_exemption.py
+File: graduation-planner/constraints_engine/constraints/constraints_senior_exemption.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 
 Chức năng:

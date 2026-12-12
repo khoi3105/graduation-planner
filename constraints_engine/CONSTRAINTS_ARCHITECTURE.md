@@ -3,7 +3,7 @@
 
 > **Dự án:** Trợ lý ảo Quy hoạch Lộ trình Tốt nghiệp Cá nhân hóa  
 > **Môn học:** Tư duy tính toán (CSC10014) -- Nhóm 3  
-> **Thư mục làm việc:** `ComputationalThinking_Group3/constraints_engine/`  
+> **Thư mục làm việc:** `graduation-planner/constraints_engine/`  
 
 ---
 
@@ -34,7 +34,7 @@
 ## 1. SƠ ĐỒ CẤU TRÚC THƯ MỤC & TỆP CHI TIẾT
 
 ```text
-ComputationalThinking_Group3/
+graduation-planner/
 │
 ├── curriculum/                                 # [GÓI SCHEMA & BỘ CHUYỂN ĐỔI DỮ LIỆU CTĐT] (trước đây là mvp/)
 │   ├── schema.py                               # Định nghĩa dataclass: Course, Group, SolverConfig, SolverOutput
@@ -304,7 +304,7 @@ Hệ thống bảo đảm chuẩn đầu ra tốt nghiệp thông qua cơ chế 
 ### 3.5. Cơ chế Xóa bỏ Hardcode & Cấu hình Động theo Profile Sinh viên
 
 Hệ thống đã **loại bỏ 100% hardcode** trong toàn bộ động cơ ràng buộc:
-- **Ngưỡng số học & Trọng số:** Quản lý tập trung trong file [config.yaml](file:///e:/TDTT/ComputationalThinking_Group3/constraints_engine/config.yaml).
+- **Ngưỡng số học & Trọng số:** Quản lý tập trung trong file [config.yaml](config.yaml).
 - **Hồ sơ sinh viên (Objective Profiles):** Hỗ trợ điều chỉnh linh hoạt mục tiêu tối ưu qua tham số `objective_profile`:
   - **`BALANCED` (Mặc định):** $M_1=10000, M_2=100, w_1=10, w_2=5$ (Cân đối hoàn hảo giữa học đúng tiến độ và phân bố tải đều 15-18 TC/kỳ).
   - **`FAST_TRACK`:** $M_1=25000, M_2=20, w_1=15, w_2=5$ (Đẩy tải tối đa lên các kỳ đầu sát trần 20 TC, hoàn thành toàn bộ CTĐT trong 3 - 3.5 năm).

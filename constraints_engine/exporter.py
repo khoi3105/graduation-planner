@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 MODULE XUẤT LỘ TRÌNH HỌC TẬP SANG ĐỊNH DẠNG JSON (SCHEDULE EXPORTER)
-File: ComputationalThinking_Group3/constraints_engine/exporter.py
+File: graduation-planner/constraints_engine/exporter.py
 Đồ án Tư duy tính toán (CSC10014) - Nhóm 3
 
 Chức năng:
@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Union
 
-# Thư mục gốc chứa run_planner.py (ComputationalThinking_Group3)
+# Thư mục gốc chứa run_planner.py (graduation-planner)
 _PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -113,7 +113,7 @@ def export_schedule_to_json(
 ) -> str:
     """
     Xuất đối tượng SolverOutput ra file JSON trên đĩa (mặc định không lấy dòng status/OPTIMAL).
-    Mặc định lưu vào cùng thư mục với run_planner.py (ComputationalThinking_Group3).
+    Mặc định lưu vào cùng thư mục với run_planner.py (graduation-planner).
     
     Args:
         output: Đối tượng SolverOutput trả về từ solve_academic_plan()

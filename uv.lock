@@ -32,7 +32,7 @@ wheels = [
 ]
 
 [[package]]
-name = "computationalthinking-group3"
+name = "graduation-planner"
 version = "1.0.0"
 source = { virtual = "." }
 dependencies = [

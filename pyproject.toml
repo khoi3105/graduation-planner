@@ -1,5 +1,5 @@
 [project]
-name = "computationalthinking-group3"
+name = "graduation-planner"
 version = "1.0.0"
 description = "Curriculum scheduling with CP-SAT"
 requires-python = ">=3.11"
