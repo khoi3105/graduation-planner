@@ -8,7 +8,8 @@
 [![OR-Tools](https://img.shields.io/badge/Solver-OR--Tools%20CP--SAT-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://developers.google.com/optimization)
 [![Three.js](https://img.shields.io/badge/Graph-Three.js-000000?style=for-the-badge&logo=threedotjs&logoColor=white)](https://threejs.org/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge)](LICENSE)
-[![Live Demo](https://img.shields.io/badge/Demo-Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://graduation-planner.onrender.com/)
+[![Web App (Railway)](https://img.shields.io/badge/Web%20App-Railway-0B0D0E?style=for-the-badge&logo=railway&logoColor=white)](https://graduation-planner.up.railway.app/)
+[![Web App (Render)](https://img.shields.io/badge/Web%20App-Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://graduation-planner.onrender.com/)
 
 *Đồ án môn học **CSC10014 – Tư duy tính toán (Computational Thinking)** · Nhóm 3 · Khoa Công nghệ Thông tin, Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM*
 
@@ -41,35 +42,38 @@ Việc lập kế hoạch học tập toàn khóa cho sinh viên đại học th
 
 ---
 
-## 🚀 Demo
+## 🚀 Web App
 
-- **Live Website:** [https://graduation-planner.onrender.com/](https://graduation-planner.onrender.com/)
+- **Railway:** [https://graduation-planner.up.railway.app/](https://graduation-planner.up.railway.app/)
+- **Render:** [https://graduation-planner.onrender.com/](https://graduation-planner.onrender.com/)
 
 ---
 
 ## 🧠 How It Works
 
-Hệ thống sử dụng bộ giải **Google OR-Tools CP-SAT** (*Constraint Programming - Satisfiability*) kết hợp kỹ thuật *Conflict-Driven Clause Learning (CDCL)* và *Integer Programming* để giải quyết bài toán rời rạc theo chu kỳ mở môn ($t \bmod 3$ hoặc $t \bmod 2$), cho thời gian giải trung bình **0.05s – 0.15s** cho toàn khóa 12 học kỳ.
+Hệ thống sử dụng bộ giải **Google OR-Tools CP-SAT** (*Constraint Programming - Satisfiability*) kết hợp *Conflict-Driven Clause Learning (CDCL)*, lan truyền ràng buộc và nới lỏng tuyến tính để giải bài toán lập lịch theo chu kỳ mở môn ($t \bmod 3$ hoặc $t \bmod 2$). Trên bộ kiểm thử 270 lượt chạy lạnh, thời gian giải trung vị đạt **~0.21s** (trung bình **~0.20s** ở cấu hình mặc định) cho toàn khóa 12 học kỳ và **~5ms** khi có cache.
 
 ### Hàm mục tiêu phân tầng (Hierarchical Objective)
 
-Bộ giải tối ưu hóa lộ trình theo tổ hợp tuyến tính có trọng số:
+Bộ giải tối thiểu hóa hàm mục tiêu tuyến tính kết hợp 4 tầng với trọng số phân cấp:
 
-$$\max \left( M_1 \cdot Z_{\text{progress}} - M_2 \cdot Z_{\text{balance}} + w_1 \cdot Z_{\text{depth}} + w_2 \cdot Z_{\text{rarity}} - Z_{\text{soft}} \right)$$
+$$\min Z = M_1 \cdot Z_{\text{main}} + M_2 \cdot Z_{\text{balance}} + Z_{\text{tie}} + Z_{\text{soft}}$$
 
 Trong đó:
-- $Z_{\text{progress}}$ (trọng số $M_1$): Tối đa hóa tiến độ tích lũy và ưu tiên hoàn thành môn học sớm nhất có thể.
-- $Z_{\text{balance}}$ (trọng số $M_2$): Giảm độ lệch tải tín chỉ mỗi kỳ so với mức lý tưởng $C_{\text{ideal}}$.
-- $Z_{\text{depth}}, Z_{\text{rarity}}$ (trọng số $w_1, w_2$): Ưu tiên học trước các môn có độ sâu tiên quyết lớn trên đồ thị DAG và các môn hiếm mở lớp.
-- $Z_{\text{soft}}$: Tổng các phạt mềm khi phải nới lỏng sàn tín chỉ hoặc ràng buộc phụ.
+- $Z_{\text{main}}$ (trọng số $M_1 = 10000$): Phạt chi phí dời kỳ để ưu tiên xếp sớm các môn trọng yếu:
+  $$Z_{\text{main}} = \sum_{i:\,P_i=0}\ \sum_{t=0}^{N_s-1} (t+1)\,\alpha_i\,x_{i,t}, \qquad \alpha_i = \big(w_1\,d_i + w_2\,r_i\big)\,W_i$$
+  với $d_i = |\mathrm{Desc}(i)| + 1$ là số môn phụ thuộc vào $i$ trên đồ thị DAG cộng $1$, $r_i = \max(1, N_s - \sum_t O_{i,t} + 1)$ là điểm độ hiếm mở lớp và $W_i$ là số tín chỉ của môn $i$.
+- $Z_{\text{balance}}$ (trọng số $M_2 = 100$): Giảm tổng độ lệch tải tín chỉ $|\ell_t - C_{\text{ideal}}|$ ở các kỳ đang học (miễn phạt tải nhẹ cho kỳ năm cuối khi đủ ngưỡng tích lũy và gán bằng $0$ cho kỳ sau khi tốt nghiệp).
+- $Z_{\text{tie}}$ (trọng số $1$): Thành phần phá đối xứng $\sum_{i: P_i=0} i \cdot y_i$ giúp chọn ổn định giữa các phương án đồng hạng.
+- $Z_{\text{soft}}$: Tổng phạt mềm cho phân bổ nhóm tự chọn chồng lấn (`CN_BB` $\rightarrow$ `CN_TC` $\rightarrow$ `CN_TD`) và các biến slack khi chạy chế độ nới lỏng chẩn đoán.
 
 ### Luồng xử lý 5 giai đoạn
 
-1. **Data Preprocessing:** Chuẩn hóa CTĐT, ánh xạ học phần tương đương (SOS1), dựng ma trận lịch mở môn và đồ thị tiên quyết DAG, định vị môn đã qua/môn nợ.
-2. **Fast Pre-Check (`prechecks.py`):** Kiểm tra điều kiện cần số học, phát hiện chu trình tiên quyết, đường găng vượt quá số kỳ học hoặc ghim môn bất hợp lệ trước khi gọi CP-SAT.
-3. **CP-SAT Modeling & Solving:** Khởi tạo biến quyết định $x_{i,t}, y_i$, nạp các ràng buộc qua 9-Bitmask controller và tối ưu hàm mục tiêu phân tầng.
-4. **Fallback Relaxation (khi `INFEASIBLE`):** Tự động thử nới lỏng tuần tự theo các tầng ít ảnh hưởng nhất (bỏ ghim $\rightarrow$ bỏ liên tục $\rightarrow$ nới mốc tín chỉ $\rightarrow$ nới sàn/trần tín chỉ $\rightarrow$ kéo dài số kỳ $\rightarrow$ nới lịch mở môn...) để tìm lộ trình giải cứu kèm báo cáo nguyên nhân `DiagnosticReport`.
-5. **Post-Processing & Explanation:** Sinh giải thích lý do xếp từng môn học, xác định đường găng và trả về JSON cho API/Web hoặc xuất ra file.
+1. **Data Validation & Preprocessing (`prechecks.py`, `preprocessor.py`):** Kiểm tra schema dữ liệu CTĐT và phát hiện chu trình tiên quyết bằng DFS, sau đó quy đổi học phần tương đương, dựng ma trận lịch mở môn, đồ thị tiên quyết DAG, chỉ tiêu nhóm và định vị môn đã qua/môn nợ.
+2. **Fast Pre-Check (`conflict_analyzer.py`):** Kiểm tra nhanh các điều kiện cần trong $O(N_c N_s + |E|)$ trước khi gọi CP-SAT, gồm tính hợp lệ của môn ghim, loại trừ môn bắt buộc, tổng sức chứa tín chỉ, quá tải ở kỳ bắt buộc và đường găng tiên quyết vượt số kỳ tối đa.
+3. **CP-SAT Modeling & Solving (`solver.py`):** Khởi tạo biến quyết định $x_{i,t}, y_i, \mathrm{alloc}_{i,g}$, nạp 9 ràng buộc qua 9-Bitmask controller (`flags.py`), áp dụng ghim/loại trừ môn và tối ưu hàm mục tiêu phân tầng $Z$ (giới hạn 15s, 4 workers).
+4. **Fallback Relaxation & Diagnosis (`conflict_analyzer.py`, `solver.py`):** Khi `INFEASIBLE`, kiểm tra cô lập môn ghim ở Tầng P, rồi thử nới lỏng tuần tự 10 tầng từ ít ảnh hưởng nhất đến sâu nhất (Tầng 0–9: cận sức chứa $\rightarrow$ liên tục $\rightarrow$ mốc tín chỉ $\rightarrow$ sàn/trần tín chỉ $\rightarrow$ kéo dài số kỳ $\rightarrow$ lịch mở môn $\rightarrow$ môn thay thế $\rightarrow$ tiên quyết $\rightarrow$ chỉ tiêu CTĐT $\rightarrow$ kết hợp nâng trần và mở môn) để tạo `DiagnosticReport`. Trên Web/API, hệ thống ẩn lịch giải cứu và trả về các phương án thông số đã kiểm chứng để sinh viên tự chọn áp dụng lại.
+5. **Post-Processing & Explanation (`planner/service.py`, `exporter.py`):** Chuẩn hóa gán nhóm theo thứ tự ưu tiên, tính đường găng, sinh giải thích lý do xếp từng môn học và trả về JSON cho API/Web hoặc xuất ra file.
 
 ---
 
@@ -87,14 +91,14 @@ flowchart TB
         WebApp["HTTP Server & Static Host<br/>web_app.py (/api/run)"]
         CLI["CLI Runner<br/>run_planner.py"]
         Service["Planner Service & LRU Cache<br/>planner/service.py"]
-        Precheck["Fast Pre-Check<br/>prechecks.py"]
     end
 
     subgraph Engine["Core Solver (constraints_engine/)"]
         Pre["Preprocessor<br/>preprocessor.py"]
+        Precheck["Fast Pre-Check<br/>conflict_analyzer.py"]
         Bitmask["9-Bitmask Constraints<br/>flags.py & constraints/"]
         Obj["Hierarchical Objective<br/>objective.py"]
-        CPSAT["CP-SAT Solver & Fallback<br/>solver.py"]
+        CPSAT["CP-SAT Solver & Fallback<br/>solver.py & conflict_analyzer.py"]
     end
 
     subgraph Data["Data Layer (Data/curriculum/)"]
@@ -106,10 +110,9 @@ flowchart TB
     UI & SimpleUI & Graph -->|GET /api/run| WebApp
     WebApp --> Service
     CLI --> Service
-    Service --> Precheck
-    Precheck --> Pre
-    Data --> Pre
-    Pre --> Bitmask --> Obj --> CPSAT
+    Data -->|prechecks.py| Service
+    Service --> Pre
+    Pre --> Precheck --> Bitmask --> Obj --> CPSAT
     CPSAT -->|JSON / Explanation| Service
 ```
 
@@ -123,7 +126,7 @@ flowchart TB
 | **Performance & Build** | Cython (biên dịch extension cho `constraints_engine` & `planner`), `uv` |
 | **Backend & API** | Python `http.server` (`ThreadingHTTPServer`), LRU Cache, Rate Limiter |
 | **Frontend & Visualization** | HTML5, CSS3 (Bauhaus / Regular / Simple), Vanilla JS (ES Modules), Three.js |
-| **Testing & Deployment** | `pytest`, `hypothesis`, Docker (multi-stage build), Render |
+| **Testing & Deployment** | `pytest`, `hypothesis`, Docker (multi-stage build), Railway, Render |
 
 ---
 
@@ -186,7 +189,7 @@ python run_planner.py
 | `min` / `max` | `10–20` / `14–25` | Sàn và trần tín chỉ cho phép trong mỗi học kỳ. |
 | `c_ideal` | `20` | Mức tín chỉ lý tưởng mỗi kỳ mà bộ giải hướng tới cân bằng. |
 | `m1`, `m2` | `10000`, `100` | Trọng số ưu tiên học sớm (`m1`) so với cân bằng tải tín chỉ (`m2`). |
-| `w1`, `w2` | `10`, `5` | Trọng số ưu tiên môn có độ sâu DAG lớn (`w1`) và môn hiếm mở (`w2`). |
+| `w1`, `w2` | `10`, `5` | Trọng số ưu tiên môn có nhiều môn phụ thuộc trên DAG (`w1`) và môn hiếm mở (`w2`). |
 | `fast_track` | `false` | Cho phép học vượt các môn thuộc năm trên nếu đã thỏa tiên quyết. |
 | `fallback` | `true` | Tự động kích hoạt Fallback Relaxation khi bài toán gốc vô nghiệm. |
 
@@ -261,7 +264,7 @@ Mã nguồn dự án được phát hành theo giấy phép **GNU General Public
 - **[Three.js](https://threejs.org/)** (MIT License): Thư viện dựng đồ thị tiên quyết 2D/3D tương tác tại [`frontend/vendor/three/`](frontend/vendor/three/LICENSE).
 - **[dtrung98/GPABookmarklet](https://github.com/dtrung98/GPABookmarklet)** (GPL-3.0): Tham khảo nguyên lý trích xuất bảng điểm từ Portal HCMUS trong [`frontend/js/importer.js`](frontend/js/importer.js).
 - **[NetworkX](https://networkx.org/)**, **[NumPy](https://numpy.org/)**, **[Pandas](https://pandas.pydata.org/)** & **[Hypothesis](https://hypothesis.readthedocs.io/)**: Hỗ trợ xử lý đồ thị, dữ liệu và kiểm thử thuộc tính.
-- **Khoa Công nghệ Thông tin, Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM** đã cung cấp chương trình đào tạo và kế hoạch mở môn tham khảo.
+
 
 ---
 *© 2026 Nhóm 3 · CSC10014 Tư duy tính toán · FIT, HCMUS.*
