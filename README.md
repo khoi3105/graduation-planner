@@ -53,7 +53,12 @@ Việc lập kế hoạch học tập toàn khóa cho sinh viên đại học th
 
 Hệ thống sử dụng bộ giải **Google OR-Tools CP-SAT** (*Constraint Programming - Satisfiability*) kết hợp *Conflict-Driven Clause Learning (CDCL)*, lan truyền ràng buộc và nới lỏng tuyến tính để giải bài toán lập lịch theo chu kỳ mở môn ($t \bmod 3$ hoặc $t \bmod 2$). Trên bộ kiểm thử 270 lượt chạy lạnh, thời gian giải trung vị đạt **~0.21s** (trung bình **~0.20s** ở cấu hình mặc định) cho toàn khóa 12 học kỳ và **~5ms** khi có cache.
 
-### Hàm mục tiêu phân tầng (Hierarchical Objective)
+### Chi tiết thuật toán
+
+<details>
+<summary>Xem hàm mục tiêu phân tầng (Hierarchical Objective) &amp; luồng xử lý 5 giai đoạn</summary>
+
+#### Hàm mục tiêu phân tầng (Hierarchical Objective)
 
 Bộ giải tối thiểu hóa hàm mục tiêu tuyến tính kết hợp 4 tầng với trọng số phân cấp:
 
@@ -67,7 +72,7 @@ Trong đó:
 - $Z_{\text{tie}}$ (trọng số $1$): Thành phần phá đối xứng $\sum_{i: P_i=0} i \cdot y_i$ giúp chọn ổn định giữa các phương án đồng hạng.
 - $Z_{\text{soft}}$: Tổng phạt mềm cho phân bổ nhóm tự chọn chồng lấn (`CN_BB` $\rightarrow$ `CN_TC` $\rightarrow$ `CN_TD`) và các biến slack khi chạy chế độ nới lỏng chẩn đoán.
 
-### Luồng xử lý 5 giai đoạn
+#### Luồng xử lý 5 giai đoạn
 
 1. **Data Validation & Preprocessing (`prechecks.py`, `preprocessor.py`):** Kiểm tra schema dữ liệu CTĐT và phát hiện chu trình tiên quyết bằng DFS, sau đó quy đổi học phần tương đương, dựng ma trận lịch mở môn, đồ thị tiên quyết DAG, chỉ tiêu nhóm và định vị môn đã qua/môn nợ.
 2. **Fast Pre-Check (`conflict_analyzer.py`):** Kiểm tra nhanh các điều kiện cần trong $O(N_c N_s + |E|)$ trước khi gọi CP-SAT, gồm tính hợp lệ của môn ghim, loại trừ môn bắt buộc, tổng sức chứa tín chỉ, quá tải ở kỳ bắt buộc và đường găng tiên quyết vượt số kỳ tối đa.
@@ -75,9 +80,22 @@ Trong đó:
 4. **Fallback Relaxation & Diagnosis (`conflict_analyzer.py`, `solver.py`):** Khi `INFEASIBLE`, kiểm tra cô lập môn ghim ở Tầng P, rồi thử nới lỏng tuần tự 10 tầng từ ít ảnh hưởng nhất đến sâu nhất (Tầng 0–9: cận sức chứa $\rightarrow$ liên tục $\rightarrow$ mốc tín chỉ $\rightarrow$ sàn/trần tín chỉ $\rightarrow$ kéo dài số kỳ $\rightarrow$ lịch mở môn $\rightarrow$ môn thay thế $\rightarrow$ tiên quyết $\rightarrow$ chỉ tiêu CTĐT $\rightarrow$ kết hợp nâng trần và mở môn) để tạo `DiagnosticReport`. Trên Web/API, hệ thống ẩn lịch giải cứu và trả về các phương án thông số đã kiểm chứng để sinh viên tự chọn áp dụng lại.
 5. **Post-Processing & Explanation (`planner/service.py`, `exporter.py`):** Chuẩn hóa gán nhóm theo thứ tự ưu tiên, tính đường găng, sinh giải thích lý do xếp từng môn học và trả về JSON cho API/Web hoặc xuất ra file.
 
+</details>
+
 ---
 
-## 🏗️ Architecture
+## 🏗️ Architecture & Tech Stack
+
+| Lớp hệ thống | Công nghệ / Thư viện |
+|---|---|
+| **Optimization & Graph** | Python 3.11+, Google OR-Tools (CP-SAT), NetworkX, NumPy, Pandas |
+| **Performance & Build** | Cython (biên dịch extension cho `constraints_engine` & `planner`), `uv` |
+| **Backend & API** | Python `http.server` (`ThreadingHTTPServer`), LRU Cache, Rate Limiter |
+| **Frontend & Visualization** | HTML5, CSS3 (Bauhaus / Regular / Simple), Vanilla JS (ES Modules), Three.js |
+| **Testing & Deployment** | `pytest`, `hypothesis`, Docker (multi-stage build), Railway, Render |
+
+<details>
+<summary>Xem sơ đồ kiến trúc hệ thống (Mermaid)</summary>
 
 ```mermaid
 flowchart TB
@@ -116,17 +134,7 @@ flowchart TB
     CPSAT -->|JSON / Explanation| Service
 ```
 
----
-
-## 🛠️ Tech Stack
-
-| Lớp hệ thống | Công nghệ / Thư viện |
-|---|---|
-| **Optimization & Graph** | Python 3.11+, Google OR-Tools (CP-SAT), NetworkX, NumPy, Pandas |
-| **Performance & Build** | Cython (biên dịch extension cho `constraints_engine` & `planner`), `uv` |
-| **Backend & API** | Python `http.server` (`ThreadingHTTPServer`), LRU Cache, Rate Limiter |
-| **Frontend & Visualization** | HTML5, CSS3 (Bauhaus / Regular / Simple), Vanilla JS (ES Modules), Three.js |
-| **Testing & Deployment** | `pytest`, `hypothesis`, Docker (multi-stage build), Railway, Render |
+</details>
 
 ---
 
@@ -163,7 +171,12 @@ python run_planner.py
 
 ---
 
-## 📘 Usage Guide
+## 📘 Usage Guide & Configuration
+
+Trên giao diện web có sẵn 3 preset cấu hình nhanh (**Default** `10–20 TC`, **Balanced** `10–18 TC, Ideal 14`, **Light Load** `10–14 TC, Ideal 10`) cùng chức năng nhập bảng điểm Portal/CSV/JSON, ghim/loại trừ môn và đồ thị tiên quyết 2D/3D.
+
+<details>
+<summary>Hướng dẫn thao tác chi tiết trên giao diện web</summary>
 
 1. **Chọn hồ sơ & chuyên ngành:** Mở nút **Menu** (hoặc bảng **Parameters**) để chọn Khóa (`K2023`–`K2026`), Chuyên ngành (`CNTT`, `KTPM`, `KHMT`, ...) hoặc các Test Case có sẵn.
 2. **Nhập bảng điểm cá nhân:**
@@ -176,11 +189,10 @@ python run_planner.py
    - Mở **Prerequisite graph** để quan sát đồ thị tiên quyết 2D/3D và đường găng.
 4. **Lưu & xuất kết quả:** Chọn **Save plan (.json)** để lưu lại toàn bộ cấu hình (bao gồm môn ghim/loại trừ) hoặc **Print / Save as PDF** để xuất bảng lộ trình theo học kỳ.
 
----
+</details>
 
-## ⚙️ Configuration
-
-Ứng dụng hỗ trợ tùy chỉnh trực tiếp trên giao diện (bảng **Parameters** & **Settings**) hoặc qua query string của API `/api/run`:
+<details>
+<summary>Bảng tham số cấu hình trên Web &amp; API <code>/api/run</code></summary>
 
 | Tham số | Mặc định (CLC / Đại trà) | Mô tả |
 |---|---|---|
@@ -193,11 +205,14 @@ python run_planner.py
 | `fast_track` | `false` | Cho phép học vượt các môn thuộc năm trên nếu đã thỏa tiên quyết. |
 | `fallback` | `true` | Tự động kích hoạt Fallback Relaxation khi bài toán gốc vô nghiệm. |
 
-Trên giao diện web còn có sẵn 3 preset cấu hình nhanh: **Default** (`10–20 TC`), **Balanced** (`10–18 TC`, `Ideal 14`), và **Light Load** (`10–14 TC`, `Ideal 10`).
+</details>
 
 ---
 
 ## 📂 Project Structure
+
+<details>
+<summary>Xem chi tiết cấu trúc thư mục dự án</summary>
 
 ```text
 ComputationalThinking_Group3/
@@ -215,11 +230,13 @@ ComputationalThinking_Group3/
 ├── docs/                        # Tài liệu báo cáo, đặc tả & hình ảnh minh họa
 ├── web_app.py                   # Entry point khởi chạy Web Server & API /api/run
 ├── run_planner.py               # Entry point chạy quy hoạch qua dòng lệnh (CLI)
-├── prechecks.py                 # Kiểm tra hợp lệ dữ liệu & điều kiện cần trước khi giải
+├── prechecks.py                 # Kiểm tra hợp lệ dữ liệu & chu trình tiên quyết
 ├── Dockerfile                   # Cấu hình đóng gói container (Cython build + runtime)
 ├── AGENTS.md                    # Tài liệu hướng dẫn chi tiết cho dữ liệu tùy chỉnh & CLI/API
 └── pyproject.toml               # Khai báo phụ thuộc và cấu hình môi trường Python
 ```
+
+</details>
 
 ---
 
