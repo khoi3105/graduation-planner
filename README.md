@@ -47,6 +47,8 @@ Việc lập kế hoạch học tập toàn khóa cho sinh viên đại học th
 - **Railway:** [https://graduation-planner.up.railway.app/](https://graduation-planner.up.railway.app/)
 - **Render:** [https://graduation-planner.onrender.com/](https://graduation-planner.onrender.com/)
 
+Hướng dẫn thao tác trên cả 3 giao diện: [Hướng dẫn sử dụng CT Planner](docs/HUONG_DAN_SU_DUNG.md).
+
 ---
 
 ## 🧠 How It Works
