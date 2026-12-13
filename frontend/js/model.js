@@ -1,5 +1,5 @@
 // Pure helpers that derive view data from the API payload.
-import {CATEGORY_LABELS} from "./config.js";
+import {CATEGORY_LABELS, GROUP_LABELS} from "./config.js";
 import {palette} from "./theme.js";
 
 /** @typedef {import("./types").Course} Course */
@@ -19,6 +19,11 @@ export const statusColorOf = (course) => palette().status[statusOf(course)];
 
 export function shortCategory(groupId) {
     return CATEGORY_LABELS[groupId] || groupId.replaceAll("_", " ");
+}
+
+export function groupLabel(groupId) {
+    if (!groupId) return "";
+    return GROUP_LABELS[groupId] || shortCategory(groupId);
 }
 
 export function shortName(name) {

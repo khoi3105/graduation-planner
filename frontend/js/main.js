@@ -498,8 +498,10 @@ function renderStatus() {
     const pins = currentPins();
     const excludes = currentExcludes();
     const unmet = new Set(unmetPins(data, pins));
+    const courseById = new Map((data.courses || []).map((course) => [course.id, course]));
     renderPinTray(ui.pinTray, pins, {
         unmet,
+        courseById,
         onUnpin: (id) => {
             const {[id]: _removed, ...rest} = pins;
             void applyPreferences({pins: rest});
@@ -507,6 +509,7 @@ function renderStatus() {
         onClear: () => applyPreferences({pins: {}}),
     });
     renderExcludeTray(ui.excludeTray, excludes, {
+        courseById,
         onUnexclude: (token) => {
             void applyPreferences({
                 excludes: currentExcludes().filter((t) => t !== token),

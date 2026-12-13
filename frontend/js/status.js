@@ -1,6 +1,7 @@
 // The banner (problems) and the pin tray (current pins). Both are plain DOM builders; the
 // controller decides when to show them.
 import {el} from "./dom.js";
+import {groupLabel} from "./model.js";
 
 /**
  * @param {HTMLElement} banner
@@ -32,9 +33,15 @@ export function hideBanner(banner) {
     banner.replaceChildren(); // an empty banner is hidden by CSS (:empty)
 }
 
+function chipTooltip(course) {
+    if (!course) return null;
+    const parts = [course.name, groupLabel(course.group_id)].filter(Boolean);
+    return parts.length ? parts.join("\n") : null;
+}
+
 /** One removable chip per pinned course, so a bad pin can always be undone. */
 /** `unmet` holds the ids of pins the returned plan does not actually keep. */
-export function renderPinTray(tray, pins, {unmet = new Set(), onUnpin, onClear}) {
+export function renderPinTray(tray, pins, {unmet = new Set(), courseById = new Map(), onUnpin, onClear}) {
     const entries = Object.entries(pins);
     if (!entries.length) {
         tray.replaceChildren();
@@ -47,11 +54,12 @@ export function renderPinTray(tray, pins, {unmet = new Set(), onUnpin, onClear})
         });
         remove.addEventListener("click", () => onUnpin(id));
         const isUnmet = unmet.has(id);
+        const tooltip = isUnmet ? "The solver could not keep this pin" : chipTooltip(courseById.get(id));
         return el(
             "span",
             {
                 class: ["pin-chip", isUnmet && "unmet"],
-                attrs: isUnmet ? {title: "The solver could not keep this pin"} : {}
+                attrs: tooltip ? {title: tooltip} : {}
             },
             [`${id} · term ${term}`, remove],
         );
@@ -66,7 +74,7 @@ export function renderPinTray(tray, pins, {unmet = new Set(), onUnpin, onClear})
 }
 
 /** One removable chip per excluded course (global or term). */
-export function renderExcludeTray(tray, excludes = [], {onUnexclude, onClear}) {
+export function renderExcludeTray(tray, excludes = [], {courseById = new Map(), onUnexclude, onClear}) {
     if (!tray) return;
     if (!excludes.length) {
         tray.replaceChildren();
@@ -81,7 +89,8 @@ export function renderExcludeTray(tray, excludes = [], {onUnexclude, onClear}) {
             text: "×",
         });
         remove.addEventListener("click", () => onUnexclude(token));
-        return el("span", {class: "pin-chip"}, [label, remove]);
+        const tooltip = chipTooltip(courseById.get(id));
+        return el("span", {class: "pin-chip", attrs: tooltip ? {title: tooltip} : {}}, [label, remove]);
     });
     const children = [el("span", {class: "pin-tray-label", text: "Excluded"}), ...chips];
     if (excludes.length > 1) {

@@ -77,6 +77,16 @@ const PHRASES = [
     ["Prerequisite(s)", "Môn tiên quyết"], ["Unavailable: the course plan has no offering for it, so the solver cannot place it.", "Không mở: kế hoạch đào tạo không có lịch mở môn này nên không xếp được."],
     ["Unavailable: it is only offered in terms that are already over.", "Không mở: môn này chỉ mở ở các kỳ đã qua."],
     ["No prerequisites, so it can be placed in any term it is offered.", "Không có môn tiên quyết, xếp được vào bất kỳ kỳ nào có mở."],
+    ["Political theory · required", "Lý luận chính trị · bắt buộc"],
+    ["Social sciences, economics, skills · elective", "Khoa học xã hội, kinh tế, kỹ năng · tự chọn"],
+    ["Math, computing, natural sciences · required", "Toán, tin học, khoa học tự nhiên · bắt buộc"],
+    ["Mathematics · elective", "Toán · tự chọn"],
+    ["Natural sciences, environment · elective", "Khoa học tự nhiên, môi trường · tự chọn"],
+    ["Core major courses · required", "Cơ sở ngành · bắt buộc"],
+    ["Specialization · required", "Chuyên ngành · bắt buộc"],
+    ["Specialization · elective", "Chuyên ngành · tự chọn"],
+    ["Free specialization · elective", "Chuyên ngành tự do · tự chọn"],
+    ["Graduation · elective", "Tốt nghiệp · tự chọn"],
 ];
 
 // [pattern, replacement], by target language. $1... are the pattern's groups.

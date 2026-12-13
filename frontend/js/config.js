@@ -96,3 +96,16 @@ export const CATEGORY_LABELS = Object.freeze({
     CHUYEN_NGANH: "CHUYEN NGANH",
     [SELF_SELECT_GROUP_ID]: "TU CHON",
 });
+
+export const GROUP_LABELS = Object.freeze({
+    DC_LLCT_BB: "Lý luận chính trị · bắt buộc",
+    DC_KHXH_TC: "Khoa học xã hội, kinh tế, kỹ năng · tự chọn",
+    DC_TOANTIN_BB: "Toán, tin học, khoa học tự nhiên · bắt buộc",
+    DC_TC_TOAN: "Toán · tự chọn",
+    DC_TC_KHTN: "Khoa học tự nhiên, môi trường · tự chọn",
+    CSN_BB: "Cơ sở ngành · bắt buộc",
+    CN_BB: "Chuyên ngành · bắt buộc",
+    CN_TC: "Chuyên ngành · tự chọn",
+    CN_TD: "Chuyên ngành tự do · tự chọn",
+    TN_TC: "Tốt nghiệp · tự chọn",
+});
