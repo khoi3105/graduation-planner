@@ -1,6 +1,6 @@
 import * as THREE from "../../vendor/three/three.module.js";
 import {OrbitControls} from "../../vendor/three/OrbitControls.js";
-import {REDUCED_MOTION} from "../config.js";
+import {REDUCED_MOTION, SHOW_CRITICAL} from "../config.js";
 import {groupOf, shortName, statusOf} from "../model.js";
 import {palette} from "../theme.js";
 import {FOCUS, FOCUS_RING, layoutFocus} from "./focus-layout.js";
@@ -959,7 +959,7 @@ export class ThreeGraphRenderer {
     #shapeKind(course, status) {
         if (status === "unavailable") return "square";
         if (status === "failed") return "square";
-        if (course.critical && status !== "passed") return "triangle";
+        if (SHOW_CRITICAL && course.critical && status !== "passed") return "triangle";
         if (status === "scheduled") return "circle";
         return "square";
     }

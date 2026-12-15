@@ -1,3 +1,4 @@
+import {SHOW_CRITICAL} from "./config.js";
 import {el} from "./dom.js";
 import {formatReasons} from "./reasons.js";
 import {groupByCategory, shortCategory, statusOf, termPlacements, usedTerms,} from "./model.js";
@@ -103,13 +104,14 @@ export function createCard(
         : formatReasons(course.reasons);
     const tooltip = reasons.join("\n");
     const offered = (course.offered_terms || []).join(",");
+    const isCritical = SHOW_CRITICAL && Boolean(course.critical);
     // One marker per card, as in the graph: critical overrides the status until passed.
-    const marker = status === "failed" ? "failed" : (course.critical && status !== "passed" ? "critical" : status);
+    const marker = status === "failed" ? "failed" : (isCritical && status !== "passed" ? "critical" : status);
     const actions = [
         ...(excludable ? [createExcludeButton(course, term, excluded)] : []),
         ...(pinnable ? [createPinButton(course, term, pinned)] : []),
     ];
-    const failedCritical = status === "failed" && Boolean(course.critical);
+    const failedCritical = status === "failed" && isCritical;
     const failedLabel = status === "failed"
         ? el("span", {class: "failed-label", text: failedCritical ? "Failed · Critical" : "Failed"})
         : null;
@@ -119,7 +121,7 @@ export function createCard(
             class: [
                 "course-card",
                 status,
-                !isFailedAttempt && course.critical && "critical",
+                !isFailedAttempt && isCritical && "critical",
                 !isFailedAttempt && course.failed && "retake",
                 failedCritical && "critical-failed",
                 pinned && "pinned",

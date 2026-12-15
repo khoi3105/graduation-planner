@@ -1,7 +1,7 @@
 // Keeps people busy while the solver runs: a progress strip with an ETA, rotating plan facts drawn
 // from the data already on screen. (The skeleton cards are plain markup in index.html.)
 // The phase lines are narration, not real solver telemetry.
-import {REDUCED_MOTION} from "./config.js";
+import {REDUCED_MOTION, SHOW_CRITICAL} from "./config.js";
 
 // Solves take about 3s, so three phases (about a second each) read calmly; five would flicker.
 const PHASES = [
@@ -17,7 +17,7 @@ const LINGER_MS = 10000; // a result note drains from full to empty over this lo
 export function factsFrom(data) {
     const facts = [];
     const open = (data?.courses ?? []).filter((c) => !c.passed);
-    const critical = open.filter((c) => c.critical);
+    const critical = SHOW_CRITICAL ? open.filter((c) => c.critical) : [];
     if (critical.length) facts.push(`${critical.length} courses sit on the critical path: a slip in any of them delays the finish.`);
     const top = [...open].sort((a, b) => (b.unlock ?? 0) - (a.unlock ?? 0))[0];
     if (top?.unlock > 1) facts.push(`${top.id} unlocks ${top.unlock} later courses, so it is worth taking early.`);

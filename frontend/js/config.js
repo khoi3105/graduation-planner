@@ -13,6 +13,7 @@ export const PHASE_HINTS = Object.freeze({
 });
 
 export const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const SHOW_CRITICAL = false;
 
 // Overscroll / drag gestures that switch phase.
 export const GESTURE = Object.freeze({

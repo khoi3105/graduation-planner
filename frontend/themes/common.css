@@ -65,7 +65,8 @@ body.solving main {
     max-width: calc(100% - 200px);
     padding: 8px 10px;
 }
-#graphActions[hidden] {
+#graphActions[hidden],
+.course-status-guide span[hidden] {
     display: none;
 }
 #graphActions.pending {
