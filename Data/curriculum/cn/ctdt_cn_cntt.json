@@ -512,7 +512,7 @@
       "ten_nhom": "Chuyên ngành tự do · tự chọn",
       "khoi_kien_thuc": "Chuyên ngành",
       "so_tin_chi_yeu_cau": 10,
-      "tong_so_hoc_phan": 48,
+      "tong_so_hoc_phan": 49,
       "danh_sach_hoc_phan": [
         {
           "ma_hoc_phan": "CSC10102",
@@ -567,6 +567,11 @@
         {
           "ma_hoc_phan": "CSC12002",
           "ten_hoc_phan": "Cơ sở dữ liệu nâng cao",
+          "so_tin_chi": 4
+        },
+        {
+          "ma_hoc_phan": "CSC12003",
+          "ten_hoc_phan": "Hệ quản trị cơ sở dữ liệu",
           "so_tin_chi": 4
         },
         {

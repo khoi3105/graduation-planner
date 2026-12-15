@@ -1,312 +1,398 @@
 [
   {
-    "source": "BAA00101",
-    "target": "BAA00102",
-    "note": "Triết học Mác – Lênin là tiên quyết của Kinh tế chính trị Mác – Lênin"
-  },
-  {
-    "source": "BAA00102",
-    "target": "BAA00103",
-    "note": "Kinh tế chính trị Mác – Lênin là tiên quyết của Chủ nghĩa xã hội khoa học"
-  },
-  {
-    "source": "BAA00103",
-    "target": "BAA00104",
-    "note": "Chủ nghĩa xã hội khoa học là tiên quyết của Lịch sử Đảng Cộng sản Việt Nam"
-  },
-  {
-    "source": "BAA00104",
-    "target": "BAA00003",
-    "note": "Lịch sử Đảng Cộng sản Việt Nam là tiên quyết của Tư tưởng Hồ Chí Minh"
-  },
-  {
     "source": "CSC00004",
-    "target": "CSC10009",
-    "note": "Nhập môn Công nghệ thông tin là tiên quyết của Hệ thống máy tính"
+    "target": "CSC10009"
+  },
+  {
+    "source": "CSC10003",
+    "target": "CSC13001"
+  },
+  {
+    "source": "CSC10003",
+    "target": "CSC13107"
   },
   {
     "source": "CSC10004",
-    "target": "CSC10006",
-    "note": "Cấu trúc dữ liệu và giải thuật là tiên quyết của Cơ sở dữ liệu"
+    "target": "CSC10006"
   },
   {
     "source": "CSC10004",
-    "target": "CSC14003",
-    "note": "Cấu trúc dữ liệu và giải thuật là tiên quyết của Cơ sở trí tuệ nhân tạo"
+    "target": "CSC14001"
   },
   {
     "source": "CSC10004",
-    "target": "CSC14004",
-    "note": "Cấu trúc dữ liệu và giải thuật là tiên quyết của Khai thác dữ liệu và ứng dụng"
+    "target": "CSC14003"
   },
   {
     "source": "CSC10004",
-    "target": "CSC14101",
-    "note": "Cấu trúc dữ liệu và giải thuật là tiên quyết của Ẩn dữ liệu và chia sẻ thông tin"
+    "target": "CSC14004"
   },
   {
     "source": "CSC10004",
-    "target": "CSC14119",
-    "note": "Cấu trúc dữ liệu và giải thuật là tiên quyết của Nhập môn khoa học dữ liệu"
+    "target": "CSC14007"
   },
   {
     "source": "CSC10004",
-    "target": "CSC15001",
-    "note": "Cấu trúc dữ liệu và giải thuật là tiên quyết của An ninh máy tính"
+    "target": "CSC14101"
   },
   {
     "source": "CSC10004",
-    "target": "CSC15002",
-    "note": "Cấu trúc dữ liệu và giải thuật là tiên quyết của Bảo mật cơ sở dữ liệu"
+    "target": "CSC14119"
   },
   {
     "source": "CSC10004",
-    "target": "CSC15004",
-    "note": "Cấu trúc dữ liệu và giải thuật là tiên quyết của Học thống kê"
+    "target": "CSC15001"
   },
   {
     "source": "CSC10004",
-    "target": "CSC15006",
-    "note": "Cấu trúc dữ liệu và giải thuật là tiên quyết của Nhập môn xử lý ngôn ngữ tự nhiên"
+    "target": "CSC15002"
   },
   {
     "source": "CSC10004",
-    "target": "CSC17001",
-    "note": "Cấu trúc dữ liệu và giải thuật là tiên quyết của Phân tích dữ liệu thông minh"
+    "target": "CSC15004"
+  },
+  {
+    "source": "CSC10004",
+    "target": "CSC15006"
+  },
+  {
+    "source": "CSC10004",
+    "target": "CSC15009"
+  },
+  {
+    "source": "CSC10004",
+    "target": "CSC17001"
+  },
+  {
+    "source": "CSC10004",
+    "target": "CSC17101"
+  },
+  {
+    "source": "CSC10004",
+    "target": "CSC17106"
   },
   {
     "source": "CSC10006",
-    "target": "CSC12001",
-    "note": "Cơ sở dữ liệu là tiên quyết của An toàn và bảo mật dữ liệu trong hệ thống thông tin"
+    "target": "CSC12001"
   },
   {
     "source": "CSC10006",
-    "target": "CSC12002",
-    "note": "Cơ sở dữ liệu là tiên quyết của Cơ sở dữ liệu nâng cao"
+    "target": "CSC12002"
   },
   {
     "source": "CSC10006",
-    "target": "CSC12004",
-    "note": "Cơ sở dữ liệu là tiên quyết của Phân tích thiết kế hệ thống thông tin"
+    "target": "CSC12003"
   },
   {
     "source": "CSC10006",
-    "target": "CSC12109",
-    "note": "Cơ sở dữ liệu là tiên quyết của Hệ thống thông tin doanh nghiệp"
+    "target": "CSC12004"
   },
   {
     "source": "CSC10006",
-    "target": "CSC12110",
-    "note": "Cơ sở dữ liệu là tiên quyết của Phân tích dữ liệu ứng dụng"
+    "target": "CSC12102"
   },
   {
     "source": "CSC10006",
-    "target": "CSC13002",
-    "note": "Cơ sở dữ liệu là tiên quyết của Nhập môn công nghệ phần mềm"
+    "target": "CSC12109"
   },
   {
     "source": "CSC10006",
-    "target": "CSC13008",
-    "note": "Cơ sở dữ liệu là tiên quyết của Phát triển ứng dụng web"
+    "target": "CSC12110"
   },
   {
     "source": "CSC10006",
-    "target": "CSC14118",
-    "note": "Cơ sở dữ liệu là tiên quyết của Nhập môn dữ liệu lớn"
+    "target": "CSC13002"
   },
   {
     "source": "CSC10006",
-    "target": "CSC15001",
-    "note": "Cơ sở dữ liệu là tiên quyết của An ninh máy tính"
+    "target": "CSC13008"
   },
   {
     "source": "CSC10006",
-    "target": "CSC15002",
-    "note": "Cơ sở dữ liệu là tiên quyết của Bảo mật cơ sở dữ liệu"
+    "target": "CSC13009"
   },
   {
     "source": "CSC10006",
-    "target": "CSC15107",
-    "note": "Cơ sở dữ liệu là tiên quyết của Phân tích dữ liệu bảo toàn tính riêng tư"
+    "target": "CSC14118"
+  },
+  {
+    "source": "CSC10006",
+    "target": "CSC15001"
+  },
+  {
+    "source": "CSC10006",
+    "target": "CSC15002"
+  },
+  {
+    "source": "CSC10006",
+    "target": "CSC15102"
+  },
+  {
+    "source": "CSC10006",
+    "target": "CSC15107"
   },
   {
     "source": "CSC10007",
-    "target": "CSC11003",
-    "note": "Hệ điều hành là tiên quyết của Lập trình mạng"
+    "target": "CSC11003"
   },
   {
     "source": "CSC10008",
-    "target": "CSC11003",
-    "note": "Mạng máy tính là tiên quyết của Lập trình mạng"
+    "target": "CSC11002"
   },
   {
     "source": "CSC10008",
-    "target": "CSC11004",
-    "note": "Mạng máy tính là tiên quyết của Mạng máy tính nâng cao"
+    "target": "CSC11003"
   },
   {
     "source": "CSC10008",
-    "target": "CSC11106",
-    "note": "Mạng máy tính là tiên quyết của Truyền thông không dây"
+    "target": "CSC11004"
+  },
+  {
+    "source": "CSC10008",
+    "target": "CSC11106"
+  },
+  {
+    "source": "CSC10008",
+    "target": "CSC11115"
+  },
+  {
+    "source": "CSC10008",
+    "target": "CSC18101"
   },
   {
     "source": "CSC10009",
-    "target": "CSC10007",
-    "note": "Hệ thống máy tính là tiên quyết của Hệ điều hành"
+    "target": "CSC10007"
   },
   {
     "source": "CSC10012",
-    "target": "CSC10003",
-    "note": "Cơ sở lập trình là tiên quyết của Phương pháp lập trình hướng đối tượng"
+    "target": "CSC10003"
   },
   {
     "source": "CSC10012",
-    "target": "CSC10004",
-    "note": "Cơ sở lập trình là tiên quyết của Cấu trúc dữ liệu và giải thuật"
+    "target": "CSC10004"
   },
   {
     "source": "CSC10012",
-    "target": "CSC13002",
-    "note": "Cơ sở lập trình là tiên quyết của Nhập môn công nghệ phần mềm"
+    "target": "CSC10105"
   },
   {
     "source": "CSC10012",
-    "target": "CSC13008",
-    "note": "Cơ sở lập trình là tiên quyết của Phát triển ứng dụng web"
+    "target": "CSC13002"
   },
   {
     "source": "CSC10012",
-    "target": "CSC14117",
-    "note": "Cơ sở lập trình là tiên quyết của Nhập môn lập trình kết nối vạn vật"
+    "target": "CSC13007"
   },
   {
     "source": "CSC10012",
-    "target": "CSC14120",
-    "note": "Cơ sở lập trình là tiên quyết của Lập trình song song"
+    "target": "CSC13008"
   },
   {
     "source": "CSC10012",
-    "target": "CSC15003",
-    "note": "Cơ sở lập trình là tiên quyết của Mã hóa ứng dụng"
+    "target": "CSC13009"
   },
   {
     "source": "CSC10012",
-    "target": "CSC15005",
-    "note": "Cơ sở lập trình là tiên quyết của Nhập môn mã hóa – mật mã"
+    "target": "CSC14007"
   },
   {
     "source": "CSC10012",
-    "target": "CSC15007",
-    "note": "Cơ sở lập trình là tiên quyết của Thống kê máy tính và ứng dụng"
+    "target": "CSC14117"
   },
   {
     "source": "CSC10012",
-    "target": "CSC15010",
-    "note": "Cơ sở lập trình là tiên quyết của Blockchain và ứng dụng"
+    "target": "CSC14120"
   },
   {
     "source": "CSC10012",
-    "target": "CSC15011",
-    "note": "Cơ sở lập trình là tiên quyết của Nhập môn ngôn ngữ học thống kê và ứng dụng"
+    "target": "CSC15003"
   },
   {
     "source": "CSC10012",
-    "target": "CSC16003",
-    "note": "Cơ sở lập trình là tiên quyết của Phân tích thống kê dữ liệu nhiều biến"
+    "target": "CSC15005"
   },
   {
     "source": "CSC10012",
-    "target": "CSC16004",
-    "note": "Cơ sở lập trình là tiên quyết của Thị giác máy tính"
+    "target": "CSC15007"
   },
   {
     "source": "CSC10012",
-    "target": "CSC16005",
-    "note": "Cơ sở lập trình là tiên quyết của Xử lý ảnh số và video số"
+    "target": "CSC15009"
   },
   {
     "source": "CSC10012",
-    "target": "CSC16106",
-    "note": "Cơ sở lập trình là tiên quyết của Nhập môn lập trình điều khiển thiết bị thông minh"
+    "target": "CSC15010"
   },
   {
     "source": "CSC10012",
-    "target": "CSC16107",
-    "note": "Cơ sở lập trình là tiên quyết của Ứng dụng thị giác máy tính"
+    "target": "CSC15011"
   },
   {
     "source": "CSC10012",
-    "target": "CSC16109",
-    "note": "Cơ sở lập trình là tiên quyết của Ứng dụng xử lý ảnh số và video số"
+    "target": "CSC16001"
   },
   {
     "source": "CSC10012",
-    "target": "CSC17104",
-    "note": "Cơ sở lập trình là tiên quyết của Lập trình cho khoa học dữ liệu"
+    "target": "CSC16002"
   },
   {
     "source": "CSC10012",
-    "target": "MTH00058",
-    "note": "Cơ sở lập trình là tiên quyết của Toán học tổ hợp"
+    "target": "CSC16003"
+  },
+  {
+    "source": "CSC10012",
+    "target": "CSC16004"
+  },
+  {
+    "source": "CSC10012",
+    "target": "CSC16005"
+  },
+  {
+    "source": "CSC10012",
+    "target": "CSC16101"
+  },
+  {
+    "source": "CSC10012",
+    "target": "CSC16102"
+  },
+  {
+    "source": "CSC10012",
+    "target": "CSC16105"
+  },
+  {
+    "source": "CSC10012",
+    "target": "CSC16106"
+  },
+  {
+    "source": "CSC10012",
+    "target": "CSC16107"
+  },
+  {
+    "source": "CSC10012",
+    "target": "CSC16109"
+  },
+  {
+    "source": "CSC10012",
+    "target": "CSC17104"
+  },
+  {
+    "source": "CSC10012",
+    "target": "MTH00058"
+  },
+  {
+    "source": "CSC12003",
+    "target": "CSC12103"
+  },
+  {
+    "source": "CSC12003",
+    "target": "CSC12105"
   },
   {
     "source": "CSC12004",
-    "target": "CSC12105",
-    "note": "Phân tích thiết kế hệ thống thông tin là tiên quyết của Thương mại điện tử"
+    "target": "CSC12005"
+  },
+  {
+    "source": "CSC12004",
+    "target": "CSC12105"
+  },
+  {
+    "source": "CSC12004",
+    "target": "CSC12106"
   },
   {
     "source": "CSC13002",
-    "target": "CSC13003",
-    "note": "Nhập môn công nghệ phần mềm là tiên quyết của Kiểm thử phần mềm"
+    "target": "CSC13003"
   },
   {
     "source": "CSC13002",
-    "target": "CSC13006",
-    "note": "Nhập môn công nghệ phần mềm là tiên quyết của Quản lý dự án phần mềm"
+    "target": "CSC13005"
   },
   {
     "source": "CSC13002",
-    "target": "CSC13010",
-    "note": "Nhập môn công nghệ phần mềm là tiên quyết của Thiết kế phần mềm"
+    "target": "CSC13006"
   },
   {
     "source": "CSC13002",
-    "target": "CSC13106",
-    "note": "Nhập môn công nghệ phần mềm là tiên quyết của Kiến trúc phần mềm"
+    "target": "CSC13010"
   },
   {
     "source": "CSC13002",
-    "target": "CSC13112",
-    "note": "Nhập môn công nghệ phần mềm là tiên quyết của Thiết kế giao diện"
+    "target": "CSC13101"
+  },
+  {
+    "source": "CSC13002",
+    "target": "CSC13106"
+  },
+  {
+    "source": "CSC13002",
+    "target": "CSC13112"
+  },
+  {
+    "source": "CSC13007",
+    "target": "CSC13117"
+  },
+  {
+    "source": "CSC13102",
+    "target": "CSC13103"
+  },
+  {
+    "source": "CSC14001",
+    "target": "CSC14113"
   },
   {
     "source": "CSC14003",
-    "target": "CSC14005",
-    "note": "Cơ sở trí tuệ nhân tạo là tiên quyết của Nhập môn học máy"
+    "target": "CSC14002"
+  },
+  {
+    "source": "CSC14003",
+    "target": "CSC14005"
+  },
+  {
+    "source": "CSC14003",
+    "target": "CSC14006"
+  },
+  {
+    "source": "CSC14003",
+    "target": "CSC14112"
+  },
+  {
+    "source": "CSC14003",
+    "target": "CSC17103"
+  },
+  {
+    "source": "CSC14003",
+    "target": "CSC18101"
+  },
+  {
+    "source": "CSC14003",
+    "target": "CSC18103"
+  },
+  {
+    "source": "CSC14003",
+    "target": "CSC18104"
+  },
+  {
+    "source": "CSC14005",
+    "target": "CSC17102"
   },
   {
     "source": "CSC15006",
-    "target": "CSC15012",
-    "note": "Nhập môn xử lý ngôn ngữ tự nhiên là tiên quyết của Ứng dụng xử lý ngôn ngữ tự nhiên trong doanh nghiệp"
+    "target": "CSC15012"
   },
   {
-    "source": "MTH00005",
-    "target": "MTH00006",
-    "note": "Vi tích phân 1 là tiên quyết của Vi tích phân 2"
-  },
-  {
-    "source": "MTH00007",
-    "target": "CSC15007",
-    "note": "Xác suất thống kê là tiên quyết của Thống kê máy tính và ứng dụng"
+    "source": "CSC16005",
+    "target": "CSC16102"
   },
   {
     "source": "MTH00007",
-    "target": "CSC15011",
-    "note": "Xác suất thống kê là tiên quyết của Nhập môn ngôn ngữ học thống kê và ứng dụng"
+    "target": "CSC15007"
+  },
+  {
+    "source": "MTH00007",
+    "target": "CSC15011"
   },
   {
     "source": "MTH00009",
-    "target": "CSC10009",
-    "note": "Toán rời rạc là tiên quyết của Hệ thống máy tính"
+    "target": "CSC10009"
   }
 ]

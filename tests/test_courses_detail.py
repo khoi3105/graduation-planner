@@ -218,7 +218,7 @@ class TestDependencies:
         return json.loads((CURRICULUM_DATA_DIR / "dependencies.json").read_text(encoding="utf-8"))
 
     def test_schema_and_unique_edges(self, dependencies):
-        expected = {"source", "target", "note"}
+        expected = {"source", "target"}
         bad = [
             (index, sorted(set(edge) ^ expected))
             for index, edge in enumerate(dependencies)
@@ -236,8 +236,6 @@ class TestDependencies:
                     not COURSE_CODE_RE.fullmatch(edge["source"])
                     or not COURSE_CODE_RE.fullmatch(edge["target"])
                     or edge["source"] == edge["target"]
-                    or not isinstance(edge["note"], str)
-                    or not edge["note"].strip()
             ):
                 bad.append(edge)
         if bad:
