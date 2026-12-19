@@ -1,233 +1,213 @@
-# AGENTS.md - Hướng dẫn cho AI agent muốn chạy CT Planner với dữ liệu riêng
+# CT Planner | Lập lộ trình từ bảng điểm cá nhân
 
-File này dành cho agent (Codex, Claude, Gemini...) của người muốn dùng CT Planner với dữ liệu của họ.
-Đọc hết file này trước khi sửa dữ liệu. Nội dung đúng với nhánh `main` tại commit `d6f3af6`.
+Dùng hướng dẫn này khi sinh viên cần xếp các học kỳ còn lại, kiểm tra phương án hoặc thêm chương trình đào tạo (CTĐT). Với hồ sơ cá nhân, dùng `case=imported`, chỉ rõ ngành và khóa. Giữ nguyên dữ liệu mẫu, ràng buộc và mã nguồn khi yêu cầu chỉ là lập lịch.
 
-CT Planner lập lộ trình học toàn khóa cho sinh viên: từ chương trình đào tạo (CTĐT), kế hoạch mở môn,
-quan hệ tiên quyết và các môn sinh viên đã học, bộ giải OR-Tools CP-SAT xếp các môn còn lại vào từng học kỳ.
+## 1. Xác định đầu vào
 
-## 1. Cài đặt và chạy
+- Đọc dữ liệu đã được cung cấp. Xác định **ngành, khóa nhập học, hệ đào tạo**, kỳ đã kết thúc gần nhất, môn đã đậu, môn còn rớt và giới hạn tín chỉ. Phân biệt yêu cầu bắt buộc với mong muốn như tốt nghiệp sớm hay học nhẹ hơn.
+- Hỏi lại khi thiếu thông tin có thể đổi kết quả. Không suy ra sinh viên chưa học gì chỉ vì bảng điểm trống. Môn đang học, chưa có điểm hoặc đang chờ công nhận cần ghi riêng. Nếu cần dự báo, tách từng giả định thành một phương án.
+- Chỉ dùng mã môn, kỳ và kết quả cần thiết. Bỏ tên, MSSV, email. Với dữ liệu thật, ưu tiên gọi Python cục bộ như mục 3. Tránh đưa bảng điểm vào URL, lịch sử lệnh, log, ảnh chụp, dịch vụ công khai hoặc Git. File xuất cũng có thể chứa lịch sử học tập.
+- Trước khi sửa file, kiểm tra `git status --short`. Không ghi đè bảng điểm, kế hoạch cũ hay thay đổi có sẵn. Chỉ tạo file đầu ra tại nơi người dùng cho phép.
 
-Cần Python 3.11 trở lên (README ghi 3.10 nhưng `prechecks.py` cần 3.11).
+### Chuẩn hóa bảng điểm
 
-```bash
-uv sync                           # hoặc: pip install -r requirements.txt
-python web_app.py                 # web: http://127.0.0.1:8000 (đổi bằng --host, --port hoặc biến PORT)
-python run_planner.py --case 2    # dòng lệnh: in lộ trình ra màn hình
-```
+Đánh số kỳ **từ 1, liên tục từ lúc nhập học**. Với hệ 3 kỳ/năm, kỳ 1 năm hai là kỳ 4. Giữ khoảng trống nếu nghỉ học. Dịch vụ lấy kỳ đã học cuối từ kỳ lớn nhất trong hai danh sách đậu và rớt. Nếu đã nghỉ thêm kỳ hoặc đang học dở, kiểm tra lịch có xếp vào quá khứ không. Không tạo môn giả để đẩy mốc thời gian.
 
-- Giao diện chính: `/`. Giao diện đơn giản: `/simple/`.
-- API: `GET /api/run?<tham số>` trả JSON (mục 5).
-- Đặt `PLANNER_DEBUG=1` để xem log và lỗi chi tiết khi dữ liệu có vấn đề.
-
-## 2. Dữ liệu cần có
-
-Mọi file là JSON, mã hóa UTF-8. Mã môn (ví dụ `CSC10004`) phải viết giống hệt nhau ở mọi file.
-
-| Dữ liệu | Đặt ở đâu | Bắt buộc |
-|---|---|---|
-| CTĐT của ngành | `Data/curriculum/cn/ctdt_cn_<mã ngành>.json` | Có |
-| Kế hoạch mở môn (dùng chung mọi ngành) | `Data/curriculum/ke_hoach_mo_hp.json` | Có |
-| Quan hệ tiên quyết (dùng chung) | `Data/curriculum/dependencies.json` | Có (có thể là `[]`) |
-| Học phần tương đương (dùng chung) | `Data/curriculum/equivalent_courses.json` | Có (có thể là `[]`) |
-| Hồ sơ sinh viên | `tests/cases/test_case_<n>.json`, hoặc truyền qua API/giao diện | Có |
-
-Tên file và đường dẫn trên được viết cứng trong `planner/sources.py`. Muốn đặt chỗ khác thì sửa ở đó.
-
-### 2.1. CTĐT của ngành
-
-Ngành mặc định `cntt` dùng `Data/curriculum/ctdt_test_cn_cntt.json`. Các ngành khác dùng
-`Data/curriculum/cn/ctdt_cn_<mã>.json`, ví dụ `ctdt_cn_ktpm.json` ứng với `major=ktpm`
-(riêng `major=mmt` đọc `ctdt_cn_mmt_vt.json`).
+Ví dụ giả lập dùng xuyên suốt hướng dẫn, KTPM khóa 2025, hệ CLC. Có thể nhập JSON này trên giao diện chính sau khi chọn đúng ngành và hệ.
 
 ```json
 {
-  "nhom_hoc_phan": [
-    {
-      "ma_nhom": "CSN_BB",
-      "ten_nhom": "Kiến thức cơ sở ngành - bắt buộc",
-      "khoi_kien_thuc": "Cơ sở ngành",
-      "so_tin_chi_yeu_cau": 38,
-      "tong_so_hoc_phan": 10,
-      "danh_sach_hoc_phan": [
-        {"ma_hoc_phan": "CSC10004", "ten_hoc_phan": "Cấu trúc dữ liệu và giải thuật", "so_tin_chi": 4}
-      ]
-    }
-  ]
-}
-```
-
-- Code chỉ đọc `ma_nhom`, `ten_nhom`, `so_tin_chi_yeu_cau` và danh sách môn (`ma_hoc_phan`, `ten_hoc_phan`, `so_tin_chi`).
-  `khoi_kien_thuc` và `tong_so_hoc_phan` chỉ để người đọc tham khảo.
-- `so_tin_chi_yeu_cau` là số tín chỉ tối thiểu phải đạt trong nhóm.
-- Nhóm có `_BB` trong `ma_nhom` được coi là nhóm bắt buộc, các nhóm còn lại là tự chọn.
-- Mã nhóm nên giữ như dữ liệu mẫu (`DC_LLCT_BB`, `CSN_BB`, `CN_BB`, `CN_TC`, `CN_TD`, `TN_TC`...),
-  vì code có xử lý riêng cho `CN_BB`, `CN_TC`, `CN_TD` (môn chung nhiều nhóm) và `TN_TC` (khối tốt nghiệp).
-- Một môn có thể nằm trong nhiều nhóm, nhưng phải cùng tên và cùng số tín chỉ ở mọi nhóm.
-
-### 2.2. Kế hoạch mở môn `ke_hoach_mo_hp.json`
-
-Một danh sách, mỗi dòng là một lần mở môn:
-
-```json
-[
-  {"cohort": 2025, "term": 1, "course_id": "CSC10008", "course_name": "Mạng máy tính",
-   "credits": 4, "course_type": "BB", "knowledge_block": "Cơ sở ngành", "course_type_desc": "Bắt buộc"}
-]
-```
-
-- Bắt buộc: `course_id`, `cohort` (năm nhập học, 4 chữ số), `term` (học kỳ trong năm học: 1, 2 hoặc 3).
-- `course_type` (`BB` hoặc `TC`) nên có. Các trường còn lại chỉ để tham khảo.
-- Ý nghĩa: trong năm học của kế hoạch, học kỳ `term`, trường mở môn này cho khóa `cohort`.
-  Năm học của kế hoạch đang viết cứng là 2026 (`constraints_engine/preprocessor.py`). Nếu dùng kế hoạch
-  của năm khác thì phải sửa số này.
-- Môn có trong CTĐT mà không có dòng nào ở đây sẽ bị bỏ khỏi lộ trình. API sẽ báo cảnh báo
-  `group_mandatory_due_to_no_offering`. Riêng nhóm `TN_TC` được coi là mở ở mọi kỳ.
-- Muốn tạo file này từ Excel thì xem `Data/parsing_excel_to_json.py` (cần thêm `pandas` và `openpyxl`).
-
-### 2.3. Tiên quyết `dependencies.json`
-
-```json
-[{"source": "CSC10004", "target": "CSC10006", "note": "CTDL và GT là tiên quyết của CSDL"}]
-```
-
-- `source` phải học xong trước `target`. `note` không bắt buộc.
-- Không được có vòng lặp, ví dụ A cần B và B lại cần A.
-- Nếu `target` có trong CTĐT thì `source` cũng phải có trong CTĐT, nếu không app báo lỗi
-  ngay khi nạp dữ liệu.
-
-### 2.4. Học phần tương đương `equivalent_courses.json`
-
-```json
-[{"equivalent_id": "EQ_004", "name": "Pháp luật đại cương", "target_group": null,
-  "credits": 3, "courses": ["BAA00004", "PLD001"], "description": "căn cứ quy đổi"}]
-```
-
-- Các môn trong `courses` thay thế được cho nhau và chỉ được tính tín chỉ một lần.
-- `target_group`: mã nhóm CTĐT nhận tín chỉ. Để `null` thì dùng nhóm của môn trong CTĐT.
-- Không có môn tương đương thì để file là `[]`.
-
-### 2.5. Hồ sơ sinh viên
-
-Học kỳ luôn đánh số từ 1, tính từ học kỳ đầu tiên sau khi nhập học. Kỳ 4 của hệ 3 kỳ/năm
-là kỳ 1 của năm thứ hai.
-
-Cách 1: file mẫu `tests/cases/test_case_<n>.json`, gọi bằng `?case=<n>` (web/API).
-
-```json
-{
-  "case_id": "6",
-  "name": "SV K2025 của tôi",
   "cohort": 2025,
-  "completed_courses": {"CSC00004": 1, "CSC10012": 1, "MTH00009": 2},
+  "completed_courses": {"CSC00004": 1, "CSC10012": 1},
   "failed_courses": {"CSC10004": 2}
 }
 ```
 
-- `completed_courses`: môn đã đậu và học kỳ học môn đó.
-- `failed_courses`: môn đã rớt, sẽ được xếp học lại.
-- Lệnh `run_planner.py --case` chỉ nhận 1, 2, 3. Case mới chỉ dùng được qua web/API (`?case=6`).
-  Danh sách case trên giao diện viết cứng trong `frontend/js/params.js` (`CASE_OPTIONS`).
-
-Cách 2: truyền thẳng vào API, không cần tạo file:
-
-```
-/api/run?major=ktpm&cohort=2025&completed=CSC00004:1,CSC10012:1&failed=CSC10004:2
-```
-
-Cách 3: trên giao diện, nhập bảng điểm từ file CSV hoặc JSON (hoặc bookmarklet của portal HCMUS):
+Giao diện chính cũng nhận cùng hồ sơ dưới dạng CSV.
 
 ```csv
-ma hoc phan,hoc ky,diem
-CSC10004,1,7.5
-MTH00009,2,4
+course_id,term,score
+CSC00004,1,7.5
+CSC10012,1,8
+CSC10004,2,4
 ```
 
-- Cột được nhận theo tên: mã môn (`ma hoc phan`, `ma mon`, `course`, `id`), kỳ (`hoc ky`, `semester`, `ky`
-  hoặc `term`), điểm (`diem`, `score`, `grade`).
-- Điểm từ 5.0 trở lên là đậu, dưới 5.0 là rớt.
-- File JSON nhập vào có thể có cùng dạng với file ở cách 1.
+- Trong `frontend/js/importer.js`, điểm số từ 5 trở lên là đậu. Ghi chú rớt, không đạt hoặc cấm thi được xét trước. **Điểm trống có thể bị tính là đậu**. Tách các dòng chưa rõ kết quả trước khi nhập.
+- Cột `term` giữ số kỳ tuyệt đối. Với `hoc ky` hoặc `semester`, giao diện đánh lại số theo các nhãn kỳ xuất hiện, có thể làm mất kỳ trống.
+- Nếu một môn đã đậu sau lần rớt, giữ kỳ đậu và bỏ khỏi danh sách còn rớt. Với nhiều lần rớt chưa đậu, giữ kỳ rớt gần nhất. Giao diện lấy kỳ lớn nhất trong từng loại và ưu tiên đậu. Chuẩn hóa trước khi gọi API vì mã lặp trong cùng tham số lấy giá trị cuối.
+- Đối chiếu mã với CTĐT và danh mục tương đương. Giao diện có thể bỏ qua mã ngoài danh mục. Liệt kê mã chưa khớp, xác minh quy đổi rồi mới tính tín chỉ. Không tự đổi mã theo tên gần giống.
 
-Bảng điểm thật của sinh viên là dữ liệu cá nhân. Không commit hay push lên repo.
+## 2. Chọn cách chạy
 
-## 3. Thêm ngành mới
+Chạy từ gốc repo bằng Python 3.11+. Nếu có `uv`, chạy `uv sync` rồi dùng `uv run python` thay cho `python` trong các lệnh dưới. Nếu dùng môi trường ảo đã kích hoạt, chạy `python -m pip install -r requirements.txt`. Bộ kiểm thử còn cần `pytest` và `hypothesis` theo `pyproject.toml`.
 
-1. Tạo `Data/curriculum/cn/ctdt_cn_<mã>.json` theo mục 2.1.
-2. Bổ sung các môn mới của ngành vào `ke_hoach_mo_hp.json`, `dependencies.json`, và vào
-   `equivalent_courses.json` nếu có môn tương đương.
-3. API dùng được ngay với `?major=<mã>`.
-4. Để ngành hiện trên giao diện: thêm `<option value="<mã>">` vào ô chọn chuyên ngành trong
-   `frontend/index.html` và thêm mã vào `MAJORS` trong `frontend/simple/app.js`.
-5. Khóa mới (ngoài 2023 đến 2026) cần thêm vào `COHORT_OPTIONS` trong `frontend/js/params.js`.
+| Nhu cầu | Cách làm |
+|---|---|
+| Lập lịch cá nhân, kiểm tra dữ liệu | Gọi `solve_plan` trong mục 3. Không cần web server. |
+| Xem và chỉnh lịch | `python web_app.py --host 127.0.0.1 --port 8000`. Mở `http://127.0.0.1:8000/` hoặc `/simple/`. Nếu cổng đã bận, chọn cổng khác. |
+| Kiểm tra tích hợp | `GET /api/run` trên server cục bộ. Dùng dữ liệu giả cho ví dụ URL. |
+| Chạy mẫu bằng CLI | `python run_planner.py --case 2`. Chỉ nhận case 1, 2, 3. Xem `python run_planner.py -h` cho `--showcase`, `--ctdt` và giới hạn kỳ, tín chỉ. |
 
-## 4. Kiểm tra sau khi đổi dữ liệu
+**Kiểm tra file trước khi chạy CLI.** Bước xuất lịch có thể ghi đè `lo_trinh_tot_nghiep.json` ở gốc repo, kể cả khi chạy từ thư mục khác. Dùng bản sao làm việc riêng nếu cần giữ kết quả cũ, kể cả khi chạy `test_all_cn.py` hoặc bộ test gọi CLI.
+
+## 3. Chạy và đối chiếu một hồ sơ
+
+Chạy ví dụ sau bằng Python tại gốc repo. Khi dùng dữ liệu thật, lấy các biến từ hồ sơ đã chuẩn hóa. Giữ cả hai danh sách dù một trong hai rỗng.
+
+```python
+from planner.request import PlanRequest, resolve_horizon
+from planner.service import load_inputs, solve_plan
+from planner.sources import resolve_curriculum_path
+
+major, cohort, program = "ktpm", 2025, "clc"
+passed = {"CSC00004": 1, "CSC10012": 1}
+failed = {"CSC10004": 2}
+
+path, resolved = resolve_curriculum_path(major)
+if resolved != major or not path.is_file():
+    raise ValueError(f"Kiểm tra lại ngành {major} và file CTĐT")
+if program not in {"clc", "tieng_anh", "dai_tra"} or passed.keys() & failed.keys():
+    raise ValueError("Sai hệ đào tạo hoặc trùng môn đậu và rớt")
+
+req = PlanRequest(
+    case="imported", major=major, cohort=cohort, program=program,
+    completed=tuple(sorted(passed.items())), failed=tuple(sorted(failed.items())),
+    auto_fallback=False,
+)
+horizon = resolve_horizon(req)
+for term in [*passed.values(), *failed.values()]:
+    if type(term) is not int or not 1 <= term <= horizon.terms:
+        raise ValueError("Kiểm tra số kỳ và tổng số kỳ toàn khóa")
+
+inputs = load_inputs(req, path, resolved)
+unknown = (passed.keys() | failed.keys()) - {c.id for c in inputs.all_courses}
+if unknown:
+    raise ValueError(f"Cần đối chiếu mã và môn tương đương: {sorted(unknown)}")
+if inputs.completed != passed or inputs.failed != failed:
+    raise ValueError("Hồ sơ nạp vào khác bảng điểm")
+
+plan = solve_plan(req)
+actual = (plan["limits"]["major"], plan["cohort"], plan["completed_count"], plan["failed_count"])
+if actual != (major, cohort, len(passed), len(failed)):
+    raise ValueError("Kết quả dùng sai hồ sơ")
+print(actual, plan["status"], plan["warnings"], plan["error"], plan["diagnostics"])
+if plan["status"] in {"OPTIMAL", "FEASIBLE"}:
+    for row in plan["timeline"]:
+        if row["term"] > inputs.last_done_term:
+            print(row["term"], row["credits"], [c["id"] for c in row["courses"]])
+```
+
+Với file JSON đã chuẩn hóa theo mục 1, thay ba dòng gán `major`, `passed`, `failed` bằng đoạn sau. Nhập đường dẫn khi chương trình hỏi. Đổi ngành và hệ theo hồ sơ vì file ví dụ chỉ lưu khóa và lịch sử học.
+
+```python
+import json
+from pathlib import Path
+
+profile = json.loads(Path(input("File JSON: ")).read_text(encoding="utf-8-sig"))
+major, cohort, program = "ktpm", profile["cohort"], "clc"
+passed = profile["completed_courses"]
+failed = profile["failed_courses"]
+```
+
+Kết quả cần đối chiếu **với hồ sơ mẫu** là `('ktpm', 2025, 2, 1)`. Kiểm tra từ kỳ 3 và tìm kỳ học lại `CSC10004`. Kỳ trống vẫn chiếm một vị trí trong toàn khóa. Đoạn mã dừng để kiểm tra thủ công nếu gặp mã ngoài CTĐT, kể cả mã cũ có thể được công nhận. Không xóa mã đó để vượt kiểm tra.
+
+Có thể gửi cùng yêu cầu mẫu qua API cục bộ.
+
+```text
+/api/run?case=imported&major=ktpm&cohort=2025&program=clc&completed=CSC00004:1,CSC10012:1&failed=CSC10004:2&fallback=0
+```
+
+### Tránh trộn hồ sơ mẫu
+
+| Tình huống | Tham số sau `case=imported&major=ktpm&cohort=2025&program=clc` |
+|---|---|
+| Sinh viên mới, xác nhận chưa học môn nào | Bỏ cả `completed` và `failed`. Kiểm tra hai số đếm đều bằng 0. |
+| Chỉ có môn rớt | `&failed=CSC10004:2`. Kiểm tra 0 đậu, 1 rớt. |
+| Rớt kỳ 2 rồi đậu kỳ 4 | `&completed=CSC10004:4`. Kiểm tra 1 đậu, 0 rớt. |
+
+`planner/service.py:load_inputs` dùng hồ sơ nhập khi có `completed` khác rỗng hoặc `case=imported`. Chỉ truyền `failed` có thể trộn với 16 môn đậu của case 2 rồi loại mất môn rớt trùng mã. Case không tồn tại cũng có thể lấy dữ liệu case 2. Không dựa vào mỗi `case_id` trả về. Khi thiếu `cohort`, dữ liệu mẫu có thể quyết định khóa.
+
+## 4. Đọc kết quả trước khi giao
+
+1. **Đúng hồ sơ và đúng ngành.** So khớp `limits.major`, `cohort`, `completed_count`, `failed_count` và từng mã, kỳ. Kiểm tra `limits.terms`, `terms_per_year`, trần tín chỉ và các môn ghim, loại trừ. Nếu sai, sửa đầu vào trước khi giải tiếp.
+2. **Có lịch hay chưa.** `OPTIMAL` là tối ưu theo mô hình, `FEASIBLE` là đã tìm được phương án khả thi. Cả hai vẫn cần đối chiếu CTĐT. Với `INFEASIBLE`, đọc `error`, `diagnostics` và các phương án gợi ý. Trạng thái khác như `UNKNOWN` chưa chứng minh vô nghiệm. Nếu API chỉ trả lỗi, kiểm tra dữ liệu và tham số trước khi đọc `limits`.
+3. **Không bỏ sót môn.** `timeline` có cả các kỳ đã học. Tách phần tương lai, so `courses[].term` với `offered_terms`, tra `edges` để kiểm tra thứ tự tiên quyết. Đối chiếu môn rớt qua `failed`, `failed_term` và kỳ học lại. Nếu còn thiếu, nêu mã và lý do từ `reasons`, `unselected_courses` và `warnings`.
+4. **Kiểm tra tốt nghiệp.** Cộng tín chỉ theo từng nhóm, tránh tính đôi môn chung hoặc tương đương. Kiểm tra điều kiện tốt nghiệp, kỳ trống, kỳ ít tín chỉ và các yêu cầu riêng. Ví dụ ở mục 3 có thể đạt `OPTIMAL` dù một số nhóm mất lựa chọn do thiếu lịch mở môn.
+5. **Giữ nguyên yêu cầu gốc.** Chạy lần đầu với `fallback=0`. Nếu cần, thử riêng `fallback=1` để tìm gợi ý. `without_rescue_plan` trong `planner/service.py` ẩn lịch cứu nguy khi trạng thái gốc không khả thi. So sánh từng thay đổi như tăng số kỳ hoặc bỏ ghim, công khai điều kiện đã đổi và giải lại với các giá trị cụ thể. Không báo phương án đã nới là đáp ứng yêu cầu ban đầu.
+
+### Bàn giao
+
+Trả bảng theo kỳ gồm mã, tên môn, tín chỉ, môn học lại và tổng tải. Ghi kỳ kết thúc dự kiến, giả định, cảnh báo còn ảnh hưởng và việc cần xác minh với trường. Nếu chưa có phương án hợp lệ, nêu nguyên nhân và lựa chọn gần nhất đã thử. Lịch mở môn dự kiến không đảm bảo đăng ký được.
+
+| Đầu ra | Cách lấy và mục đích |
+|---|---|
+| JSON dịch vụ | `solve_plan` hoặc `/api/run`. Đọc `timeline[].term`, `credits`, `courses[].id`. Khi cần CSV hoặc Excel, chuyển từ kết quả này. |
+| Kế hoạch mở lại trên web | **Save plan (.json)** trên giao diện chính. `frontend/js/plan_export.js` ghi `format=hcmus-ct-planner-plan`, `version=1`, `params`, `summary`, `lo_trinh_theo_hoc_ky`. Trạng thái từng môn là `passed`, `failed`, `retake` hoặc `scheduled`. |
+| Bản in | Dùng **Print / Save as PDF** trên giao diện chính. Kiểm tra ngắt trang và thông tin cá nhân trước khi chia sẻ. |
+| Lịch CLI | `constraints_engine/exporter.py` ghi `so_hoc_ky`, `tong_tin_chi`, `lo_trinh_theo_hoc_ky`. Đọc môn qua `lo_trinh_theo_hoc_ky[].danh_sach_mon[].ma_mon`. File này không lưu đủ cấu hình để khôi phục như bản web. |
+
+## 5. Tra cứu tham số API
+
+Nguồn kiểm tra là `planner/request.py`. Dùng dấu phẩy giữa các môn. Kiểm tra số kỳ trước khi gửi vì kỳ lịch sử thiếu hoặc sai có thể thành kỳ 1, còn kỳ loại trừ không hợp lệ có thể thành loại ở mọi kỳ.
+
+| Tham số | Ý nghĩa |
+|---|---|
+| `major` hoặc `cn`, `cohort` | Mã ngành, năm nhập học 4 chữ số. Ngành mặc định là `cntt`. |
+| `program` | `clc` (mặc định) và `tieng_anh` có 12 kỳ, 3 kỳ/năm, 10–20 TC. `dai_tra` có 8 kỳ, 2 kỳ/năm, 14–25 TC. Mã hệ lạ có thể dùng cấu hình mặc định. |
+| `terms`, `years`, `tpy` | Tổng kỳ toàn khóa, số năm và kỳ/năm. `terms` ưu tiên hơn `years * tpy`. Chỉ đổi `tpy` không tự đổi tổng kỳ. |
+| `min`, `max`, `c_ideal` | Mức tối thiểu, trần và tải lý tưởng. Kiểm tra thực tế từng kỳ vì có cơ chế giảm tải cuối khóa và sàn mềm tùy cấu hình. |
+| `pin=CSC14003:3`, `include=CSC13003` | Ghim vào kỳ cụ thể hoặc yêu cầu chọn môn. `include` kèm kỳ cũng tạo ghim. |
+| `exclude=CSC13008,CSC13102:6` | Loại môn đầu khỏi mọi kỳ, môn sau chỉ khỏi kỳ 6. |
+| `fast_track=1`, `fallback=0` | Bật học vượt, tắt tự tìm phương án nới điều kiện. Mặc định lần lượt là tắt và bật. |
+| `m1`, `m2`, `w1`, `w2` | Trọng số mục tiêu. Giữ mặc định nếu người dùng chỉ cần lập lịch thông thường. |
+
+## 6. Khi cần thay dữ liệu hoặc thêm ngành
+
+Dùng JSON UTF-8, giữ đúng mã môn. Chỉ sửa bộ dữ liệu dùng chung khi nhiệm vụ yêu cầu. Khi thử CTĐT riêng bằng Python, có thể dùng `PlanRequest(ctdt=...)` với đường dẫn đã xác minh. Kiểm tra đường dẫn thực tế do `resolve_curriculum_path` trả về vì file không tồn tại có thể dẫn về ngành mặc định. Với đường dẫn tường minh, tên nhận diện là tên file bỏ đuôi. Trong ví dụ mục 3, truyền cùng đường dẫn cho `resolve_curriculum_path(ctdt=...)` và `PlanRequest(ctdt=...)`, đối chiếu `path.resolve()` với file yêu cầu rồi dùng `resolved` làm tên ngành khi kiểm tra kết quả.
+
+### CTĐT và lịch mở môn
+
+- `planner/sources.py` ánh xạ `cntt` tới `Data/curriculum/ctdt_test_cn_cntt.json`, dù thư mục `cn/` cũng có file CNTT. `mmt` dùng `cn/ctdt_cn_mmt_vt.json`. Các ngành còn lại dùng `Data/curriculum/cn/ctdt_cn_<mã>.json`.
+- Ví dụ sau minh họa **một nhóm** đủ 4 TC. Khi tạo ngành, nhập đầy đủ các nhóm theo CTĐT chính thức. Kiểm tra môn trùng có cùng tên và số tín chỉ.
+
+```json
+{
+  "nhom_hoc_phan": [{
+    "ma_nhom": "CSN_BB",
+    "ten_nhom": "Cơ sở ngành bắt buộc",
+    "so_tin_chi_yeu_cau": 4,
+    "danh_sach_hoc_phan": [
+      {"ma_hoc_phan": "CSC10004", "ten_hoc_phan": "Cấu trúc dữ liệu và giải thuật", "so_tin_chi": 4}
+    ]
+  }]
+}
+```
+
+- `curriculum/convert_data.py` dùng `_BB` để gán loại môn. Khi lập ma trận ràng buộc, `build_curriculum_matrices` trong `constraints_engine/preprocessor.py` đánh dấu toàn bộ môn được xét là bắt buộc nếu tổng TC của chúng **nhỏ hơn hoặc bằng** ngưỡng nhóm. Nhóm 6 TC yêu cầu 3 TC vẫn có lựa chọn dù mang hậu tố `_BB`. Nếu tổng TC dưới ngưỡng, kiểm tra thiếu dữ liệu. Chú ý nhóm tự do `CN_TD` và môn thuộc nhiều nhóm.
+- `Data/curriculum/ke_hoach_mo_hp.json` là danh sách dạng `[{"cohort":2025,"term":1,"course_id":"CSC10004","course_type":"BB"}]`. Dùng số nguyên cho khóa và kỳ **trong năm**, khác số kỳ toàn khóa của bảng điểm. Khi nhập từ Excel, kiểm tra kết quả của `Data/parsing_excel_to_json.py`, nhất là khóa và kỳ.
+- Dịch vụ ưu tiên lịch đúng khóa theo từng môn. Môn thiếu lịch ở khóa đó có thể dùng lịch khóa khác. Nếu cả khóa không có dòng nào, dịch vụ giữ toàn bộ các dòng. Khi đổi niên khóa, kiểm tra cả `max_cohort` suy ra từ dữ liệu lẫn các mốc `2026` trong bộ tiền xử lý. Xác minh kỳ thực tế thay vì thay hàng loạt số năm.
+- Môn không có lịch có thể bị loại khỏi tập xếp lịch nhưng vẫn hiện trong `courses`. Cảnh báo `group_mandatory_due_to_no_offering` chỉ phát sinh khi nhóm có môn bị loại và phần còn lại bị coi là bắt buộc toàn bộ. Kiểm tra cả trạng thái `unavailable` và các kỳ còn mở.
+- Môn thuộc `TN_TC` thiếu dòng mở riêng được gán các kỳ xuất hiện trong kế hoạch mở môn. Mô hình có mốc mặc định **110 TC tích lũy trước kỳ đăng ký** và giới hạn chọn giữa các phương án tốt nghiệp. Đối chiếu quy định khi áp dụng cho ngành khác.
+
+### Tiên quyết và tương đương
+
+- `Data/curriculum/dependencies.json` có dạng `[{"source":"CSC10004","target":"CSC10006"}]`. Học xong `source` trước `target`. Nếu đích thuộc CTĐT, nguồn cũng phải có. Kiểm tra vòng lặp và quan hệ trùng bằng `prechecks.py`. Khi thiếu file, bộ nạp có thể bỏ qua cả bước kiểm tra này. Dùng `[]` khi đã xác nhận không có quan hệ.
+- `Data/curriculum/equivalent_courses.json` chứa các nhóm có `equivalent_id`, `courses`, `credits`, `target_group` và thông tin mô tả. Ví dụ mã cũ `MTH00003` có thể quy về `MTH00005` theo dữ liệu mẫu. Kiểm tra nhóm nhận tín chỉ và tránh xếp lại môn đã được công nhận. Dịch vụ có thể tiếp tục với danh sách rỗng nếu file thiếu hoặc lỗi. Nếu kết quả phụ thuộc vào quy đổi, xác minh file trước khi kết luận.
+
+### Tích hợp và kiểm thử
+
+1. **Ngành mới.** Thêm CTĐT và cập nhật lịch mở môn, tiên quyết, tương đương nếu có. Kiểm tra `limits.major` đúng mã mới. Cập nhật danh sách ngành trong `frontend/index.html`, `MAJORS` ở `frontend/simple/app.js` và nhãn dịch tương ứng. Với khóa mới, kiểm tra `COHORT_OPTIONS` ở `frontend/js/params.js` và các ô chọn ở cả hai giao diện.
+2. **Case thử mới.** Chỉ dùng dữ liệu giả. Tạo `tests/cases/test_case_6.json` theo mẫu mục 1, thêm `"case_id": "6"` và tên riêng nếu mã 6 còn trống. Gọi `/api/run?case=6&major=ktpm`. `tests/cases/test_cases.py` đọc các file JSON. Giao diện chính đồng bộ danh sách từ `cases` của API, còn `CASE_OPTIONS` cung cấp giá trị mặc định. CLI vẫn giới hạn case 1–3.
+3. **Tránh kết quả cũ.** Khóa cache trong `planner/service.py` không theo dõi thời điểm sửa file case. Chạy tiến trình Python mới hoặc gọi `clear_caches()` trong đúng tiến trình thử. Kiểm tra `cache_hit` và hồ sơ nạp lại. Muốn xem log cục bộ, dùng `PLANNER_DEBUG=1` với dữ liệu giả.
+4. **Kiểm thử theo phạm vi.** Chạy lại ví dụ mục 3, thử thêm hồ sơ trống, chỉ rớt, đã học lại, sai mã ngành và thiếu lịch mở môn. Phân biệt lỗi môi trường, thay đổi dữ liệu mẫu và lỗi logic trước khi sửa kỳ vọng.
+5. **Nếu đổi định dạng.** Kiểm tra `serialize_plan` và cả hai giao diện khi đổi API. Với file kế hoạch web, kiểm tra cả xuất và nhập, xử lý tương thích khi thay đổi phiên bản. Khi chỉ cần báo cáo khác, chuyển đổi kết quả sau khi giải.
+
+Chạy các bài kiểm tra liên quan đến dữ liệu và hồ sơ bằng lệnh sau.
 
 ```bash
-python -X utf8 -c "from urllib.parse import parse_qs; from planner.request import PlanRequest; from planner.service import solve_plan; r = solve_plan(PlanRequest.from_query(parse_qs('major=<mã>&cohort=2025&completed=CSC00004:1'))); print(r['status'], r['warnings'], r['error'])"
-python test_all_cn.py      # chạy thử mọi ngành trong Data/curriculum/cn/
-pytest                     # bộ test đầy đủ (test được viết cho dữ liệu mẫu)
+python -m pytest tests/test_prechecks.py tests/test_service_equivalence.py tests/test_failed_courses.py tests/test_planner.py
 ```
 
-- `status` = `OPTIMAL` hoặc `FEASIBLE`: dữ liệu dùng được.
-- `INFEASIBLE` hoặc có `diagnostics`: đọc `error` và `diagnostics`. Thường do thiếu dòng mở môn,
-  trần tín chỉ quá thấp hoặc số kỳ quá ít.
-- Lỗi khi nạp dữ liệu (thiếu môn tiên quyết, vòng lặp, tên hoặc tín chỉ không khớp) được báo bằng tiếng Việt,
-  kèm mã môn bị lỗi.
-- Đã thay dữ liệu mẫu thì một số test trong `tests/` sẽ fail vì chúng kiểm tra kết quả của dữ liệu mẫu.
-  Đó không phải lỗi của app.
+Khi thay đổi diện rộng, chạy `python -m pytest`. Để kiểm tra riêng các file trong `cn/`, dùng `python test_all_cn.py` (gọi CLI với case 2 và 3 theo mặc định). Ghi rõ phần đã chạy, kết quả và giới hạn còn lại.
 
-## 5. Tùy chỉnh đầu ra
-
-### 5.1. Tham số khi giải (URL của web, query của `/api/run`)
-
-| Tham số | Ý nghĩa | Mặc định |
-|---|---|---|
-| `major` (hoặc `cn`) | mã ngành | `cntt` |
-| `cohort` | khóa nhập học | theo case |
-| `program` | `clc` hoặc `tieng_anh` (12 kỳ, 3 kỳ/năm, 10 đến 20 TC), `dai_tra` (8 kỳ, 2 kỳ/năm, 14 đến 25 TC) | `clc` |
-| `terms`, `years`, `tpy` | tổng số kỳ, số năm, số kỳ mỗi năm | theo `program` |
-| `min`, `max` | sàn và trần tín chỉ mỗi kỳ | theo `program` |
-| `pin=CSC14003:3` | ghim môn vào kỳ 3 | |
-| `exclude=CSC13008` hoặc `exclude=CSC13102:6` | bỏ môn ở mọi kỳ, hoặc chỉ ở kỳ 6 | |
-| `include=CSC13003` | bắt buộc chọn môn tự chọn này | |
-| `fast_track=1` | cho học vượt môn của năm sau | tắt |
-| `fallback=0` | tắt tự động nới ràng buộc khi không có lời giải | bật |
-| `c_ideal`, `m1`, `m2`, `w1`, `w2` | trọng số hàm mục tiêu | theo code |
-
-Nhiều giá trị thì ngăn bằng dấu phẩy, ví dụ `pin=CSC14003:3,CSC10008:2`.
-
-Dòng lệnh có các tham số tương tự: `--program`, `--cohort`, `--terms`, `--terms-per-year`, `--min-credits`,
-`--max-credits`, `--fast-track`, `--ctdt <đường dẫn CTĐT>`. Xem thêm bằng `python run_planner.py -h`.
-
-### 5.2. Định dạng kết quả
-
-- API `/api/run` trả JSON gồm: `status`, `timeline` (từng kỳ: `term`, `credits`, `courses`),
-  `courses` (mọi môn kèm `term`, `status`, `reasons`...), `edges` (tiên quyết), `limits`,
-  `warnings`, `diagnostics`, `unselected_courses`. Code tạo JSON này: `serialize_plan` trong `planner/service.py`.
-- Dòng lệnh in bảng lộ trình và bảng tín chỉ theo nhóm (`tests/cases/display.py`), rồi ghi
-  `lo_trinh_tot_nghiep.json` vào thư mục đang đứng chạy lệnh:
-  `{"so_hoc_ky", "tong_tin_chi", "lo_trinh_theo_hoc_ky": [{"hoc_ky", "tong_tin_chi", "so_luong_mon",
-  "danh_sach_mon": [{"ma_mon", "ten_mon", "tin_chi", "nhom"}]}]}`. Code tạo file: `constraints_engine/exporter.py`.
-- Nút lưu kế hoạch trên web tải về file JSON có `"format": "hcmus-ct-planner-plan"`, `"version": 1`,
-  `params`, `summary` và `lo_trinh_theo_hoc_ky` (mỗi môn có thêm `trang_thai`: `passed`, `failed`,
-  `retake`, `scheduled`). Mở lại file này bằng nút nhập. Code tạo file: `frontend/js/plan_export.js`.
-- Muốn in hoặc xuất PDF thì dùng nút in trên web (`frontend/js/print_view.js`).
-- Giao diện có 2 theme (`frontend/themes/bauhaus.css`, `regular.css`) và 2 ngôn ngữ VI/EN
-  (`frontend/js/translate.js`, `frontend/simple/i18n.js`).
-
-### 5.3. Muốn đổi cấu trúc output
-
-- Đổi tên trường hoặc thêm trường cho file của dòng lệnh: sửa `constraints_engine/exporter.py`.
-- Đổi JSON của API: sửa `serialize_plan`. Giao diện trong `frontend/js/` và `frontend/simple/app.js` đọc
-  đúng các tên trường này, nên khi đổi tên phải sửa cả hai bên.
-- Đổi file kế hoạch tải về từ web: sửa `buildPlanExportPayload` trong `frontend/js/plan_export.js`. Nếu đổi
-  cấu trúc thì tăng `version` để file cũ không bị đọc sai.
-- Muốn ra CSV hoặc Excel thì nên viết script riêng đọc JSON của API hoặc `lo_trinh_tot_nghiep.json`,
-  không cần sửa bộ giải.
-
-## 6. Không nên đụng vào
-
-- `constraints_engine/` là bộ giải và các ràng buộc. Chỉ thay dữ liệu thì không cần sửa thư mục này.
-- `constraints_engine/config.yaml` hiện không được code đọc, sửa file này không có tác dụng.
-- Mã nguồn theo giấy phép GPL-3.0. Dữ liệu trong `Data/` là của Khoa CNTT, ĐH KHTN, ĐHQG-HCM,
-  chỉ để học tập và tham khảo. Trước khi đăng ký học phần thật phải đối chiếu với thông tin chính thức của trường.
+Xem [README](README.md) về cách dùng giao diện và giấy phép GPL-3.0. Dữ liệu mẫu của Khoa CNTT, Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM dùng cho học tập và tham khảo. Xác minh với thông báo chính thức trước khi đăng ký học phần.
