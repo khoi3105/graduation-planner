@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import io
+import json
 import logging
 import threading
 import time
@@ -28,6 +29,7 @@ from curriculum.convert_data import filter_courses_without_offerings, load_curri
 from curriculum.schema import SolverConfig
 from tests.cases import get_test_case, get_test_case_failed, list_test_cases
 from tests.cases.display import print_group_credit_summary, print_schedule
+from .aliases import ALIASES_FILE, AliasMap, build_alias_map, clear_alias_cache
 from .diagnostics import summarize_error
 from .debug import debug_enabled
 from .explain import ExplainContext, explain_course
@@ -67,6 +69,7 @@ class PlanInputs:
     major: str
     failed: dict[str, int] = field(default_factory=dict)
     equivalent_groups: list = field(default_factory=list)
+    alias_map: AliasMap = field(default_factory=AliasMap.empty)
 
     @property
     def last_done_term(self) -> int:
@@ -116,6 +119,7 @@ def clear_caches() -> None:
     _results.clear()
     _inputs_cache.clear()
     _equiv_cache.clear()
+    clear_alias_cache()
 
 
 def _load_equivalent_groups() -> list[Any]:
@@ -138,7 +142,18 @@ def _load_equivalent_groups() -> list[Any]:
 
 
 def _input_stamp(curriculum: Path, offerings: Path = OFFERINGS_FILE) -> tuple:
-    return file_stamp(curriculum, offerings, DEPENDENCIES_FILE, _EQUIVALENT_COURSES_FILE)
+    return file_stamp(curriculum, offerings, DEPENDENCIES_FILE, _EQUIVALENT_COURSES_FILE, ALIASES_FILE)
+
+
+def _load_curriculum_alias_map(curriculum: Path) -> AliasMap:
+    ctdt_data = json.loads(Path(curriculum).read_text(encoding="utf-8"))
+    ctdt_ids = {
+        hp["ma_hoc_phan"]
+        for g_dict in ctdt_data.get("nhom_hoc_phan", [])
+        for hp in g_dict.get("danh_sach_hoc_phan", [])
+        if hp.get("ma_hoc_phan")
+    }
+    return build_alias_map(ctdt_ids, path=ALIASES_FILE)
 
 
 def solve_plan(request: PlanRequest) -> dict:
@@ -194,36 +209,44 @@ def load_inputs(request: PlanRequest, curriculum: Path, major: str) -> PlanInput
     default_completed, case_name, default_cohort = get_test_case(request.case)
     imported = bool(request.completed) or request.case == "imported"
     if imported:
-        completed = request.completed_courses
-        case_name = f"Imported ({len(completed)} passed)"
+        raw_completed = request.completed_courses
+        case_name = f"Imported ({len(raw_completed)} passed)"
     else:
-        completed = default_completed
+        raw_completed = default_completed
     raw_failed = request.failed_courses if imported or request.failed else get_test_case_failed(request.case)
-    failed = {cid: term for cid, term in raw_failed.items() if cid not in completed}
     cohort = request.cohort if request.cohort is not None else default_cohort
-    offerings = cohort_offerings_data(OFFERINGS_FILE, cohort)
 
     cache_key = (request.case, request.completed, request.failed, cohort, major, _input_stamp(curriculum))
     cached = _inputs_cache.get(cache_key)
     if cached is not None:
         return cached
 
+    alias_map = _load_curriculum_alias_map(curriculum)
+    completed = alias_map.canonicalize_term_map(raw_completed)
+    if imported:
+        case_name = f"Imported ({len(completed)} passed)"
+    canon_failed = alias_map.canonicalize_term_map(raw_failed)
+    failed = {cid: term for cid, term in canon_failed.items() if cid not in completed}
+    offerings = cohort_offerings_data(OFFERINGS_FILE, cohort, alias_map=alias_map)
+
     groups, all_courses = load_curriculum_and_offerings(
         ctdt_path=curriculum,
         mo_hp_path=OFFERINGS_FILE,
         dependencies_path=DEPENDENCIES_FILE,
         offering_rows=offerings,
+        alias_map=alias_map,
     )
     groups, courses = filter_courses_without_offerings(groups, all_courses)
     inputs = PlanInputs(
         groups, courses, all_courses, completed, case_name, cohort, major,
-        failed=failed, equivalent_groups=_load_equivalent_groups(),
+        failed=failed, equivalent_groups=_load_equivalent_groups(), alias_map=alias_map,
     )
     _inputs_cache.put(cache_key, inputs)
     return inputs
 
 
 def build_config(inputs: PlanInputs, request: PlanRequest, horizon: Horizon) -> SolverConfig:
+    am = inputs.alias_map
     return SolverConfig(
         min_credits_per_term=horizon.min_credits,
         max_credits_per_term=horizon.max_credits,
@@ -231,10 +254,10 @@ def build_config(inputs: PlanInputs, request: PlanRequest, horizon: Horizon) -> 
         completed_courses=list(inputs.completed),
         failed_courses=dict(inputs.failed),
         equivalent_groups=list(inputs.equivalent_groups),
-        pinned_courses=request.pins,
-        excluded_courses=request.excluded_courses,
-        term_excluded_courses=request.term_excluded_courses,
-        included_courses=request.included_courses,
+        pinned_courses=am.canonicalize_term_map(request.pins),
+        excluded_courses=am.canonicalize_ids(request.excluded_courses),
+        term_excluded_courses=am.canonicalize_term_list_map(request.term_excluded_courses),
+        included_courses=am.canonicalize_ids(request.included_courses),
     )
 
 
@@ -345,14 +368,21 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
     critical_length = graph.longest_chain()
 
     nodes, edges = [], []
+    am = inputs.alias_map
     for course in course_by_id.values():
         cid = course.id
+        display_id = am.display_id(cid, inputs.cohort)
+        aliases = am.aliases_for(cid)
         passed = cid in completed
         term = completed[cid] if passed else placed_term.get(cid)
         es, ls = _schedule_window(graph, cid, completed, critical_length)
         slack = ls - es
-        nodes.append({
+        reasons = explain_course(course, explain_ctx)
+        if display_id != cid:
+            reasons.append({"code": "legacy_course_code", "old_id": cid, "new_id": display_id})
+        node = {
             "id": cid,
+            "display_id": display_id,
             "name": course.name,
             "credits": course.credits,
             "group_id": getattr(course.group, "id", "Other"),
@@ -367,8 +397,11 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
             "slack": slack,
             "critical": not passed and critical_length > 0 and slack == 0,
             "unlock": graph.unlock_count(cid),
-            "reasons": explain_course(course, explain_ctx),
-        })
+            "reasons": reasons,
+        }
+        if aliases:
+            node["aliases"] = aliases
+        nodes.append(node)
         edges.extend({"source": p, "target": cid} for p in graph.prerequisites[cid])
 
     nodes.sort(key=lambda node: (node["term"] or 0, node["id"]))
@@ -390,7 +423,7 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
         "failed_count": len(failed),
         "courses": nodes,
         "edges": edges,
-        "timeline": [_timeline_entry(term) for term in output.schedule],
+        "timeline": [_timeline_entry(term, am, inputs.cohort) for term in output.schedule],
         "limits": {
             "min_credits": horizon.min_credits,
             "max_credits": horizon.max_credits,
@@ -399,9 +432,9 @@ def serialize_plan(request: PlanRequest, horizon: Horizon, inputs: PlanInputs, o
             "fast_track": request.fast_track,
             "major": inputs.major,
             "offerings_source": "engine" if engine_terms is not None else "slots",
-            "pinned_courses": request.pins,
-            "excluded_courses": request.excluded_courses,
-            "term_excluded_courses": request.term_excluded_courses,
+            "pinned_courses": am.canonicalize_term_map(request.pins),
+            "excluded_courses": am.canonicalize_ids(request.excluded_courses),
+            "term_excluded_courses": am.canonicalize_term_list_map(request.term_excluded_courses),
         },
         "unselected_courses": output.unselected_courses,
         "warnings": warnings,
@@ -458,12 +491,18 @@ def _schedule_window(graph: CourseGraph, cid: str, completed: dict[str, int], cr
     return graph.earliest(cid), critical_length - graph.tail(cid) + 1
 
 
-def _timeline_entry(term) -> dict:
+def _timeline_entry(term, alias_map: AliasMap | None = None, cohort: int | None = None) -> dict:
     return {
         "term": term.term,
         "credits": term.total_credits,
         "courses": [
-            {"id": c.course_id, "name": c.name, "credits": c.credits, "group_id": c.group_id}
+            {
+                "id": c.course_id,
+                "display_id": alias_map.display_id(c.course_id, cohort) if alias_map else c.course_id,
+                "name": c.name,
+                "credits": c.credits,
+                "group_id": c.group_id,
+            }
             for c in term.courses
         ],
     }

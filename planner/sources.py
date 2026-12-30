@@ -61,7 +61,7 @@ _offering_rows_cache: dict[tuple[str, int], tuple[dict, ...]] = {}
 _cohort_rows_cache: dict[tuple[str, int | None, int], tuple[dict, ...]] = {}
 
 
-def cohort_offerings_data(src: Path, cohort) -> tuple[dict, ...]:
+def cohort_offerings_data(src: Path, cohort, alias_map=None) -> tuple[dict, ...]:
     """Return cached offerings restricted to what the plan opens for this cohort.
 
     ke_hoach_mo_hp.json lists offerings per (cohort, term). Loading it unfiltered merges every
@@ -77,8 +77,9 @@ def cohort_offerings_data(src: Path, cohort) -> tuple[dict, ...]:
     year = cohort_year(cohort)
     source = str(src)
     modified = src.stat().st_mtime_ns
+    alias_pairs = tuple(sorted(alias_map.alias_to_canonical.items())) if alias_map and alias_map.alias_to_canonical else ()
     raw_key = (source, modified)
-    key = (source, year, modified)
+    key = (source, year, modified, alias_pairs)
     with _lock:
         for stale_key in tuple(_offering_rows_cache):
             if stale_key[0] == source and stale_key[1] != modified:
@@ -95,6 +96,9 @@ def cohort_offerings_data(src: Path, cohort) -> tuple[dict, ...]:
         if rows is None:
             rows = tuple(json.loads(src.read_text(encoding="utf-8")))
             _offering_rows_cache[raw_key] = rows
+
+        if alias_map and alias_map.alias_to_canonical:
+            rows = alias_map.canonicalize_offering_rows(rows)
 
         if year is None:
             filtered = rows

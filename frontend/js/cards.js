@@ -38,10 +38,15 @@ const EXCLUDE_ICON_NODE = makeSvgTemplate(
     '<path d="M3 3l10 10M13 3L3 13"/></svg>',
 );
 
+function courseCode(course) {
+    return course.display_id || course.id;
+}
+
 function createPinButton(course, term, pinned) {
+    const code = courseCode(course);
     const label = pinned
-        ? `Unpin ${course.id}`
-        : `Pin ${course.id}${term ? ` to term ${term}` : ""}`;
+        ? `Unpin ${code}`
+        : `Pin ${code}${term ? ` to term ${term}` : ""}`;
     return el("button", {
         class: "pin-btn",
         attrs: {
@@ -54,9 +59,10 @@ function createPinButton(course, term, pinned) {
 }
 
 function createExcludeButton(course, term, excluded) {
+    const code = courseCode(course);
     const label = excluded
-        ? `Bỏ cấm ${course.id}`
-        : `Bỏ ${course.id}${term ? ` ở kỳ ${term}` : " khỏi CTĐT"}`;
+        ? `Bỏ cấm ${code}`
+        : `Bỏ ${code}${term ? ` ở kỳ ${term}` : " khỏi CTĐT"}`;
     return el("button", {
         class: ["exclude-btn", excluded && "active"],
         attrs: {
@@ -141,7 +147,7 @@ export function createCard(
                 class: ["status-swatch", "card-status", marker],
                 attrs: {role: "img", "aria-label": MARKER_LABELS[marker] || marker},
             }),
-            el("span", {class: "code", text: course.id}),
+            el("span", {class: "code", text: courseCode(course)}),
             el("h3", {text: course.name}),
             el("div", {class: "course-meta"}, [
                 el("strong", {text: `${course.credits} TC`}),

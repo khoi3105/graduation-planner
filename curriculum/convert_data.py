@@ -17,6 +17,7 @@ project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
+from planner.aliases import AliasMap, build_alias_map
 from planner.debug import debug_enabled
 from curriculum.schema import Course, Group
 from prechecks import validate_input
@@ -32,6 +33,7 @@ def load_curriculum_and_offerings(
     default_start_cohort: int = 2025,
     filter_no_offerings: bool = False,
     offering_rows: Sequence[dict] | None = None,
+    alias_map: AliasMap | None = None,
 ) -> Tuple[List[Group], List[Course]]:
     """
     Đọc dữ liệu CTĐT và Kế hoạch mở học phần, chuyển thành List[Group] và List[Course].
@@ -69,6 +71,15 @@ def load_curriculum_and_offerings(
     with open(ctdt_file, "r", encoding="utf-8") as f:
         ctdt_data = json.load(f)
 
+    if alias_map is None:
+        ctdt_ids = {
+            hp["ma_hoc_phan"]
+            for g_dict in ctdt_data.get("nhom_hoc_phan", [])
+            for hp in g_dict.get("danh_sach_hoc_phan", [])
+            if hp.get("ma_hoc_phan")
+        }
+        alias_map = build_alias_map(ctdt_ids)
+
     # 2. Đọc file Kế hoạch mở học phần (ke_hoach_mo_hp.json)
     mo_hp_file = Path(mo_hp_path)
     if offering_rows is None:
@@ -79,10 +90,13 @@ def load_curriculum_and_offerings(
     else:
         mo_hp_data = offering_rows
 
-    # Gom nhóm thông tin mở môn theo course_id
+    # Gom nhóm thông tin mở môn theo mã môn chuẩn (đã quy đổi alias 1-1)
     mo_map: Dict[str, list] = defaultdict(list)
     for row in mo_hp_data:
-        mo_map[row["course_id"]].append(row)
+        cid = row.get("course_id")
+        if isinstance(cid, str):
+            cid = alias_map.canonicalize_id(cid)
+        mo_map[cid].append(row)
 
     # 3. Đọc quan hệ môn tiên quyết (nếu có dependencies_path)
     prereqs_map: Dict[str, List[str]] = defaultdict(list)
@@ -91,6 +105,27 @@ def load_curriculum_and_offerings(
         if deps_file.exists():
             with open(deps_file, "r", encoding="utf-8") as f:
                 deps_data = json.load(f)
+
+            if alias_map.alias_to_canonical:
+                normalized_deps = []
+                seen_edges = set()
+                for d in deps_data:
+                    src = d.get("source")
+                    tgt = d.get("target")
+                    canon_src = alias_map.canonicalize_id(src) if isinstance(src, str) else src
+                    canon_tgt = alias_map.canonicalize_id(tgt) if isinstance(tgt, str) else tgt
+                    edge = (canon_src, canon_tgt)
+                    if edge in seen_edges:
+                        continue
+                    seen_edges.add(edge)
+                    if canon_src != src or canon_tgt != tgt:
+                        updated = dict(d)
+                        updated["source"] = canon_src
+                        updated["target"] = canon_tgt
+                        normalized_deps.append(updated)
+                    else:
+                        normalized_deps.append(d)
+                deps_data = normalized_deps
 
             report = validate_input(ctdt_data, deps_data)
 

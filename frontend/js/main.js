@@ -580,7 +580,11 @@ function renderAddList() {
     const {eligible} = addContext;
     const q = addSearch.value.trim().toLowerCase();
     const matched = eligible.filter(
-        (c) => !q || c.id.toLowerCase().includes(q) || c.name.toLowerCase().includes(q),
+        (c) => {
+            if (!q) return true;
+            const codes = [c.id, c.display_id, ...(c.aliases || [])].filter(Boolean);
+            return codes.some((code) => code.toLowerCase().includes(q)) || c.name.toLowerCase().includes(q);
+        },
     );
     if (matched.length === 0) {
         addList.replaceChildren(el("div", {
@@ -594,7 +598,7 @@ function renderAddList() {
     addList.replaceChildren(...matched.map((course) => {
         const row = courseRowTemplate.content.firstElementChild.cloneNode(true);
         row.dataset.id = course.id;
-        row.querySelector(".item-code").textContent = course.id;
+        row.querySelector(".item-code").textContent = course.display_id || course.id;
         row.querySelector(".item-name").textContent = course.name;
         row.querySelector(".item-group").textContent = shortCategory(course.group_id);
         row.querySelector(".item-credits").textContent = `${course.credits} TC`;

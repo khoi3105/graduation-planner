@@ -20,6 +20,7 @@ const FORMATTERS = {
         `within ${r.min_credits}-${r.max_credits} credits (term ${r.term} has ${r.term_credits}).`,
     offered_slot: (r) => `Offered in semester slot ${r.slot} of the year, which matches term ${r.term}.`,
     unlocks: (r) => `Unlocks ${r.count} other course(s), so it is scheduled before them.`,
+    legacy_course_code: (r) => `Mã CTĐT cũ: ${r.old_id}.`,
 };
 
 export const formatReason = (reason) => (FORMATTERS[reason.code] ?? (() => reason.code))(reason);

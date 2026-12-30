@@ -589,7 +589,7 @@ function courseRows(c, {note, mode = "terms"} = {}) {
     }
 
     const rows = [el("tr", {className: c.passed || gone ? "passed" : ""},
-        el("td", {className: "id", textContent: c.id}),
+        el("td", {className: "id", textContent: c.display_id || c.id}),
         el("td", {}, c.name + (mode === "terms" && note ? ` (${note})` : ""),
             c.failed && !c.passed ? el("span", {
                 className: "retake",
@@ -615,14 +615,14 @@ function renderRemoved() {
     const box = getEl("removed");
     box.hidden = !state.excluded.size;
     if (box.hidden) return;
-    const names = new Map(state.data.courses.map((c) => [c.id, c.name]));
+    const names = new Map(state.data.courses.map((c) => [c.id, `${c.display_id || c.id} ${c.name}`]));
     box.querySelector("summary").textContent = t("removed", {n: state.excluded.size});
     box.querySelector("ul").replaceChildren(...[...state.excluded].map((id) => {
         const undo = el("button", {type: "button", textContent: t("undo")});
         undo.addEventListener("click", () => change(() => {
             state.excluded.delete(id);
         }, {id}));
-        return el("li", {}, `${id} ${names.get(id) ?? ""}`, undo, errorAt("id", id) ? errorBox() : null);
+        return el("li", {}, `${names.get(id) ?? id}`, undo, errorAt("id", id) ? errorBox() : null);
     }));
 }
 
@@ -712,9 +712,22 @@ getEl("clearImport").addEventListener("click", () => {
 });
 
 function matchHistory(r, courses) {
-    const known = new Set(courses.map((c) => c.id));
-    const keep = (map) => Object.fromEntries(Object.entries(map || {}).filter(([id]) => known.has(id)));
-    return {completed: keep(r.completedMap), failed: keep(r.failedMap)};
+    const aliasToId = new Map();
+    for (const c of courses) {
+        aliasToId.set(c.id, c.id);
+        if (c.display_id) aliasToId.set(c.display_id, c.id);
+        for (const a of c.aliases || []) aliasToId.set(a, c.id);
+    }
+    const remap = (map) => {
+        const out = {};
+        for (const [id, term] of Object.entries(map || {})) {
+            const canon = aliasToId.get(id);
+            if (!canon) continue;
+            if (!(canon in out) || Number(term) > Number(out[canon])) out[canon] = term;
+        }
+        return out;
+    };
+    return {completed: remap(r.completedMap), failed: remap(r.failedMap)};
 }
 
 async function applyImport(r, source) {
@@ -921,7 +934,7 @@ function openAddDialog(term) {
     const draw = () => {
         const q = search.value.trim().toLowerCase();
         const rows = all.filter((c) => (!filter.value || c.group_id === filter.value)
-            && (!q || c.id.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)));
+            && (!q || [c.id, c.display_id, ...(c.aliases || [])].filter(Boolean).some((code) => code.toLowerCase().includes(q)) || c.name.toLowerCase().includes(q)));
         getEl("addCount").textContent = t("add_count", {n: rows.length, t: term, u: used, m: max});
         list.replaceChildren(...rows.map((c) => {
             const btn = el("button", {type: "button", className: "btn", textContent: t("add")});
@@ -932,7 +945,7 @@ function openAddDialog(term) {
                 }, {term});
             });
             return el("tr", {},
-                el("td", {className: "id", textContent: c.id}),
+                el("td", {className: "id", textContent: c.display_id || c.id}),
                 el("td", {}, c.name, el("div", {className: "sub", textContent: groupName(c.group_id)})),
                 el("td", {className: "cr", textContent: t("cr", {n: c.credits})}),
                 el("td", {className: "where", textContent: c.term != null ? t("now_in", {t: c.term}) : ""}),

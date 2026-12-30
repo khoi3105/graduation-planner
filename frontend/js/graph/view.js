@@ -203,7 +203,7 @@ export class GraphView {
 
         const name = shortName(course.name);
         const info = el("div", {class: "graph-actions-info"}, [
-            el("strong", {text: course.id}),
+            el("strong", {text: course.display_id || course.id}),
             el("span", {
                 text: [name, course.term ? `Term ${course.term}` : STATUS_LABELS[course.status]].filter(Boolean).join(" · "),
             }),

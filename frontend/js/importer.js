@@ -19,6 +19,12 @@ function buildCatalogMaps(courses = []) {
         if (!c?.id) continue;
         const id = String(c.id).trim().toUpperCase();
         byId.set(id, id);
+        if (c.display_id) {
+            byId.set(String(c.display_id).trim().toUpperCase(), id);
+        }
+        for (const alias of c.aliases || []) {
+            if (alias) byId.set(String(alias).trim().toUpperCase(), id);
+        }
         if (c.name) {
             byName.set(normalizeText(c.name), id);
         }
@@ -32,7 +38,8 @@ function resolveCourseId(rawCourse, maps) {
 
     const codeMatch = text.match(COURSE_CODE_RE);
     if (codeMatch) {
-        return codeMatch[1].toUpperCase();
+        const code = codeMatch[1].toUpperCase();
+        return maps.byId.get(code) || code;
     }
 
     const norm = normalizeText(text);

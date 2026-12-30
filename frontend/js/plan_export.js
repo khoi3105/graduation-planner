@@ -21,9 +21,10 @@ export function buildScheduleTerms(data) {
     };
 
     for (const c of courses) {
+        const displayCode = c.display_id || c.id;
         if (c.failed && c.failed_term) {
             pushItem(c.failed_term, {
-                ma_mon: c.id,
+                ma_mon: displayCode,
                 ten_mon: c.name,
                 tin_chi: c.credits,
                 nhom: c.group_id,
@@ -32,7 +33,7 @@ export function buildScheduleTerms(data) {
         }
         if (c.term) {
             pushItem(c.term, {
-                ma_mon: c.id,
+                ma_mon: displayCode,
                 ten_mon: c.name,
                 tin_chi: c.credits,
                 nhom: c.group_id,
@@ -209,7 +210,17 @@ export function applySavedScheduleOverlay(data, savedPlan) {
         };
     }
 
-    const scheduleMap = new Map([...rawScheduleMap].map(([courseId, term]) => [String(courseId), Number(term)]));
+    const aliasToId = new Map();
+    for (const c of data.courses) {
+        aliasToId.set(c.id, c.id);
+        if (c.display_id) aliasToId.set(c.display_id, c.id);
+        for (const a of c.aliases || []) aliasToId.set(a, c.id);
+    }
+    const scheduleMap = new Map();
+    for (const [courseId, term] of rawScheduleMap) {
+        const raw = String(courseId);
+        scheduleMap.set(aliasToId.get(raw) || raw, Number(term));
+    }
     const knownIds = new Set(data.courses.map((c) => c.id));
     const missingCourses = [...scheduleMap.keys()].filter((cid) => !knownIds.has(cid));
     const unofferedCourses = [];

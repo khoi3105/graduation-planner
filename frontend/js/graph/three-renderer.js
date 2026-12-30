@@ -1057,7 +1057,7 @@ export class ThreeGraphRenderer {
             const bottom = INRADIUS[kind];
             const ring = course.pinned ? RING_PIN_INK : RING_INK;
             const textTone = unavailable ? statusColors.unavailable : theme.ink;
-            const block = makeNameBlock(course.id, shortName(course.name), {
+            const block = makeNameBlock(course.display_id || course.id, shortName(course.name), {
                 color: textTone,
                 font: theme.font,
                 strike: course.excluded,
@@ -2071,7 +2071,7 @@ export class ThreeGraphRenderer {
         const id = this.#pickNode(event);
         const course = id ? this.courseById.get(id) : null;
         this.renderer.domElement.title = course
-            ? `${course.id} — ${course.name} | ${course.credits} TC | ${course.term ? `Term ${course.term}` : statusOf(course)}`
+            ? `${course.display_id || course.id} — ${course.name} | ${course.credits} TC | ${course.term ? `Term ${course.term}` : statusOf(course)}`
             : "";
         this.#setHover(id);
     }
